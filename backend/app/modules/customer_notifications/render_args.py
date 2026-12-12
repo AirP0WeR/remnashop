@@ -31,6 +31,7 @@ _DATE_ARGS: Final[dict[str, str]] = {
     "reset_date": DATE_FORMAT,
     "reset_at": DATETIME_FORMAT,
     "scheduled_at": DATETIME_FORMAT,
+    "until": DATETIME_FORMAT,
     "next_attempt_at": DATETIME_FORMAT,
 }
 

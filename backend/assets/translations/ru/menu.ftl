@@ -82,6 +82,18 @@ frg-subscription-card-grace = • <b>Льготный период</b>{ $grace_u
         [none] {""}
        *[other] {" "}до { $grace_until }
     }
+frg-subscription-card-hold = • <b>Подписка приостановлена</b> { $has_until ->
+        [yes] до { $until }
+       *[no] до снятия
+    }
+    • <b>Причина</b>: { $reason ->
+        [TORRENT] торренты
+        [SHARING] передача подписки другим
+        [ABUSE] нарушение правил
+        [PAYMENT_REVIEW] проверка платежа
+       *[other] другое
+    }
+    <i>{ $comment }</i>
 frg-subscription-traffic-limit = { $traffic_limit } ГБ
 msg-window-gone = Этот экран больше недоступен.
 msg-start-welcome = Добро пожаловать!
@@ -216,6 +228,7 @@ msg-subscription-card =
     }
     • <b>Действует до</b>: { $expire_at_local }
     { $grace }
+    { $hold }
     </blockquote>
 
     { $auto_renew }

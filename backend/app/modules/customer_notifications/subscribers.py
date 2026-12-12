@@ -36,6 +36,7 @@ from app.modules.subscriptions import (
     SubscriptionExpiryDisableWarningEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
+    SubscriptionHoldEvent,
     SubscriptionNotConnectedEvent,
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
@@ -232,6 +233,26 @@ def _torrent_cooldown_until(event: TorrentBlockerReportEvent, now: datetime) -> 
     return event.blocked_until
 
 
+async def _on_hold(event: SubscriptionHoldEvent, entry: StoredEvent) -> None:
+    # lifted on a blocked customer: nothing was switched back on
+    if event.action == "lift" and not event.restored:
+        return
+    await _notify(
+        entry,
+        event.target.id,
+        {
+            "action": event.action,
+            # a moment: the notification writes it as the shop's date and time
+            "until": event.until or "",
+            "has_until": _yes(event.until is not None),
+            "reason": event.reason or "",
+            "comment": event.comment or "",
+            "has_comment": _yes(bool(event.comment)),
+        },
+        subscription_id=event.subscription_id,
+    )
+
+
 def _amount(value: Union[str, int]) -> Union[str, int]:
     # ftl plural selectors only match numbers, a numeric string would fall to [other]
     if isinstance(value, str) and value.isdigit():
@@ -324,6 +345,7 @@ def register_subscribers(bus: EventBus) -> None:
     bus.subscribe(SubscriptionNotConnectedEvent, _on_hours)
     bus.subscribe(SubscriptionExpiredAgoEvent, _on_hours)
     bus.subscribe(TorrentBlockerReportEvent, _on_torrent)
+    bus.subscribe(SubscriptionHoldEvent, _on_hold)
     bus.subscribe(CabinetNewDeviceSignInEvent, _on_new_device)
     bus.subscribe(AccountsMergedEvent, _on_accounts_merged)
     bus.subscribe(ReferralRewardIssuedEvent, _on_reward)

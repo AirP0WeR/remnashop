@@ -729,3 +729,21 @@ recurring-terms-text =
     - После отказа банка: повторы через { $retry_hours } ч. от первого отказа
     - При сбое кассы: повторы каждые { $retry_minutes } мин., не позднее { $overdue_hours } ч. после окончания подписки
     - Сохранённый способ оплаты удаляется через { $retention_days } дн. после отказа от автопродления
+ntf-customer-subscription-hold = { $action ->
+        [lift] Пауза снята, подписка снова работает.
+       *[other] Подписка приостановлена { $has_until ->
+            [yes] до { $until }
+           *[no] до снятия
+        }. Причина: { $reason ->
+            [TORRENT] торренты
+            [SHARING] передача подписки другим
+            [ABUSE] нарушение правил
+            [PAYMENT_REVIEW] проверка платежа
+           *[other] другое
+        }.{ $has_comment ->
+            [yes] {" "}{ $comment }
+           *[no] {""}
+        }
+    }
+    .title = Пауза подписки
+    .emoji = ⏸️
