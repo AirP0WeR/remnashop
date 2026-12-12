@@ -24,8 +24,23 @@ const TORRENT_WINDOW_DAYS = 7;
 const COMMENT_MAX_LENGTH = 500;
 
 const PRESET_MINUTES = { m30: 30, h1: 60, h24: 24 * 60, d7: 7 * 24 * 60 } as const;
+const PRESET_LABEL_KEYS = {
+  m30: "subscriptions.hold.m30",
+  h1: "subscriptions.hold.h1",
+  h24: "subscriptions.hold.h24",
+  d7: "subscriptions.hold.d7",
+  forever: "subscriptions.hold.untilLifted",
+  custom: "subscriptions.hold.custom",
+} as const;
 const PRESETS = ["m30", "h1", "h24", "d7", "forever", "custom"] as const;
 type Preset = (typeof PRESETS)[number];
+
+// "2026-10-08T18:30" in local time, as DateTimePickerField holds it
+function toLocalInput(iso: string): string {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 interface SubscriptionHoldDialogProps {
   subscription: SubscriptionListItem;
@@ -45,8 +60,9 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
   const { t } = useTranslation();
   const close = useModalClose();
   const permissions = usePermissions();
-  const [preset, setPreset] = useState<Preset>("h24");
-  const [custom, setCustom] = useState("");
+  const isHeld = subscription.held_at !== null;
+  const [preset, setPreset] = useState<Preset>(isHeld ? (subscription.hold_until ? "custom" : "forever") : "h24");
+  const [custom, setCustom] = useState(subscription.hold_until ? toLocalInput(subscription.hold_until) : "");
   const [reason, setReason] = useState<HoldReason>(subscription.hold_reason ?? "OTHER");
   const [comment, setComment] = useState(subscription.hold_comment ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -101,13 +117,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
                 <div className="flex flex-wrap gap-2">
                   {PRESETS.map((item) => (
                     <ChoiceChip key={item} active={preset === item} onClick={() => setPreset(item)}>
-                      {t(
-                        item === "forever"
-                          ? "subscriptions.hold.untilLifted"
-                          : item === "custom"
-                            ? "subscriptions.hold.custom"
-                            : `subscriptions.hold.${item}`,
-                      )}
+                      {t(PRESET_LABEL_KEYS[item])}
                     </ChoiceChip>
                   ))}
                 </div>

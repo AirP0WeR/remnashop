@@ -11,11 +11,11 @@ import {
   resetSubscriptionTraffic,
 } from "@entities/subscriptions/api";
 import { useAccountPermissions } from "@entities/user/use-current-user";
+import { PanelSyncDialog } from "@features/subscription-edit/PanelSyncDialog";
+import { SubscriptionHoldDialog } from "@features/subscription-edit/SubscriptionHoldDialog";
 import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
 import type { ActionMenuItem } from "@shared/ui/ActionMenu";
-import { SubscriptionHoldDialog } from "@features/subscription-edit/SubscriptionHoldDialog";
-import { PanelSyncDialog } from "@features/subscription-edit/PanelSyncDialog";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
 export function useSubscriptionActions(
@@ -47,9 +47,9 @@ export function useSubscriptionActions(
         onClick: () => void run(() => liftSubscriptionHold(subscription.id), t("subscriptions.actions.lifted")),
       });
     }
-    const canHold = ["ACTIVE", "LIMITED", "EXPIRED"].includes(subscription.status);
+    const canHold = isHeld || ["ACTIVE", "LIMITED", "EXPIRED"].includes(subscription.status);
     if (canHold && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
-      items.push({ label: t("subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
+      items.push({ label: t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
     }
     if (!isHeld && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
       items.push(

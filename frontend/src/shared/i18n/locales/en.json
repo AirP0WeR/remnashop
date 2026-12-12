@@ -4533,6 +4533,7 @@
       "reissued": "Link reissued.",
       "error": "Failed to apply the action.",
       "hold": "Pause",
+      "changeHold": "Change pause",
       "lift": "Resume",
       "held": "Subscription paused.",
       "lifted": "Subscription resumed."
