@@ -5081,6 +5081,7 @@
     "DEEPLINK_EXPIRED": "The sign-in link has expired. Try again.",
     "DEEPLINK_OTHER_BROWSER": "Open the sign-in link in the browser where you pressed “Sign in”.",
     "DEEPLINK_DECLINED": "The link was canceled in Telegram.",
+    "DEEPLINK_SIGNIN_DECLINED": "The sign-in was canceled in Telegram.",
     "EMAIL_CODE_INVALID": "Wrong code.",
     "EMAIL_NOT_CONFIGURED": "Set up SMTP first.",
     "EMAIL_SIGN_IN_ENABLED": "Turn off email code sign-in in the cabinet settings first.",

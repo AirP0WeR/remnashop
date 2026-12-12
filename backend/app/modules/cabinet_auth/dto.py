@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from app.core.enums import CaptchaProvider, Locale, OAuthProvider
@@ -46,15 +46,28 @@ class StartTicketDto:
     link_user_id: Optional[int] = None
     # hash of the cookie given to the browser that asked for a sign-in link
     binding_hash: Optional[str] = None
-    # the bot asks to confirm the link and the cabinet tab that asked finishes it
+    # the bot asks to confirm and the cabinet tab that asked finishes it
     confirm_in_bot: bool = False
+    # who asked to sign in, shown in the bot's confirm
+    requester_ip: Optional[str] = None
+    requester_device: Optional[str] = None
 
 
 @dataclass(frozen=True, kw_only=True)
-class BotLinkAnswerDto:
-    link_user_id: int
-    # None: the Telegram account declined the link
+class BotAnswerDto:
+    # None: a sign-in, not a link
+    link_user_id: Optional[int]
+    # None: the Telegram account declined
     profile: Optional[TelegramProfileDto]
+    codes: InviteCodesDto = field(default_factory=InviteCodesDto)
+    binding_hash: Optional[str] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class BotSignInRequestDto:
+    ip: str
+    # None: an unknown browser
+    device: Optional[str]
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -4,7 +4,7 @@ import pytest
 from redis.asyncio import Redis
 
 from app.core.constants import REDIS_KEY_PREFIX
-from app.core.utils.http import describe_user_agent, device_bucket
+from app.core.utils.http import describe_device, describe_user_agent, device_bucket
 from app.modules.cabinet_auth.devices import KnownDevices
 
 _CHROME = (
@@ -81,3 +81,12 @@ def test_device_bucket() -> None:
 )
 def test_describe_user_agent(agent: Optional[str], expected: str) -> None:
     assert describe_user_agent(agent) == expected
+
+
+def test_describe_device_reads_in_any_language() -> None:
+    iphone = (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
+        "Version/18.0 Mobile/15E148 Safari/604.1"
+    )
+    assert describe_device(iphone) == "Safari, iOS"
+    assert describe_device("curl/8.0") is None

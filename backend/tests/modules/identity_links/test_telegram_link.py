@@ -143,7 +143,7 @@ async def test_link_confirmed_in_bot_finishes_in_the_asking_tab(
     assert pending.status_code == 200
     assert pending.json() == {"result": None}
 
-    assert await store.answer_link(start, _PROFILE) is True
+    assert await store.answer(start, _PROFILE, link=True) is True
     done = await client.post(LINK_CHECK, json={"token": start}, headers=headers)
     assert done.status_code == 200
     assert done.json()["result"]["status"] == "linked"
@@ -166,9 +166,9 @@ async def test_link_declined_in_bot(
 ) -> None:
     start = await _confirm_request(client, headers)
 
-    assert await store.answer_link(start, None) is True
+    assert await store.answer(start, None, link=True) is True
     # the first answer stands: a later confirm can't overturn it
-    assert await store.answer_link(start, _PROFILE) is False
+    assert await store.answer(start, _PROFILE, link=True) is False
     response = await client.post(LINK_CHECK, json={"token": start}, headers=headers)
     assert response.status_code == 400
     assert response.json()["code"] == "DEEPLINK_DECLINED"
@@ -187,11 +187,11 @@ async def test_link_check_by_another_account_is_refused(
     waiting = await client.post(LINK_CHECK, json={"token": start}, headers=headers)
     assert waiting.json()["code"] == "DEEPLINK_EXPIRED"
 
-    assert await store.answer_link(start, _PROFILE) is True
+    assert await store.answer(start, _PROFILE, link=True) is True
     answered = await client.post(LINK_CHECK, json={"token": start}, headers=headers)
     assert answered.json()["code"] == "DEEPLINK_EXPIRED"
     # left for the account that asked
-    assert await store.peek_link_answer(start) is not None
+    assert await store.peek_answer(start) is not None
 
 
 @pytest.mark.usefixtures("telegram_enabled")
@@ -200,7 +200,7 @@ async def test_link_check_ignores_an_old_style_ticket(
 ) -> None:
     start = await store.create(InviteCodesDto(), me.id)
     # the bot answers only a ticket asked to confirm in the bot
-    assert await store.answer_link(start, _PROFILE) is False
+    assert await store.answer(start, _PROFILE, link=True) is False
     response = await client.post(LINK_CHECK, json={"token": start}, headers=headers)
     assert response.json()["code"] == "DEEPLINK_EXPIRED"
 
