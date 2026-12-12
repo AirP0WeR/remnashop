@@ -710,24 +710,40 @@ ntf-cabinet-login =
     .link = Tap the button to sign in to the web cabinet. The link works once and expires in 5 minutes.
     .expired = ⚠️ This sign-in link has expired. Request a new one in the cabinet.
     .unavailable = ⚠️ Signing in to the cabinet with Telegram is unavailable right now. Try again later or use another sign-in method.
+    .confirm-title = 🔐 Sign-in request
+    .confirm = Someone wants to sign in to your account with Telegram. If it's you, tap “Sign in”.
+    .device = Device
+    .ip = IP address
+    .confirm-footer = If you didn't ask to sign in, tap “Cancel”.
+    .confirmed-title = ✅ Sign-in confirmed
+    .confirmed = Go back to the browser to continue.
+    .declined = ❌ Sign-in canceled
 
 btn-cabinet-login =
     .open = Sign in to the cabinet
     .open-icon = 🌐
+    .confirm = Sign in
+    .confirm-icon = ✅
+    .decline = Cancel
+    .decline-icon = ❌
 
 ntf-cabinet-link =
     .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
-    .confirm = Tap the button to link this Telegram to the web cabinet account { $account }. If you didn't ask for this, tap “Cancel”. The request is valid for 5 minutes.
-    .confirm-merge = Tap the button to link this Telegram to the web cabinet account { $account } — your bot profile will be merged into it. If you didn't ask for this, tap “Cancel”. The request is valid for 5 minutes.
-    .confirmed = ✅ Done. Go back to the web cabinet — the link finishes there.
-    .declined = Linking canceled.
-    .expired = The linking link has expired. Request a new one in the cabinet.
+    .confirm-title = 🔗 Link request
+    .confirm = Someone wants to link this Telegram to a cabinet account. If it's you, tap “Link”.
+    .confirm-merge = Someone wants to link this Telegram to a cabinet account, merging your bot profile into it. If it's you, tap “Link”.
+    .account = Account
+    .confirm-footer = If you didn't ask to link, tap “Cancel”.
+    .confirmed-title = ✅ Link confirmed
+    .confirmed = Go back to the browser — the link finishes there.
+    .declined = ❌ Link canceled
+    .expired = ⚠️ This link request has expired. Request a new one in the cabinet.
 
 btn-cabinet-link =
     .open = Link to cabinet
     .open-icon = 🔗
     .confirm = Link
-    .confirm-icon = 🔗
+    .confirm-icon = ✅
     .decline = Cancel
     .decline-icon = ❌
 

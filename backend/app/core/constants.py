@@ -48,9 +48,12 @@ REMNASHOP_PREFIX: Final[str] = "rs_"
 WEB_PREFIX: Final[str] = "web_"
 WEBAUTH_START_PREFIX: Final[str] = "webauth_"
 # + the start token (43 chars): within callback_data's 64 bytes
+# link and sign-in answers alike: answering registers nobody
 TELEGRAM_LINK_CALLBACK_PREFIX: Final[str] = "tglink:"
 TELEGRAM_LINK_CONFIRM_PREFIX: Final[str] = f"{TELEGRAM_LINK_CALLBACK_PREFIX}y:"
 TELEGRAM_LINK_DECLINE_PREFIX: Final[str] = f"{TELEGRAM_LINK_CALLBACK_PREFIX}n:"
+TELEGRAM_SIGNIN_CONFIRM_PREFIX: Final[str] = f"{TELEGRAM_LINK_CALLBACK_PREFIX}in:y:"
+TELEGRAM_SIGNIN_DECLINE_PREFIX: Final[str] = f"{TELEGRAM_LINK_CALLBACK_PREFIX}in:n:"
 REFERRAL_START_PREFIX: Final[str] = "ref_"
 PLAN_START_PREFIX: Final[str] = "plan_"
 AD_LINK_START_PREFIX: Final[str] = "ad_"

@@ -10,4 +10,4 @@ class AnswerTelegramLinkUseCase:
         self._store = store
 
     async def execute(self, start_token: str, profile: Optional[TelegramProfileDto]) -> bool:
-        return await self._store.answer_link(start_token, profile)
+        return await self._store.answer(start_token, profile, link=True)

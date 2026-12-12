@@ -34,18 +34,20 @@ from app.modules.auth import (
     set_oauth_binding_cookie,
 )
 from app.modules.cabinet_auth.api.schemas import (
+    BotSignInCheckRequest,
+    BotSignInCheckResponse,
     BotSignInRequest,
     CabinetAuthResponse,
     CabinetMethodsResponse,
     DeeplinkResponse,
     FirstTouchRequest,
-    InviteCodesRequest,
     OAuthAuthorizeRequest,
     OAuthAuthorizeResponse,
     OAuthCallbackRequest,
     OAuthSignInResponse,
     RequestEmailCodeRequest,
     ReviewSignInRequest,
+    TelegramDeeplinkRequest,
     TelegramWebAppLoginRequest,
     VerifyEmailCodeRequest,
 )
@@ -60,6 +62,7 @@ from app.modules.cabinet_auth.usecases import (
     BotSignInUseCase,
     CabinetOAuthAuthorizeUseCase,
     CabinetOAuthCallbackUseCase,
+    CheckBotSignInUseCase,
     GetCabinetMethodsUseCase,
     RequestDeeplinkUseCase,
     RequestEmailCodeUseCase,
@@ -237,12 +240,18 @@ async def cabinet_review_login(
 )
 @inject
 async def cabinet_telegram_deeplink(
-    body: InviteCodesRequest,
+    body: TelegramDeeplinkRequest,
+    request: Request,
     response: Response,
     use_case: FromDishka[RequestDeeplinkUseCase],
     config: FromDishka[AppConfig],
 ) -> DeeplinkResponse:
-    ticket = await use_case.execute(_invite_codes(body.ref, body.ad, body.first_touch))
+    ticket = await use_case.execute(
+        _invite_codes(body.ref, body.ad, body.first_touch),
+        confirm_in_bot=body.confirm_in_bot,
+        client_ip=resolve_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
     if ticket.binding is not None:
         set_oauth_binding_cookie(
             response,
@@ -251,7 +260,47 @@ async def cabinet_telegram_deeplink(
             SessionAudience.CABINET,
             name=DEEPLINK_BINDING_COOKIE,
         )
-    return DeeplinkResponse(bot_url=ticket.bot_url, expires_in=ticket.expires_in)
+    return DeeplinkResponse.model_validate(ticket, from_attributes=True)
+
+
+@router.post(
+    "/telegram/actions/check",
+    response_model=BotSignInCheckResponse,
+    dependencies=[
+        Depends(rate_limit(key="cabinet_telegram_check", limit=60, window_seconds=TIME_1M))
+    ],
+    responses=error_responses(401, 403),
+)
+@inject
+async def cabinet_telegram_check(
+    body: BotSignInCheckRequest,
+    request: Request,
+    response: Response,
+    use_case: FromDishka[CheckBotSignInUseCase],
+    config: FromDishka[AppConfig],
+    guard: FailureLimit = Depends(
+        failure_rate_limit(key="cabinet_telegram_check_fail", limit=20, window_seconds=TIME_1M)
+    ),
+) -> BotSignInCheckResponse:
+    try:
+        issued = await use_case.execute(
+            body.token,
+            request.cookies.get(DEEPLINK_BINDING_COOKIE),
+            resolve_client_ip(request),
+            request.headers.get("user-agent"),
+            body.legal_locale,
+        )
+    except AppError as error:
+        if error.code in BOT_SIGNIN_FAILURES:
+            await guard.record_failure()
+        raise
+    if issued is None:
+        return BotSignInCheckResponse()
+    clear_oauth_binding_cookie(response, name=DEEPLINK_BINDING_COOKIE)
+    set_audience_cookies(response, issued, config.secure_cookies, SessionAudience.CABINET)
+    return BotSignInCheckResponse(
+        session=CabinetAuthResponse(access_token=issued.access_token, expires_in=TTL_15M)
+    )
 
 
 @router.post(

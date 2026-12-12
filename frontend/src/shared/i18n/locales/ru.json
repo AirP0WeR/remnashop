@@ -5213,6 +5213,7 @@
     "DEEPLINK_EXPIRED": "Ссылка для входа устарела. Попробуйте ещё раз.",
     "DEEPLINK_OTHER_BROWSER": "Откройте ссылку для входа в том браузере, где нажали «Войти».",
     "DEEPLINK_DECLINED": "Привязку отменили в Telegram.",
+    "DEEPLINK_SIGNIN_DECLINED": "Вход отменили в Telegram.",
     "EMAIL_CODE_INVALID": "Неверный код.",
     "EMAIL_NOT_CONFIGURED": "Сначала настройте SMTP.",
     "EMAIL_SIGN_IN_ENABLED": "Сначала выключите вход по коду на почту в настройках кабинета.",

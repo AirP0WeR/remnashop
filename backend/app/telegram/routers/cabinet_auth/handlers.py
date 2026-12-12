@@ -10,16 +10,23 @@ from loguru import logger
 
 from app.core.config import AppConfig
 from app.core.constants import (
-    TELEGRAM_LINK_CALLBACK_PREFIX,
     TELEGRAM_LINK_CONFIRM_PREFIX,
     TELEGRAM_LINK_DECLINE_PREFIX,
+    TELEGRAM_SIGNIN_CONFIRM_PREFIX,
+    TELEGRAM_SIGNIN_DECLINE_PREFIX,
     TTL_5M,
     WEBAUTH_START_PREFIX,
 )
 from app.core.enums import Locale
 from app.core.utils.telegram_text import plain_to_html
-from app.modules.cabinet_auth import IssueBotSignInLinkUseCase, TelegramProfileDto
+from app.modules.cabinet_auth import (
+    AnswerBotSignInUseCase,
+    DescribeBotSignInUseCase,
+    IssueBotSignInLinkUseCase,
+    TelegramProfileDto,
+)
 from app.modules.identity_links import AnswerTelegramLinkUseCase, DescribeTelegramLinkUseCase
+from app.modules.notifications import telegram_card
 from app.modules.users import UserDto
 from app.telegram.dialogs.rendering import label_with_icon
 from app.telegram.i18n import get_translator, telegram_locale
@@ -47,6 +54,34 @@ def _profile(from_user: User) -> TelegramProfileDto:
     )
 
 
+async def _ask(
+    message: Message,
+    runner: TranslatorRunner,
+    text_html: str,
+    kind: str,
+    prefixes: tuple[str, str],
+    start: str,
+) -> None:
+    confirm, decline = prefixes
+    sent = await message.answer(
+        text_html,
+        parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    label_with_icon(runner, f"btn-{kind}.confirm").inline_button(
+                        callback_data=f"{confirm}{start}"
+                    ),
+                    label_with_icon(runner, f"btn-{kind}.decline").inline_button(
+                        callback_data=f"{decline}{start}"
+                    ),
+                ]
+            ]
+        ),
+    )
+    delete_later(sent, TTL_5M)
+
+
 @router.message(CommandStart(deep_link=True, magic=F.args.regexp(_WEBAUTH_PAYLOAD)))
 async def on_start_webauth(
     message: Message,
@@ -56,6 +91,7 @@ async def on_start_webauth(
     *,
     config: FromDishka[AppConfig],
     describe_link: FromDishka[DescribeTelegramLinkUseCase],
+    describe_signin: FromDishka[DescribeBotSignInUseCase],
 ) -> None:
     if message.from_user is None:
         return
@@ -70,28 +106,51 @@ async def on_start_webauth(
         # confirmed here, finished in the cabinet tab that asked: whichever browser
         # Telegram would open a link in plays no part
         merge = user is not None and user.id != request.user_id
-        sent = await message.answer(
-            plain_to_html(
+        await _ask(
+            message,
+            runner,
+            telegram_card(
+                runner.get("ntf-cabinet-link.confirm-title"),
                 runner.get(
-                    "ntf-cabinet-link.confirm-merge" if merge else "ntf-cabinet-link.confirm",
-                    account=request.account,
-                )
+                    "ntf-cabinet-link.confirm-merge" if merge else "ntf-cabinet-link.confirm"
+                ),
+                emoji="",
+                blocks=[
+                    ("", "", [(runner.get("ntf-cabinet-link.account"), request.account, False)])
+                ],
+                footer=runner.get("ntf-cabinet-link.confirm-footer"),
             ),
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[
-                    [
-                        label_with_icon(runner, "btn-cabinet-link.confirm").inline_button(
-                            callback_data=f"{TELEGRAM_LINK_CONFIRM_PREFIX}{start}"
-                        ),
-                        label_with_icon(runner, "btn-cabinet-link.decline").inline_button(
-                            callback_data=f"{TELEGRAM_LINK_DECLINE_PREFIX}{start}"
-                        ),
-                    ]
-                ]
-            ),
+            "cabinet-link",
+            (TELEGRAM_LINK_CONFIRM_PREFIX, TELEGRAM_LINK_DECLINE_PREFIX),
+            start,
         )
-        delete_later(sent, TTL_5M)
+        return
+    signin = await describe_signin.execute(start)
+    if signin is not None:
+        # same as a link: the tab that asked gets the session, so no URL to open anywhere
+        await _ask(
+            message,
+            runner,
+            telegram_card(
+                runner.get("ntf-cabinet-login.confirm-title"),
+                runner.get("ntf-cabinet-login.confirm"),
+                emoji="",
+                blocks=[
+                    (
+                        "",
+                        "",
+                        [
+                            (runner.get("ntf-cabinet-login.device"), signin.device or "", False),
+                            (runner.get("ntf-cabinet-login.ip"), signin.ip, True),
+                        ],
+                    )
+                ],
+                footer=runner.get("ntf-cabinet-login.confirm-footer"),
+            ),
+            "cabinet-login",
+            (TELEGRAM_SIGNIN_CONFIRM_PREFIX, TELEGRAM_SIGNIN_DECLINE_PREFIX),
+            start,
+        )
         return
     # the link lands only in this chat, so whoever handed out the start link gains nothing
     link = await issue_link.execute(start, _profile(message.from_user))
@@ -112,7 +171,47 @@ async def on_start_webauth(
     delete_later(sent, TTL_5M)
 
 
-@router.callback_query(F.data.startswith(TELEGRAM_LINK_CALLBACK_PREFIX))
+def _answer_text(runner: TranslatorRunner, kind: str, answered: bool, confirm: bool) -> str:
+    if not answered:
+        return plain_to_html(runner.get(f"ntf-{kind}.expired"))
+    if confirm:
+        return telegram_card(
+            runner.get(f"ntf-{kind}.confirmed-title"), runner.get(f"ntf-{kind}.confirmed"), emoji=""
+        )
+    return telegram_card(runner.get(f"ntf-{kind}.declined"), "", emoji="")
+
+
+async def _show_answer(callback: CallbackQuery, text_html: str) -> None:
+    if isinstance(callback.message, Message):
+        # no reply_markup: the buttons go, a second tap has nothing to answer
+        await callback.message.edit_text(text_html, parse_mode=ParseMode.HTML)
+    await callback.answer()
+
+
+@router.callback_query(
+    F.data.startswith((TELEGRAM_SIGNIN_CONFIRM_PREFIX, TELEGRAM_SIGNIN_DECLINE_PREFIX))
+)
+async def on_signin_answer(
+    callback: CallbackQuery,
+    answer_signin: FromDishka[AnswerBotSignInUseCase],
+    i18n: FromDishka[TranslatorHub],
+    user: Optional[UserDto] = None,
+) -> None:
+    data = callback.data or ""
+    confirm = data.startswith(TELEGRAM_SIGNIN_CONFIRM_PREFIX)
+    start = data.removeprefix(TELEGRAM_SIGNIN_CONFIRM_PREFIX).removeprefix(
+        TELEGRAM_SIGNIN_DECLINE_PREFIX
+    )
+    answered = await answer_signin.execute(start, _profile(callback.from_user) if confirm else None)
+    await _show_answer(
+        callback,
+        _answer_text(_runner(i18n, user, callback.from_user), "cabinet-login", answered, confirm),
+    )
+
+
+@router.callback_query(
+    F.data.startswith((TELEGRAM_LINK_CONFIRM_PREFIX, TELEGRAM_LINK_DECLINE_PREFIX))
+)
 async def on_link_answer(
     callback: CallbackQuery,
     answer_link: FromDishka[AnswerTelegramLinkUseCase],
@@ -125,12 +224,7 @@ async def on_link_answer(
         TELEGRAM_LINK_DECLINE_PREFIX
     )
     answered = await answer_link.execute(start, _profile(callback.from_user) if confirm else None)
-    if not answered:
-        key = "ntf-cabinet-link.expired"
-    else:
-        key = "ntf-cabinet-link.confirmed" if confirm else "ntf-cabinet-link.declined"
-    runner = _runner(i18n, user, callback.from_user)
-    if isinstance(callback.message, Message):
-        # no reply_markup: the buttons go, a second tap has nothing to answer
-        await callback.message.edit_text(plain_to_html(runner.get(key)), parse_mode=ParseMode.HTML)
-    await callback.answer()
+    await _show_answer(
+        callback,
+        _answer_text(_runner(i18n, user, callback.from_user), "cabinet-link", answered, confirm),
+    )
