@@ -176,6 +176,12 @@ async def test_debit_proceeds_for_held_subscription(
     await case.worker.system()
     await tick_again(case, uow)
     assert len(case.provider.posts) == 1
+    state = await case.get_state(case.user, case.subscription.id)
+    assert state.enabled
+    assert state.last_error not in {
+        RecurringReason.SUBSCRIPTION_UNAVAILABLE,
+        RecurringReason.SUBSCRIPTION_CHANGED,
+    }
 
 
 async def test_blocked_customer_is_not_charged(case, user_repository, uow) -> None:
