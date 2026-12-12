@@ -890,6 +890,7 @@
       "ReferralSettingsChangedEvent": "Referral settings changed",
       "SubscriptionEditedEvent": "Subscription edited by admin",
       "SubscriptionGrantedEvent": "Subscription granted",
+      "SubscriptionHoldEvent": "Subscription paused",
       "SubscriptionExpiringEvent": "Subscription expiring",
       "SubscriptionExpiredEvent": "Subscription expired",
       "SubscriptionGraceStartedEvent": "Grace period started",
@@ -1137,6 +1138,11 @@
         "pull_from_panel": "Subscription pulled from panel",
         "push_to_panel": "Subscription pushed to panel",
         "refund_rollback": "Subscription rolled back after refund"
+      },
+      "SubscriptionHoldEvent": {
+        "place": "Subscription paused",
+        "update": "Subscription pause changed",
+        "lift": "Subscription pause lifted"
       },
       "TranslationChangedEvent": {
         "update": "Translations changed",
@@ -2676,6 +2682,8 @@
     "SUBSCRIPTIONS_GRANT": "Grant subscriptions",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Change subscription plans",
     "SUBSCRIPTIONS_STATUS_MANAGE": "Enable and disable subscriptions",
+    "SUBSCRIPTIONS_HOLD_PLACE": "Pause subscriptions",
+    "SUBSCRIPTIONS_HOLD_LIFT": "Lift subscription pauses",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Reset subscription traffic",
     "SUBSCRIPTIONS_LINK_REISSUE": "Reissue subscription links",
     "SUBSCRIPTIONS_DEVICES_VIEW": "View subscription devices",
@@ -5326,6 +5334,8 @@
     "SUBSCRIPTION_DELETED": "The subscription has been deleted.",
     "SUBSCRIPTION_DISABLED": "This subscription is disabled.",
     "SUBSCRIPTION_EXPIRE_AT_IN_PAST": "The expiry date must be in the future.",
+    "SUBSCRIPTION_HOLD_NOT_ALLOWED": "This subscription can't be paused in its current state.",
+    "SUBSCRIPTION_HOLD_UNTIL_INVALID": "Pick a pause end in the future, no more than a year ahead.",
     "TRIAL_NOT_RENEWABLE": "A trial can’t be renewed or changed. Buy a subscription instead.",
     "SUBSCRIPTION_LIMIT_REACHED": "The subscription limit is reached.",
     "SUBSCRIPTION_MISSING_IN_PANEL": "The panel has no user for this subscription: send it to the panel or delete it.",

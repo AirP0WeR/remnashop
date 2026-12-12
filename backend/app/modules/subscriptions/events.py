@@ -297,6 +297,18 @@ class SubscriptionEditedEvent(ActorTargetEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SubscriptionHoldEvent(ActorTargetEvent):
+    category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
+    action: Literal["place", "update", "lift"]
+    subscription_id: int
+    until: Optional[str]
+    reason: Optional[str]
+    comment: Optional[str]
+    # False: lifted without switching the panel back on (blocked customer)
+    restored: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
 class SubscriptionGrantedEvent(ActorTargetEvent):
     category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
     subscription_id: int

@@ -221,6 +221,19 @@ async def drop_connections(remnawave_sdk: RemnawaveSDK, remnawave_user_id: int) 
         logger.exception(f"Failed to drop connections of panel user '{remnawave_user_id}'")
 
 
+async def turn_on(
+    remnawave_sdk: RemnawaveSDK, subscription: SubscriptionDto, grace: GraceSettingsDto
+) -> SubscriptionStatus:
+    """Switches a panel user back on; the status the panel now holds."""
+    users = remnawave_sdk.users
+    if subscription.grace_until is not None:
+        # real expiry is past: the panel goes back to the grace config, the row stays EXPIRED
+        expired = subscription.model_copy(update={"status": SubscriptionStatus.EXPIRED})
+        await users.update_user(restore(expired, grace=grace))
+        return SubscriptionStatus.EXPIRED
+    return SubscriptionStatus((await users.enable_user(subscription.remnawave_user_id)).status)
+
+
 async def restore_expiry_switch_off(
     sdk: RemnawaveSDK,
     repository: SubscriptionRepository,

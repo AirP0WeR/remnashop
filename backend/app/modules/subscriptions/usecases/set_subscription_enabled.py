@@ -19,7 +19,7 @@ from app.modules.subscriptions.eligibility import (
 )
 from app.modules.subscriptions.events import SubscriptionEditAction, SubscriptionEditedEvent
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
-from app.modules.subscriptions.panel import drop_connections, restore
+from app.modules.subscriptions.panel import drop_connections, turn_on
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserRepository
 
@@ -52,25 +52,24 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
             )
             grace = await self._settings_repository.get_grace_settings()
 
-        users = self._remnawave_sdk.users
-        if data.enabled and subscription.grace_until is not None:
-            # real expiry is past: the panel goes back to the grace config, the row stays EXPIRED
-            expired = subscription.model_copy(update={"status": SubscriptionStatus.EXPIRED})
-            await users.update_user(restore(expired, grace=grace))
-            panel_status = SubscriptionStatus.EXPIRED.value
-        elif data.enabled:
-            panel_status = (await users.enable_user(subscription.remnawave_user_id)).status
+        if data.enabled:
+            panel_status = await turn_on(self._remnawave_sdk, subscription, grace)
+        elif subscription.is_held:
+            # already off in the panel: switching off for good only drops the hold
+            panel_status = SubscriptionStatus.DISABLED
         else:
-            panel_status = (await users.disable_user(subscription.remnawave_user_id)).status
+            users = self._remnawave_sdk.users
+            disabled = await users.disable_user(subscription.remnawave_user_id)
+            panel_status = SubscriptionStatus(disabled.status)
             await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
 
         action: SubscriptionEditAction = "enable" if data.enabled else "disable"
         try:
             async with self._uow:
                 await lock_live_subscription(self._subscription_repository, subscription.id)
-                updated = await self._lifecycle_service.sync_status(
-                    subscription.id, SubscriptionStatus(panel_status)
-                )
+                updated = await self._lifecycle_service.sync_status(subscription.id, panel_status)
+                if not data.enabled and updated.is_held:
+                    updated = await self._subscription_repository.clear_hold(subscription.id)
                 # an admin's choice: a later channel rejoin or renewal must not undo it
                 await self._subscription_repository.set_paused_by_channel_leave(
                     subscription.id, False

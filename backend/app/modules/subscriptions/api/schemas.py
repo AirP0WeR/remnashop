@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, computed_field, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, computed_field, field_validator
 from remnapy.enums import TrafficLimitStrategy
 
 from app.core.constants import PANEL_TAG_MAX_LENGTH, PANEL_TAG_PATTERN
@@ -21,6 +21,7 @@ from app.core.security.connect_signature import sign_subscription_url
 from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
 from app.modules.subscriptions.dto import (
     GetAvailableTrialDto,
+    HoldReason,
     PanelCandidateState,
     PanelMatch,
     PlanSnapshot,
@@ -56,6 +57,11 @@ class SubscriptionResponse(ResponseModel):
     grace_until: Optional[datetime] = None
     # set while DISABLED by the expiry rule rather than by an admin
     expiry_disabled_at: Optional[datetime] = None
+    held_at: Optional[datetime] = None
+    # none while held: until lifted by hand
+    hold_until: Optional[datetime] = None
+    hold_reason: Optional[HoldReason] = None
+    hold_comment: Optional[str] = None
     is_unlimited: bool
     created_at: Optional[datetime] = None
     first_connected_at: Optional[datetime] = None
@@ -143,6 +149,13 @@ class GrantSubscriptionRequest(BaseModel):
     duration_days: int = Field(ge=0, le=36500)
 
 
+class PlaceSubscriptionHoldRequest(BaseModel):
+    # none: until lifted by hand
+    until: Optional[AwareDatetime] = None
+    reason: HoldReason
+    comment: Optional[str] = Field(None, max_length=500)
+
+
 class ChangeSubscriptionPlanRequest(BaseModel):
     plan_id: int
     # 0 is unlimited, none keeps the current expiry
@@ -224,6 +237,11 @@ class OwnSubscriptionResponse(ResponseModel):
     is_trial: bool
     expire_at: datetime
     grace_until: Optional[datetime] = None
+    held_at: Optional[datetime] = None
+    # none while held: until lifted by hand
+    hold_until: Optional[datetime] = None
+    hold_reason: Optional[HoldReason] = None
+    hold_comment: Optional[str] = None
     is_unlimited: bool
     url: str
     effective_traffic_limit: int

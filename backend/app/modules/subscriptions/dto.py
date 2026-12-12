@@ -770,6 +770,14 @@ class SetSubscriptionEnabledDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class PlaceSubscriptionHoldDto:
+    subscription_id: int
+    until: Optional[datetime]
+    reason: HoldReason
+    comment: Optional[str]
+
+
+@dataclass(frozen=True, kw_only=True)
 class GetAvailableTrialDto:
     plan: Optional[PlanDto]
     is_trial_available: bool

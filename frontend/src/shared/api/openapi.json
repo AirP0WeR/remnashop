@@ -8279,6 +8279,8 @@
           "SUBSCRIPTION_DELETED",
           "SUBSCRIPTION_DISABLED",
           "SUBSCRIPTION_EXPIRE_AT_IN_PAST",
+          "SUBSCRIPTION_HOLD_NOT_ALLOWED",
+          "SUBSCRIPTION_HOLD_UNTIL_INVALID",
           "SUBSCRIPTION_LIMIT_REACHED",
           "SUBSCRIPTION_MISSING_IN_PANEL",
           "SUBSCRIPTION_NOT_FOUND",
@@ -9415,6 +9417,17 @@
         ],
         "title": "GrantSubscriptionRequest",
         "type": "object"
+      },
+      "HoldReason": {
+        "enum": [
+          "TORRENT",
+          "SHARING",
+          "ABUSE",
+          "PAYMENT_REVIEW",
+          "OTHER"
+        ],
+        "title": "HoldReason",
+        "type": "string"
       },
       "HostMemoryResponse": {
         "properties": {
@@ -12029,6 +12042,51 @@
             ],
             "title": "Grace Until"
           },
+          "held_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held At"
+          },
+          "hold_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Comment"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -12126,6 +12184,10 @@
           "is_trial",
           "expire_at",
           "grace_until",
+          "held_at",
+          "hold_until",
+          "hold_reason",
+          "hold_comment",
           "is_unlimited",
           "url",
           "effective_traffic_limit",
@@ -13250,6 +13312,8 @@
           "SUBSCRIPTIONS_GRANT",
           "SUBSCRIPTIONS_PLAN_CHANGE",
           "SUBSCRIPTIONS_STATUS_MANAGE",
+          "SUBSCRIPTIONS_HOLD_PLACE",
+          "SUBSCRIPTIONS_HOLD_LIFT",
           "SUBSCRIPTIONS_TRAFFIC_RESET",
           "SUBSCRIPTIONS_LINK_REISSUE",
           "SUBSCRIPTIONS_DEVICES_VIEW",
@@ -13440,6 +13504,42 @@
         ],
         "title": "PinnedPriceAction",
         "type": "string"
+      },
+      "PlaceSubscriptionHoldRequest": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/HoldReason"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "PlaceSubscriptionHoldRequest",
+        "type": "object"
       },
       "PlanAccessRequest": {
         "properties": {
@@ -19371,6 +19471,51 @@
             ],
             "title": "Grace Until"
           },
+          "held_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held At"
+          },
+          "hold_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Comment"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -19503,6 +19648,10 @@
           "expire_at",
           "grace_until",
           "expiry_disabled_at",
+          "held_at",
+          "hold_until",
+          "hold_reason",
+          "hold_comment",
           "is_unlimited",
           "created_at",
           "first_connected_at",
@@ -19631,6 +19780,51 @@
             ],
             "title": "Grace Until"
           },
+          "held_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held At"
+          },
+          "hold_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Comment"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -19728,6 +19922,10 @@
           "expire_at",
           "grace_until",
           "expiry_disabled_at",
+          "held_at",
+          "hold_until",
+          "hold_reason",
+          "hold_comment",
           "is_unlimited",
           "created_at",
           "first_connected_at",
@@ -19955,6 +20153,51 @@
             ],
             "title": "Grace Until"
           },
+          "held_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held At"
+          },
+          "hold_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Comment"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -20041,6 +20284,10 @@
           "expire_at",
           "grace_until",
           "expiry_disabled_at",
+          "held_at",
+          "hold_until",
+          "hold_reason",
+          "hold_comment",
           "is_unlimited",
           "created_at",
           "first_connected_at",

@@ -477,6 +477,8 @@ _ADMIN_SUBSCRIPTION_PERMISSIONS = (
     Permission.SUBSCRIPTIONS_GRANT,
     Permission.SUBSCRIPTIONS_PLAN_CHANGE,
     Permission.SUBSCRIPTIONS_STATUS_MANAGE,
+    Permission.SUBSCRIPTIONS_HOLD_PLACE,
+    Permission.SUBSCRIPTIONS_HOLD_LIFT,
     Permission.SUBSCRIPTIONS_TRAFFIC_RESET,
     Permission.SUBSCRIPTIONS_LINK_REISSUE,
     Permission.SUBSCRIPTIONS_DEVICES_VIEW,
@@ -498,6 +500,9 @@ def test_irreversible_subscription_actions_are_not_token_grantable() -> None:
     assert Permission.SUBSCRIPTIONS_DEVICES_DELETE_ALL not in TOKEN_GRANTABLE_PERMISSIONS
     assert Permission.SUBSCRIPTIONS_DELETE_ALL not in TOKEN_GRANTABLE_PERMISSIONS
     assert Permission.SUBSCRIPTIONS_GRANT in TOKEN_GRANTABLE_PERMISSIONS
+    # a hold is undone by lifting it
+    assert Permission.SUBSCRIPTIONS_HOLD_PLACE in TOKEN_GRANTABLE_PERMISSIONS
+    assert Permission.SUBSCRIPTIONS_HOLD_LIFT in TOKEN_GRANTABLE_PERMISSIONS
 
 
 def test_backups_write_token_cannot_rotate_or_reset_history() -> None:

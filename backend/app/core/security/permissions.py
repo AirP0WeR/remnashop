@@ -158,6 +158,8 @@ class Permission(UpperStrEnum):
     SUBSCRIPTIONS_GRANT = auto()
     SUBSCRIPTIONS_PLAN_CHANGE = auto()
     SUBSCRIPTIONS_STATUS_MANAGE = auto()
+    SUBSCRIPTIONS_HOLD_PLACE = auto()
+    SUBSCRIPTIONS_HOLD_LIFT = auto()
     SUBSCRIPTIONS_TRAFFIC_RESET = auto()
     SUBSCRIPTIONS_LINK_REISSUE = auto()
     SUBSCRIPTIONS_DEVICES_VIEW = auto()
@@ -430,6 +432,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.SUBSCRIPTIONS_GRANT: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_PLAN_CHANGE: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_STATUS_MANAGE: PermissionMeta(resource="subscriptions", kind="write"),
+    Permission.SUBSCRIPTIONS_HOLD_PLACE: PermissionMeta(resource="subscriptions", kind="write"),
+    Permission.SUBSCRIPTIONS_HOLD_LIFT: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_TRAFFIC_RESET: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_LINK_REISSUE: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_DEVICES_VIEW: PermissionMeta(resource="subscriptions", kind="read"),

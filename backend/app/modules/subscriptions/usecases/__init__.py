@@ -64,6 +64,7 @@ from app.modules.subscriptions.usecases.list_own_subscriptions_usage import (
 from app.modules.subscriptions.usecases.list_panel_squads import ListPanelSquadsUseCase
 from app.modules.subscriptions.usecases.list_subscriptions import ListSubscriptionsUseCase
 from app.modules.subscriptions.usecases.lookup_panel_user import LookupPanelUserUseCase
+from app.modules.subscriptions.usecases.place_subscription_hold import PlaceSubscriptionHoldUseCase
 from app.modules.subscriptions.usecases.process_remnawave_webhook import (
     ProcessRemnawaveWebhookUseCase,
 )
@@ -139,6 +140,7 @@ __all__ = [
     "ListPanelSquadsUseCase",
     "ListSubscriptionsUseCase",
     "LookupPanelUserUseCase",
+    "PlaceSubscriptionHoldUseCase",
     "ProcessRemnawaveWebhookUseCase",
     "PruneIdempotencyKeysUseCase",
     "PublishPanelEventUseCase",

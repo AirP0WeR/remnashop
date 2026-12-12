@@ -1,19 +1,51 @@
+import json
 from datetime import timedelta
-from typing import Optional
+from typing import Any, Final, Optional
 
+import httpx
 import pytest
-from sqlalchemy import text
+from redis.asyncio import Redis
+from remnapy import RemnawaveSDK
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db.models import EventOutboxEntry, Subscription
 from app.core.db.uow import UnitOfWork
-from app.core.enums import SubscriptionStatus
-from app.core.utils.time import datetime_now
+from app.core.enums import Locale, Role, SubscriptionStatus
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ValidationError
+from app.core.panel_writes import PanelWriteRecorder
+from app.core.ports import EventPublisher
+from app.core.utils.time import datetime_now, truncate_to_ms
+from app.modules.plans.repository import PlanRepository
+from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
-from app.modules.subscriptions.dto import HoldReason, SubscriptionDto
+from app.modules.subscriptions.dto import (
+    HoldReason,
+    PlaceSubscriptionHoldDto,
+    ProcessRemnawaveWebhookDto,
+    SetSubscriptionEnabledDto,
+    SubscriptionDto,
+)
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.usecases import (
+    EndGraceUseCase,
+    EnterGraceUseCase,
+    PlaceSubscriptionHoldUseCase,
+    ProcessRemnawaveWebhookUseCase,
+    PublishPanelEventUseCase,
+    SetSubscriptionEnabledUseCase,
+    SyncSubscriptionStatusUseCase,
+)
+from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
+from tests.fakes.remnawave import FakeUserStore, _user_payload, make_fake_remnawave_transport
+from tests.fakes.remnawave_webhook import user_event_payload
 from tests.modules.subscriptions.factories import create_subscription
+
+OWNER: Final[UserDto] = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 
 
 async def _held(
@@ -131,3 +163,321 @@ async def test_hold_check_constraint_rejects_reason_without_held_at(
             text("UPDATE subscriptions SET hold_reason = 'TORRENT' WHERE id = :id"),
             {"id": created.id},
         )
+
+
+class _Panel:
+    """Counts the shop's switch-off and switch-on calls to the panel."""
+
+    def __init__(self, sdk: RemnawaveSDK, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.calls: list[str] = []
+        for name in ("disable_user", "enable_user"):
+            original = getattr(sdk.users, name)
+
+            async def counted(*args: Any, _name: str = name, _call: Any = original) -> Any:
+                self.calls.append(_name)
+                return await _call(*args)
+
+            monkeypatch.setattr(sdk.users, name, counted)
+
+
+class _Holds:
+    def __init__(
+        self,
+        session: AsyncSession,
+        sdk: RemnawaveSDK,
+        uow: UnitOfWork,
+        publisher: EventPublisher,
+    ) -> None:
+        subscriptions = SubscriptionRepository(session)
+        self.lifecycle = SubscriptionLifecycleService(
+            subscriptions, CreditSegmentRepository(session)
+        )
+        args = (
+            subscriptions,
+            UserRepository(session),
+            SettingsRepository(session),
+            sdk,
+            self.lifecycle,
+            publisher,
+            uow,
+        )
+        self.place = PlaceSubscriptionHoldUseCase(*args)
+        self.set_enabled = SetSubscriptionEnabledUseCase(*args)
+
+
+def _holds(
+    session: AsyncSession, sdk: RemnawaveSDK, uow: UnitOfWork, publisher: EventPublisher
+) -> _Holds:
+    return _Holds(session, sdk, uow, publisher)
+
+
+@pytest.fixture
+def holds(
+    session: AsyncSession,
+    remnawave_sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+) -> _Holds:
+    return _holds(session, remnawave_sdk, uow, event_publisher)
+
+
+async def _on_panel(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    store: FakeUserStore,
+    panel_id: int,
+    status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
+) -> SubscriptionDto:
+    expire_at = truncate_to_ms(datetime_now() + timedelta(days=30))
+    subscription = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=panel_id,
+        remnawave_user_id=panel_id,
+        status=status,
+        expire_at=expire_at,
+    )
+    payload = _user_payload(user_id=panel_id, username=f"rs_{panel_id}", expire_at=expire_at)
+    payload["status"] = status.value
+    store[panel_id] = payload
+    return subscription
+
+
+def _hold(
+    subscription_id: int,
+    *,
+    until: Optional[timedelta] = timedelta(hours=1),
+    reason: HoldReason = HoldReason.TORRENT,
+    comment: Optional[str] = "torrent seen",
+) -> PlaceSubscriptionHoldDto:
+    return PlaceSubscriptionHoldDto(
+        subscription_id=subscription_id,
+        until=None if until is None else datetime_now() + until,
+        reason=reason,
+        comment=comment,
+    )
+
+
+async def _hold_events(session: AsyncSession, subscription_id: int) -> list[dict[str, Any]]:
+    result = await session.scalars(
+        select(EventOutboxEntry.payload)
+        .where(
+            EventOutboxEntry.payload["subscription_id"].as_integer() == subscription_id,
+            EventOutboxEntry.event_type == "SubscriptionHoldEvent",
+        )
+        .order_by(EventOutboxEntry.id)
+    )
+    return list(result.all())
+
+
+async def test_place_hold_disables_drops_connections_and_records(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_101)
+    data = _hold(target.id)
+
+    held = await holds.place(OWNER, data)
+
+    assert remnawave_store[7_101]["status"] == "DISABLED"
+    assert remnawave_store[7_101]["droppedConnections"] == 1
+    assert held.status is SubscriptionStatus.DISABLED
+    assert held.is_held
+    assert held.hold_until == data.until
+    assert held.hold_reason is HoldReason.TORRENT
+    assert held.hold_comment == "torrent seen"
+    events = await _hold_events(session, target.id)
+    assert [e["action"] for e in events] == ["place"]
+    assert events[0]["reason"] == "TORRENT"
+
+
+async def test_place_hold_again_replaces_terms_without_panel_call(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_102)
+    first = await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    again = await holds.place(
+        OWNER, _hold(target.id, until=None, reason=HoldReason.SHARING, comment=None)
+    )
+
+    assert panel.calls == []
+    assert remnawave_store[7_102]["droppedConnections"] == 1
+    assert again.held_at == first.held_at
+    assert again.hold_until is None
+    assert again.hold_reason is HoldReason.SHARING
+    assert again.hold_comment is None
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["place", "update"]
+
+
+async def test_place_hold_refuses_disabled(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_103,
+        status=SubscriptionStatus.DISABLED,
+    )
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    with pytest.raises(ValidationError) as error:
+        await holds.place(OWNER, _hold(target.id))
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_HOLD_NOT_ALLOWED
+    assert panel.calls == []
+
+
+@pytest.mark.parametrize("until", [timedelta(minutes=-1), timedelta(days=366)])
+async def test_place_hold_refuses_until_in_past_or_beyond_a_year(
+    until: timedelta,
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_104)
+
+    with pytest.raises(ValidationError) as error:
+        await holds.place(OWNER, _hold(target.id, until=until))
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_HOLD_UNTIL_INVALID
+    assert remnawave_store[7_104]["status"] == "ACTIVE"
+
+
+async def test_place_hold_on_expired_in_grace(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_105,
+        status=SubscriptionStatus.EXPIRED,
+    )
+    grace_until = truncate_to_ms(datetime_now() + timedelta(days=2))
+    await session.execute(
+        update(Subscription).where(Subscription.id == target.id).values(grace_until=grace_until)
+    )
+
+    held = await holds.place(OWNER, _hold(target.id))
+
+    assert held.status is SubscriptionStatus.DISABLED
+    assert held.is_held
+    assert held.grace_until == grace_until
+
+
+async def test_place_hold_failure_after_panel_turns_panel_back_on(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_106)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    async def broken(*args: Any, **kwargs: Any) -> SubscriptionDto:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(subscription_repository.__class__, "set_hold", broken)
+
+    with pytest.raises(RuntimeError):
+        await holds.place(OWNER, _hold(target.id))
+
+    assert panel.calls == ["disable_user", "enable_user"]
+    assert remnawave_store[7_106]["status"] == "ACTIVE"
+    assert not (await subscription_repository.get_by_id(target.id)).is_held
+
+
+async def test_stale_enabled_webhook_keeps_hold(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    redis: Redis,
+) -> None:
+    transport, _, _ = make_fake_remnawave_transport(remnawave_store)
+    sdk = RemnawaveSDK(
+        client=httpx.AsyncClient(
+            transport=PanelWriteRecorder(transport, redis), base_url="http://fake-panel.test/api"
+        )
+    )
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_107)
+    # built by the panel before the hold's switch-off, delivered after it
+    stale = user_event_payload(event="user.enabled", remnawave_user_id=7_107, status="ACTIVE")
+    stale["data"]["expireAt"] = target.expire_at.isoformat()
+    await _holds(session, sdk, uow, event_publisher).place(OWNER, _hold(target.id))
+
+    subscriptions = SubscriptionRepository(session)
+    users = UserRepository(session)
+    settings = SettingsRepository(session)
+    lifecycle = SubscriptionLifecycleService(subscriptions, CreditSegmentRepository(session))
+    sync = SyncSubscriptionStatusUseCase(
+        subscriptions, uow, event_publisher, lifecycle, sdk, settings
+    )
+    enter = EnterGraceUseCase(
+        subscriptions,
+        PlanRepository(session),
+        settings,
+        users,
+        lifecycle,
+        sdk,
+        uow,
+        event_publisher,
+        sync,
+    )
+    end = EndGraceUseCase(subscriptions, users, settings, sdk, uow, event_publisher)
+    publish = PublishPanelEventUseCase(subscriptions, users, uow, event_publisher, redis)
+    webhook = ProcessRemnawaveWebhookUseCase(
+        sync, publish, enter, end, subscriptions, settings, uow, redis
+    )
+    await webhook.system(ProcessRemnawaveWebhookDto(body=json.dumps(stale)))
+
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.status is SubscriptionStatus.DISABLED
+    assert after.is_held
+
+
+async def test_disable_on_held_clears_hold_without_panel_call(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_108)
+    await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    disabled = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=False)
+    )
+
+    assert panel.calls == []
+    assert disabled.status is SubscriptionStatus.DISABLED
+    assert disabled.is_held is False
