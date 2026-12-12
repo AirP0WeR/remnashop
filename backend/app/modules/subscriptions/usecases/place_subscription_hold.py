@@ -14,7 +14,7 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
-from app.modules.settings import SettingsRepository
+from app.modules.settings import GraceSettingsDto, SettingsRepository
 from app.modules.subscriptions.dto import PlaceSubscriptionHoldDto, SubscriptionDto
 from app.modules.subscriptions.eligibility import (
     get_manageable_subscription,
@@ -95,11 +95,28 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                 updated = await self._hold(actor, subscription, data, now)
         except Exception:
             with suppress(Exception):
-                await turn_on(self._remnawave_sdk, subscription, grace)
+                await self._undo_switch_off(subscription.id, subscription.remnawave_user_id, grace)
             raise
 
         logger.info(f"{actor.log} Placed hold on subscription '{subscription.id}'")
         return updated
+
+    async def _undo_switch_off(
+        self, subscription_id: int, remnawave_user_id: int, grace: GraceSettingsDto
+    ) -> None:
+        # a plan change keeps the panel user for its new row; only that row's state counts
+        async with self._uow:
+            owner = await self._subscription_repository.find_by_remnawave_user_id_for_update(
+                remnawave_user_id
+            )
+        if (
+            owner is None
+            or owner.id != subscription_id
+            or owner.status is SubscriptionStatus.DELETED
+            or owner.is_held
+        ):
+            return
+        await turn_on(self._remnawave_sdk, owner, grace)
 
     async def _hold(
         self,

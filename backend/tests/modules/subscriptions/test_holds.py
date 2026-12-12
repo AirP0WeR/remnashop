@@ -38,6 +38,7 @@ from app.modules.subscriptions.usecases import (
     PublishPanelEventUseCase,
     SetSubscriptionEnabledUseCase,
     SyncSubscriptionStatusUseCase,
+    place_subscription_hold,
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -170,7 +171,7 @@ class _Panel:
 
     def __init__(self, sdk: RemnawaveSDK, monkeypatch: pytest.MonkeyPatch) -> None:
         self.calls: list[str] = []
-        for name in ("disable_user", "enable_user"):
+        for name in ("disable_user", "enable_user", "update_user"):
             original = getattr(sdk.users, name)
 
             async def counted(*args: Any, _name: str = name, _call: Any = original) -> Any:
@@ -409,6 +410,32 @@ async def test_place_hold_failure_after_panel_turns_panel_back_on(
     assert panel.calls == ["disable_user", "enable_user"]
     assert remnawave_store[7_106]["status"] == "ACTIVE"
     assert not (await subscription_repository.get_by_id(target.id)).is_held
+
+
+async def test_place_hold_failure_leaves_panel_off_for_a_row_deleted_meanwhile(
+    holds: _Holds,
+    uow: UnitOfWork,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_109)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    async def deleted_meanwhile(*args: Any) -> None:
+        async with uow:
+            await subscription_repository.mark_deleted(target.id)
+
+    monkeypatch.setattr(place_subscription_hold, "drop_connections", deleted_meanwhile)
+
+    with pytest.raises(ValidationError) as error:
+        await holds.place(OWNER, _hold(target.id))
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_DELETED
+    assert panel.calls == ["disable_user"]
+    assert remnawave_store[7_109]["status"] == "DISABLED"
 
 
 async def test_stale_enabled_webhook_keeps_hold(
