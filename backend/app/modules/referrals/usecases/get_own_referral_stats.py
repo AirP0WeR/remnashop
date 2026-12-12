@@ -1,4 +1,5 @@
 from app.core.db.uow import UnitOfWork
+from app.core.enums import ReferralLinkMode
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.referrals.dto import (
@@ -38,7 +39,10 @@ class GetOwnReferralStatsUseCase(UseCase[None, ReferralStatsDto, UserDto]):
                 else None
             )
             return ReferralStatsDto(
-                referral_code=actor.referral_code,
+                # a permanent code brings nobody in the one-time mode, so it isn't shown
+                referral_code=actor.referral_code
+                if settings.link_mode is ReferralLinkMode.PERMANENT
+                else None,
                 referrer_id=referrer.id if referrer is not None else None,
                 points=actor.points,
                 bonus_days=actor.bonus_days,
@@ -49,6 +53,7 @@ class GetOwnReferralStatsUseCase(UseCase[None, ReferralStatsDto, UserDto]):
                 ],
                 program=ReferralProgramDto(
                     enabled=settings.enabled,
+                    link_mode=settings.link_mode,
                     reward_type=settings.reward_type,
                     reward_strategy=settings.reward_strategy,
                     reward_amounts={

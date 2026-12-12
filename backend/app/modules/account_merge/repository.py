@@ -20,6 +20,7 @@ from app.core.db.models import (
     PushSubscription,
     RecurringConsent,
     Referral,
+    ReferralInvite,
     ReferralReward,
     Subscription,
     Transaction,
@@ -55,6 +56,8 @@ REASSIGNED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
         ("referrals", "referrer_id"),
         ("referrals", "referred_id"),
         ("referral_rewards", "referrer_id"),
+        ("referral_invites", "owner_id"),
+        ("referral_invites", "used_by_id"),
         ("legal_acceptances", "user_id"),
         ("recurring_consents", "owner_user_id"),
     }
@@ -170,6 +173,8 @@ class AccountMergeRepository:
             ApiToken.created_by_user_id,
             PushSubscription.user_id,
             ReferralReward.referrer_id,
+            ReferralInvite.owner_id,
+            ReferralInvite.used_by_id,
             LegalAcceptance.user_id,
             RecurringConsent.owner_user_id,
         ):

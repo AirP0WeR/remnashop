@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Optional, Protocol
 
 from app.core.enums import OAuthProvider
@@ -37,3 +38,8 @@ class SignInMethodCheck(Protocol):
 
 class PromocodeLiveness(Protocol):
     async def is_live(self, promocode_id: int) -> bool: ...
+
+
+class ReferralCodeRedeemer(Protocol):
+    # inside the new user's transaction; the inviter's permanent code, or None
+    async def redeem(self, code: str, user_id: int, now: datetime) -> Optional[str]: ...

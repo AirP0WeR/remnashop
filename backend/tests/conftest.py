@@ -62,6 +62,8 @@ from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import repository as pricing_repository_module
 from app.modules.pricing.repository import PricingRepository
 from app.modules.promocodes.repository import PromocodeRepository
+from app.modules.referrals.invitations import ReferralInvitations
+from app.modules.referrals.invite_repository import ReferralInviteRepository
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.settings.repository import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
@@ -189,6 +191,15 @@ def passkey_repository(session: AsyncSession) -> PasskeyRepository:
 @pytest.fixture
 def session_repository(session: AsyncSession) -> SessionRepository:
     return SessionRepository(session)
+
+
+@pytest.fixture
+def referral_invitations(
+    session: AsyncSession, user_repository: UserRepository
+) -> ReferralInvitations:
+    return ReferralInvitations(
+        ReferralInviteRepository(session), ReferralRepository(session), user_repository
+    )
 
 
 @pytest.fixture

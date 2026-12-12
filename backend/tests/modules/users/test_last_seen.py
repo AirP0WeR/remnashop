@@ -15,6 +15,7 @@ from app.modules.api_tokens.repository import ApiTokenRepository
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
 from app.modules.blacklist import BlacklistRepository
+from app.modules.referrals import ReferralInvitations
 from app.modules.users.dto import CreateUserDto, RegisterTelegramUserDto, UserDto
 from app.modules.users.last_seen import last_seen_is_stale
 from app.modules.users.repository import UserRepository
@@ -54,9 +55,10 @@ async def test_bot_message_records_activity_at_most_once_a_minute(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     session: AsyncSession,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, RecordingEventPublisher()
+        user_repository, blacklist_repository, uow, RecordingEventPublisher(), referral_invitations
     )
     message = RegisterTelegramUserDto(
         telegram_id=7801, name="Bob", language=Locale.EN, seen_in_bot=True
@@ -168,9 +170,10 @@ async def test_cabinet_telegram_sign_in_is_not_bot_activity(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     session: AsyncSession,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, RecordingEventPublisher()
+        user_repository, blacklist_repository, uow, RecordingEventPublisher(), referral_invitations
     )
     message = RegisterTelegramUserDto(telegram_id=7831, name="Bob", language=Locale.EN)
 

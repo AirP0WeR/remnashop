@@ -8,6 +8,7 @@ from app.modules.access.dto import AccessDenial, CheckRegistrationAccessDto
 from app.modules.access.usecases import CheckRegistrationAccessUseCase
 from app.modules.advertising.dto import CreateAdLinkDto, UpdateAdLinkDto
 from app.modules.advertising.repository import AdLinkRepository
+from app.modules.referrals import ReferralInvitations
 from app.modules.settings.dto import UpdateAccessSettingsDto
 from app.modules.settings.repository import SettingsRepository
 from app.modules.settings.usecases import GetAccessSettingsUseCase
@@ -20,10 +21,15 @@ def use_case(
     settings_repository: SettingsRepository,
     user_repository: UserRepository,
     ad_link_repository: AdLinkRepository,
+    referral_invitations: ReferralInvitations,
     uow: UnitOfWork,
 ) -> CheckRegistrationAccessUseCase:
     return CheckRegistrationAccessUseCase(
-        GetAccessSettingsUseCase(settings_repository, uow), user_repository, ad_link_repository, uow
+        GetAccessSettingsUseCase(settings_repository, uow),
+        user_repository,
+        ad_link_repository,
+        referral_invitations,
+        uow,
     )
 
 

@@ -12,15 +12,19 @@ from app.modules.referrals.api.schemas import (
     OwnReferralStatsResponse,
     RedeemBonusDaysRequest,
     RedeemBonusDaysResponse,
+    ReferralInviteListResponse,
+    ReferralInviteResponse,
 )
 from app.modules.referrals.dto import (
     ListOwnInvitedUsersDto,
     RedeemBonusDaysDto,
 )
 from app.modules.referrals.usecases import (
+    CreateOwnReferralInviteUseCase,
     GetOwnReferralStatsUseCase,
     ListBonusDaysTargetsUseCase,
     ListOwnInvitedUsersUseCase,
+    ListOwnReferralInvitesUseCase,
     RedeemBonusDaysUseCase,
     ResetOwnReferralCodeUseCase,
 )
@@ -91,3 +95,30 @@ async def reset_my_referral_code(
     actor: UserDto = Depends(get_current_user),
 ) -> None:
     await use_case(actor)
+
+
+@router.get("/me/invites", response_model=ReferralInviteListResponse)
+@inject
+async def list_my_referral_invites(
+    use_case: FromDishka[ListOwnReferralInvitesUseCase],
+    actor: UserDto = Depends(get_current_user),
+) -> ReferralInviteListResponse:
+    invites = await use_case(actor)
+    return ReferralInviteListResponse(
+        items=[ReferralInviteResponse.model_validate(i, from_attributes=True) for i in invites],
+        total=len(invites),
+    )
+
+
+@router.post(
+    "/me/invites",
+    response_model=ReferralInviteResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(404, 409),
+)
+@inject
+async def create_my_referral_invite(
+    use_case: FromDishka[CreateOwnReferralInviteUseCase],
+    actor: UserDto = Depends(get_current_user),
+) -> ReferralInviteResponse:
+    return ReferralInviteResponse.model_validate(await use_case(actor), from_attributes=True)

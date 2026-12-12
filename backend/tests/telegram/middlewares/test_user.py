@@ -24,6 +24,9 @@ from app.modules.access import CheckRegistrationAccessUseCase
 from app.modules.advertising.repository import AdLinkRepository
 from app.modules.blacklist import BlacklistRepository
 from app.modules.cabinet_auth import DeeplinkStore, InviteCodesDto
+from app.modules.referrals.invitations import ReferralInvitations
+from app.modules.referrals.invite_repository import ReferralInviteRepository
+from app.modules.referrals.repository import ReferralRepository
 from app.modules.settings import GetAccessSettingsUseCase, SettingsRepository
 from app.modules.settings.dto import UpdateAccessSettingsDto
 from app.modules.users import CreateUserDto
@@ -74,13 +77,24 @@ class _FakeContainer:
                 GetAccessSettingsUseCase(self._settings_repository, self._uow),
                 self._user_repository,
                 self._ad_link_repository,
+                self._referral_invitations(),
                 self._uow,
             )
         if dependency_type is FindTelegramUserUseCase:
             return FindTelegramUserUseCase(self._user_repository, self._uow)
         assert dependency_type is RegisterTelegramUserUseCase
         return RegisterTelegramUserUseCase(
-            self._user_repository, self._blacklist_repository, self._uow, self._event_publisher
+            self._user_repository,
+            self._blacklist_repository,
+            self._uow,
+            self._event_publisher,
+            self._referral_invitations(),
+        )
+
+    def _referral_invitations(self) -> ReferralInvitations:
+        session = self._user_repository.session
+        return ReferralInvitations(
+            ReferralInviteRepository(session), ReferralRepository(session), self._user_repository
         )
 
 

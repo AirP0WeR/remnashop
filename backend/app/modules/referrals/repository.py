@@ -99,6 +99,9 @@ class ReferralRepository:
             unlimited_reward_days=row.unlimited_reward_days,
             invitee_reward_type=row.invitee_reward_type,
             invitee_reward_amount=row.invitee_reward_amount,
+            link_mode=row.link_mode,
+            invite_ttl_hours=row.invite_ttl_hours,
+            invite_max_active=row.invite_max_active,
             created_at=row.created_at,
             updated_at=row.updated_at,
         )

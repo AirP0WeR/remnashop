@@ -8,6 +8,7 @@ from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.core.utils.email import normalize_email
+from app.core.utils.time import datetime_now
 from app.modules.blacklist import BlacklistRepository
 from app.modules.users.display_name import clean_display_name
 from app.modules.users.dto import CreateUserDto, RegisterCabinetUserDto, UserDto
@@ -15,6 +16,7 @@ from app.modules.users.events import (
     CabinetRegistrationBlockedEvent,
     CabinetUserRegisteredEvent,
 )
+from app.modules.users.ports import ReferralCodeRedeemer
 from app.modules.users.repository import UserRepository
 
 
@@ -28,11 +30,13 @@ class RegisterCabinetUserUseCase(UseCase[RegisterCabinetUserDto, UserDto]):
         blacklist_repository: BlacklistRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        referral_code_redeemer: ReferralCodeRedeemer,
     ) -> None:
         self._user_repository = user_repository
         self._blacklist_repository = blacklist_repository
         self._uow = uow
         self._event_publisher = event_publisher
+        self._referral_code_redeemer = referral_code_redeemer
 
     async def _execute(self, actor: Actor, data: RegisterCabinetUserDto) -> UserDto:
         email = normalize_email(data.email) if data.email else None
@@ -54,6 +58,13 @@ class RegisterCabinetUserUseCase(UseCase[RegisterCabinetUserDto, UserDto]):
                 )
                 if data.snapshot is not None:
                     await self._user_repository.add_registration(user.id, data.snapshot)
+                referral_code = (
+                    await self._referral_code_redeemer.redeem(
+                        data.referral_code, user.id, datetime_now()
+                    )
+                    if data.referral_code and not is_blocked
+                    else None
+                )
                 event: UserEvent = (
                     CabinetRegistrationBlockedEvent(user=user)
                     if is_blocked
@@ -61,7 +72,7 @@ class RegisterCabinetUserUseCase(UseCase[RegisterCabinetUserDto, UserDto]):
                         user=user,
                         method=data.method,
                         ad_link_code=data.ad_link_code,
-                        referral_code=data.referral_code,
+                        referral_code=referral_code,
                     )
                 )
                 await self._event_publisher.publish(event)

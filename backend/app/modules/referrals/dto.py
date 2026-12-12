@@ -4,11 +4,18 @@ from decimal import Decimal
 from enum import IntEnum, auto
 from typing import Final, Optional
 
-from app.core.constants import DEFAULT_PAGE_SIZE, DEFAULT_UNLIMITED_REWARD_DAYS, ZERO_AMOUNT
+from app.core.constants import (
+    DEFAULT_PAGE_SIZE,
+    DEFAULT_REFERRAL_INVITE_MAX_ACTIVE,
+    DEFAULT_REFERRAL_INVITE_TTL_HOURS,
+    DEFAULT_UNLIMITED_REWARD_DAYS,
+    ZERO_AMOUNT,
+)
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
     Currency,
     ReferralAccrualStrategy,
+    ReferralLinkMode,
     ReferralRewardStrategy,
     ReferralRewardType,
 )
@@ -24,10 +31,21 @@ class ReferralLevel(IntEnum):
 # ten years; keeps a typo out of the int32 column
 MAX_BONUS_DAYS: Final[int] = 3650
 MAX_REFERRAL_LEVEL: Final[int] = max(ReferralLevel)
+# a month; referral_settings stores both as SmallInteger
+MAX_INVITE_TTL_HOURS: Final[int] = 720
+MAX_INVITE_MAX_ACTIVE: Final[int] = 20
 # every level always has an amount; max_level decides which of them pay
 DEFAULT_REWARD_AMOUNTS: Final[dict[int, Decimal]] = {
     level: Decimal(1) for level in range(1, MAX_REFERRAL_LEVEL + 1)
 }
+
+
+class ReferralInviteDto(BaseDto, TimestampMixin):
+    owner_id: int
+    token: str
+    expires_at: datetime
+    used_at: Optional[datetime] = None
+    used_by_id: Optional[int] = None
 
 
 class ReferralDto(BaseDto, TimestampMixin):
@@ -61,6 +79,9 @@ class ReferralSettingsDto(BaseDto, TimestampMixin):
     # what a user registering through a link gets; 0 = nothing
     invitee_reward_type: ReferralRewardType = ReferralRewardType.EXTRA_DAYS
     invitee_reward_amount: int = 0
+    link_mode: ReferralLinkMode = ReferralLinkMode.PERMANENT
+    invite_ttl_hours: int = DEFAULT_REFERRAL_INVITE_TTL_HOURS
+    invite_max_active: int = DEFAULT_REFERRAL_INVITE_MAX_ACTIVE
     # not stored here: pricing's anchor, what a PERCENT points reward is counted in
     anchor_currency: Optional[Currency] = None
 
@@ -93,6 +114,7 @@ class ReferralStatsRewardDto:
 @dataclass(frozen=True, kw_only=True)
 class ReferralProgramDto:
     enabled: bool
+    link_mode: ReferralLinkMode
     reward_type: ReferralRewardType
     reward_strategy: ReferralRewardStrategy
     reward_amounts: dict[int, Decimal]
@@ -126,6 +148,9 @@ class UpdateReferralSettingsDto:
     unlimited_reward_days: Optional[int] = None
     invitee_reward_type: Optional[ReferralRewardType] = None
     invitee_reward_amount: Optional[int] = None
+    link_mode: Optional[ReferralLinkMode] = None
+    invite_ttl_hours: Optional[int] = None
+    invite_max_active: Optional[int] = None
 
 
 @dataclass(frozen=True, kw_only=True)

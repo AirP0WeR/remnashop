@@ -1,6 +1,7 @@
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale
 from app.modules.blacklist import BlacklistRepository
+from app.modules.referrals import ReferralInvitations
 from app.modules.users import mark_bot_blocked
 from app.modules.users.dto import CreateUserDto, RegisterTelegramUserDto, SetBotBlockedDto
 from app.modules.users.repository import UserRepository
@@ -39,12 +40,15 @@ async def test_chat_member_update_sets_and_clears_the_flag(
 
 
 async def test_any_message_to_the_bot_clears_the_flag(
-    user_repository: UserRepository, blacklist_repository: BlacklistRepository, uow: UnitOfWork
+    user_repository: UserRepository,
+    blacklist_repository: BlacklistRepository,
+    uow: UnitOfWork,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     user = await user_repository.create(CreateUserDto(name="Bob", telegram_id=7703))
     await user_repository.set_bot_blocked(user.id, True)
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, RecordingEventPublisher()
+        user_repository, blacklist_repository, uow, RecordingEventPublisher(), referral_invitations
     )
 
     returned = await use_case.system(

@@ -6,8 +6,10 @@ from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import AccessMode
 from app.core.usecase import UseCase
+from app.core.utils.time import datetime_now
 from app.modules.access.dto import AccessDenial, CheckRegistrationAccessDto
 from app.modules.advertising import AdLinkRepository
+from app.modules.referrals import ReferralInvitations
 from app.modules.settings import GetAccessSettingsUseCase
 from app.modules.users import UserRepository
 
@@ -21,11 +23,13 @@ class CheckRegistrationAccessUseCase(UseCase[CheckRegistrationAccessDto, Optiona
         get_access_settings_use_case: GetAccessSettingsUseCase,
         user_repository: UserRepository,
         ad_link_repository: AdLinkRepository,
+        referral_invitations: ReferralInvitations,
         uow: UnitOfWork,
     ) -> None:
         self._get_access_settings_use_case = get_access_settings_use_case
         self._user_repository = user_repository
         self._ad_link_repository = ad_link_repository
+        self._referral_invitations = referral_invitations
         self._uow = uow
 
     async def _execute(
@@ -58,10 +62,12 @@ class CheckRegistrationAccessUseCase(UseCase[CheckRegistrationAccessDto, Optiona
         return denial
 
     async def _is_invited(self, data: CheckRegistrationAccessDto) -> bool:
-        if data.referral_code:
-            referrer = await self._user_repository.find_by_referral_code(data.referral_code)
-            if referrer is not None and not referrer.is_blocked and referrer.deleted_at is None:
-                return True
+        # a one-time link is checked here and spent at registration: two newcomers
+        # on one link within that gap both get in, the second one unattached
+        if data.referral_code and await self._referral_invitations.admits(
+            data.referral_code, datetime_now()
+        ):
+            return True
         if data.ad_link_code:
             ad_link = await self._ad_link_repository.find_by_code(data.ad_link_code)
             if ad_link is not None and ad_link.is_active and ad_link.allows(data.channel):

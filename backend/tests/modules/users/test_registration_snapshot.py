@@ -1,6 +1,7 @@
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, RegistrationSource, Role
 from app.modules.blacklist import BlacklistRepository
+from app.modules.referrals import ReferralInvitations
 from app.modules.users.dto import (
     CabinetSignInMethod,
     CreateUserDto,
@@ -27,10 +28,13 @@ _BOT = RegistrationSnapshotDto(
 
 
 async def test_bot_sign_up_keeps_the_first_snapshot(
-    user_repository: UserRepository, blacklist_repository: BlacklistRepository, uow: UnitOfWork
+    user_repository: UserRepository,
+    blacklist_repository: BlacklistRepository,
+    uow: UnitOfWork,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     register = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, RecordingEventPublisher()
+        user_repository, blacklist_repository, uow, RecordingEventPublisher(), referral_invitations
     )
     data = RegisterTelegramUserDto(telegram_id=8801, name="a", language=Locale.EN, snapshot=_BOT)
 
@@ -50,10 +54,13 @@ async def test_bot_sign_up_keeps_the_first_snapshot(
 
 
 async def test_cabinet_sign_up_records_ip_and_browser(
-    user_repository: UserRepository, blacklist_repository: BlacklistRepository, uow: UnitOfWork
+    user_repository: UserRepository,
+    blacklist_repository: BlacklistRepository,
+    uow: UnitOfWork,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     register = RegisterCabinetUserUseCase(
-        user_repository, blacklist_repository, uow, RecordingEventPublisher()
+        user_repository, blacklist_repository, uow, RecordingEventPublisher(), referral_invitations
     )
     user = await register.system(
         RegisterCabinetUserDto(

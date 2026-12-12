@@ -10,6 +10,7 @@ from app.modules.referrals.events import (
     ReferralAttachedEvent,
     ReferralRewardIssuedEvent,
 )
+from app.modules.referrals.invitations import ReferralInvitations
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.referrals.usecases import (
     GetOwnReferralStatsUseCase,
@@ -28,6 +29,7 @@ __all__ = [
     "RedeemBonusDaysDto",
     "RedeemBonusDaysUseCase",
     "ReferralAttachedEvent",
+    "ReferralInvitations",
     "ReferralLevel",
     "ReferralRepository",
     "ReferralRewardIssuedEvent",

@@ -23,6 +23,7 @@ from app.modules.users.events import (
     TelegramUserRegisteredEvent,
 )
 from app.modules.users.last_seen import last_seen_is_stale
+from app.modules.users.ports import ReferralCodeRedeemer
 from app.modules.users.repository import UserRepository
 
 
@@ -37,11 +38,13 @@ class RegisterTelegramUserUseCase(UseCase[RegisterTelegramUserDto, UserDto]):
         blacklist_repository: BlacklistRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
+        referral_code_redeemer: ReferralCodeRedeemer,
     ) -> None:
         self._user_repository = user_repository
         self._blacklist_repository = blacklist_repository
         self._uow = uow
         self._event_publisher = event_publisher
+        self._referral_code_redeemer = referral_code_redeemer
 
     async def _execute(self, actor: Actor, data: RegisterTelegramUserDto) -> UserDto:
         async with self._uow:
@@ -73,18 +76,25 @@ class RegisterTelegramUserUseCase(UseCase[RegisterTelegramUserDto, UserDto]):
                 if is_blocked:
                     await self._event_publisher.publish(TelegramRegistrationBlockedEvent(user=user))
                     return user
+                referral_code = (
+                    await self._referral_code_redeemer.redeem(
+                        data.referral_code, user.id, datetime_now()
+                    )
+                    if data.referral_code
+                    else None
+                )
                 event: UserEvent = (
                     CabinetUserRegisteredEvent(
                         user=user,
                         method=CabinetSignInMethod.TELEGRAM,
                         ad_link_code=data.ad_link_code,
-                        referral_code=data.referral_code,
+                        referral_code=referral_code,
                     )
                     if data.channel is AdLinkChannel.WEBCABINET
                     else TelegramUserRegisteredEvent(
                         user=user,
                         ad_link_code=data.ad_link_code,
-                        referral_code=data.referral_code,
+                        referral_code=referral_code,
                     )
                 )
                 await self._event_publisher.publish(event)
