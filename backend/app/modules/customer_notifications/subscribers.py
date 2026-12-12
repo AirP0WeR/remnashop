@@ -248,6 +248,7 @@ async def _on_hold(event: SubscriptionHoldEvent, entry: StoredEvent) -> None:
             "reason": event.reason or "",
             "comment": event.comment or "",
             "has_comment": _yes(bool(event.comment)),
+            "expired": _yes(event.expired),
         },
         subscription_id=event.subscription_id,
     )

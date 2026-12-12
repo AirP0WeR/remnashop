@@ -4549,7 +4549,7 @@
       "d7": "7 days",
       "reason": "Reason",
       "comment": "Comment",
-      "commentPlaceholder": "Visible to admins only",
+      "commentPlaceholder": "Shown to the customer",
       "submit": "Pause",
       "error": "Failed to pause the subscription.",
       "pausedUntil": "Paused until {{date}}",

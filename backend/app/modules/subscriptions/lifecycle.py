@@ -67,9 +67,12 @@ class SubscriptionLifecycleService:
             and new_state.status is not dto.status
         ):
             await self._subscription_repository.set_expiry_disabled_at(subscription_id, None)
+        return await self._apply(dto, new_state)
+
+    async def _apply(self, dto: SubscriptionDto, new_state: SubscriptionState) -> SubscriptionDto:
         # a hold lives only while the row stays switched off
         if dto.held_at is not None and new_state.status is not SubscriptionStatus.DISABLED:
-            await self._subscription_repository.clear_hold(subscription_id)
+            await self._subscription_repository.clear_hold(dto.id)
         return await self._subscription_repository.apply_state(new_state)
 
     async def sync_expire_at(
@@ -279,9 +282,7 @@ class SubscriptionLifecycleService:
         if unlimited:
             segment = await self._find_unlimited(subscription_id, payment_key)
             restore_to = await self.refunded_unlimited_expiry(subscription_id, payment_key, now)
-            shortened = await self._subscription_repository.apply_state(
-                state.end_unlimited(restore_to, now)
-            )
+            shortened = await self._apply(dto, state.end_unlimited(restore_to, now))
             if segment is not None:
                 await self._credit_segment_repository.release_superseded(segment.id)
                 await self._credit_segment_repository.delete(segment.id)
@@ -299,9 +300,7 @@ class SubscriptionLifecycleService:
             replaced = [s for s in segments if not s.is_live and s.ends_at is not None]
             await self._take_off(subscription_id, segment, replaced, days=days, paid=paid)
             return dto
-        shortened = await self._subscription_repository.apply_state(
-            state.shorten_after_refund(days, now)
-        )
+        shortened = await self._apply(dto, state.shorten_after_refund(days, now))
         live_terms = [s for s in segments if s.is_live and s.ends_at is not None]
         await self._take_off(subscription_id, segment, live_terms, days=days, paid=paid)
         return shortened

@@ -228,6 +228,8 @@ async def turn_on(
     users = remnawave_sdk.users
     if subscription.grace_until is not None:
         # real expiry is past: the panel goes back to the grace config, the row stays EXPIRED
+        # ponytail: grace_until already past but EndGrace not run yet (up to a minute) leaves
+        # the panel DISABLED and the row EXPIRED; restore with the ended grace if that matters
         expired = subscription.model_copy(update={"status": SubscriptionStatus.EXPIRED})
         await users.update_user(restore(expired, grace=grace))
         return SubscriptionStatus.EXPIRED

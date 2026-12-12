@@ -51,9 +51,9 @@ export function useSubscriptionActions(
     if (canHold && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
       items.push({ label: t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
     }
-    if (!isHeld && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
+    if (permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
       items.push(
-        subscription.status === "DISABLED"
+        subscription.status === "DISABLED" && !isHeld
           ? {
               label: t("subscriptions.actions.enable"),
               icon: CirclePlay,

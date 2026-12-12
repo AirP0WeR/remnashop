@@ -61,6 +61,7 @@ from app.modules.subscriptions.events import (
     SubscriptionExpiryDisableWarningEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
+    SubscriptionHoldEvent,
     SubscriptionNotConnectedEvent,
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
@@ -177,6 +178,15 @@ _REGISTERED_EVENTS: dict[str, BaseEvent] = {
         ),
         SubscriptionGrantedEvent(
             actor=_USER, target=_TARGET, subscription_id=1, plan_id=1, duration_days=30
+        ),
+        SubscriptionHoldEvent(
+            actor=_USER,
+            target=_TARGET,
+            action="place",
+            subscription_id=1,
+            until=None,
+            reason="TORRENT",
+            comment=None,
         ),
         ReferralRewardIssuedEvent(
             user=_USER, level=1, reward_type=ReferralRewardType.EXTRA_DAYS, amount="7"

@@ -108,7 +108,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
 
   return (
     <>
-      <DialogHeader icon={Pause} title={t("subscriptions.hold.title")} subtitle={`#${subscription.id}`} />
+      <DialogHeader icon={Pause} title={t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.hold.title")} subtitle={`#${subscription.id}`} />
       <form onSubmit={(event) => void handleSubmit(event)} className="flex min-h-0 flex-1 flex-col">
         <div className={GLASS_DIALOG_PAD_CLASS}>
           <AnimatedHeight>

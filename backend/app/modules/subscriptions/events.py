@@ -306,6 +306,8 @@ class SubscriptionHoldEvent(ActorTargetEvent):
     comment: Optional[str]
     # False: lifted without switching the panel back on (blocked customer)
     restored: bool = True
+    # lifted with the term already over: nothing to connect to until a renewal
+    expired: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

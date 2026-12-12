@@ -159,6 +159,30 @@ async def test_sync_status_to_disabled_keeps_hold(
     assert result.is_held is True
 
 
+async def test_refund_ending_a_held_term_clears_hold(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    held = await _held(
+        subscription_repository, user_repository, 10, status=SubscriptionStatus.DISABLED
+    )
+    days = (held.expire_at - datetime_now()).days + 2
+
+    async with uow:
+        result = await _service(subscription_repository).shorten_after_refund(
+            held.id,
+            days=days,
+            payment_key=None,
+            paid=Decimal(0),
+            unlimited=False,
+            now=datetime_now(),
+        )
+
+    assert result.status is SubscriptionStatus.EXPIRED
+    assert result.is_held is False
+
+
 async def test_mark_deleted_clears_hold(
     subscription_repository: SubscriptionRepository, user_repository: UserRepository
 ) -> None:
@@ -362,6 +386,27 @@ async def test_place_hold_refuses_disabled(
 
     assert error.value.code is ErrorCode.SUBSCRIPTION_HOLD_NOT_ALLOWED
     assert panel.calls == []
+
+
+async def test_place_hold_on_limited(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_130,
+        status=SubscriptionStatus.LIMITED,
+    )
+
+    held = await holds.place(OWNER, _hold(target.id))
+
+    assert remnawave_store[7_130]["status"] == "DISABLED"
+    assert held.status is SubscriptionStatus.DISABLED
+    assert held.is_held
 
 
 @pytest.mark.parametrize("until", [timedelta(minutes=-1), timedelta(days=366)])
@@ -580,7 +625,29 @@ async def test_admin_lift_turns_on_and_clears(
     events = await _hold_events(session, target.id)
     assert [e["action"] for e in events] == ["place", "lift"]
     assert events[1]["restored"] is True
+    assert events[1]["expired"] is False
     assert events[1]["reason"] == "TORRENT"
+
+
+async def test_lift_after_expiry_records_it(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_131)
+    await holds.place(OWNER, _hold(target.id))
+    await session.execute(
+        update(Subscription)
+        .where(Subscription.id == target.id)
+        .values(expire_at=datetime_now() - timedelta(days=1))
+    )
+
+    await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    events = await _hold_events(session, target.id)
+    assert [e["expired"] for e in events] == [False, True]
 
 
 async def test_lift_not_held_is_noop(

@@ -301,6 +301,44 @@ async def test_change_plan_keeping_expiry(
     assert "SubscriptionChangedEvent" not in events
 
 
+async def test_change_plan_refuses_held_subscription(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    change_plan_use_case: ChangeSubscriptionPlanUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+) -> None:
+    old = await _granted(grant_use_case, user_repository, plan_repository, 9402, "held-a")
+    new_plan = await _plan(plan_repository, "held-b")
+    async with uow:
+        await session.execute(
+            update(Subscription)
+            .where(Subscription.id == old.id)
+            .values(status=SubscriptionStatus.DISABLED)
+        )
+        await subscription_repository.set_hold(
+            old.id, held_at=datetime_now(), until=None, reason=HoldReason.TORRENT, comment=None
+        )
+    panel_before = dict(remnawave_store[old.remnawave_user_id])
+
+    with pytest.raises(ValidationError) as error:
+        await change_plan_use_case(
+            OWNER,
+            ChangeSubscriptionPlanDto(
+                subscription_id=old.id, plan_id=new_plan.id, duration_days=None
+            ),
+        )
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_DISABLED
+    row = await subscription_repository.get_by_id(old.id)
+    assert row.status is SubscriptionStatus.DISABLED
+    assert row.is_held
+    assert remnawave_store[old.remnawave_user_id] == panel_before
+
+
 async def test_admin_change_keeping_unlimited_expiry_snapshots_zero_days(
     grant_use_case: GrantSubscriptionUseCase,
     change_plan_use_case: ChangeSubscriptionPlanUseCase,

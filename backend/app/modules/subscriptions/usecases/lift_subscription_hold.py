@@ -84,6 +84,7 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
                         reason=current.hold_reason,
                         comment=current.hold_comment,
                         restored=restored,
+                        expired=lifted.expire_at <= now,
                     )
                 )
                 logger.info(f"{actor.log} Lifted hold of subscription '{subscription.id}'")

@@ -721,7 +721,10 @@ recurring-terms-text =
     - After a provider error: retries every { $retry_minutes } min., until { $overdue_hours } hours after expiry
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
 ntf-customer-subscription-hold = { $action ->
-        [lift] The pause on your subscription has been lifted. It works again.
+        [lift] { $expired ->
+            [yes] The pause on your subscription has been lifted. Its term has ended: renew it to connect again.
+           *[no] The pause on your subscription has been lifted. It works again.
+        }
        *[other] Your subscription is paused { $has_until ->
             [yes] until { $until }
            *[no] until the pause is lifted

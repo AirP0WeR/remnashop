@@ -411,6 +411,13 @@ async def test_hold_lift_notifies_when_restored() -> None:
     kiq = await _dispatch(_hold(action="lift", until=None, reason=None))
 
     assert kiq.await_args.kwargs["args"]["action"] == "lift"
+    assert kiq.await_args.kwargs["args"]["expired"] == "no"
+
+
+async def test_hold_lift_after_expiry_says_so() -> None:
+    kiq = await _dispatch(_hold(action="lift", expired=True))
+
+    assert kiq.await_args.kwargs["args"]["expired"] == "yes"
 
 
 async def test_hold_lift_not_restored_is_silent() -> None:
