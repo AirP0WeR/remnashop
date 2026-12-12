@@ -36,6 +36,7 @@ from app.modules.subscriptions.dto import (
     LIVE_STATUSES,
     AddOnEntitlementDto,
     CreateSubscriptionDto,
+    HoldReason,
     PlanSnapshot,
     SubscriptionConfigUpdateDto,
     SubscriptionDto,
@@ -126,6 +127,10 @@ class SubscriptionRepository:
             expiry_disabled_at=row.expiry_disabled_at,
             expiry_disable_handled_at=row.expiry_disable_handled_at,
             expiry_disable_warned_at=row.expiry_disable_warned_at,
+            held_at=row.held_at,
+            hold_until=row.hold_until,
+            hold_reason=HoldReason(row.hold_reason) if row.hold_reason else None,
+            hold_comment=row.hold_comment,
             addon_entitlements=entitlements,
             created_at=row.created_at,
             updated_at=row.updated_at,
@@ -557,7 +562,50 @@ class SubscriptionRepository:
         row.grace_until = state.grace_until
         row.grace_ended_at = state.grace_ended_at
         row.grace_started_at = None
+        self._reset_hold(row)
 
+        await self.session.flush()
+        await self.session.refresh(row)
+        entitlements_by_subscription = await self._load_entitlements([row.id])
+        return self._to_dto(row, entitlements_by_subscription.get(row.id, []))
+
+    def _reset_hold(self, row: Subscription) -> None:
+        row.held_at = None
+        row.hold_until = None
+        row.hold_reason = None
+        row.hold_comment = None
+
+    async def set_hold(
+        self,
+        subscription_id: int,
+        *,
+        held_at: datetime,
+        until: Optional[datetime],
+        reason: HoldReason,
+        comment: Optional[str],
+    ) -> SubscriptionDto:
+        row = await self._get_or_raise(subscription_id)
+        row.held_at = held_at
+        row.hold_until = until
+        row.hold_reason = reason.value
+        row.hold_comment = comment
+        return await self._flushed_dto(row)
+
+    async def clear_hold(self, subscription_id: int) -> SubscriptionDto:
+        row = await self._get_or_raise(subscription_id)
+        self._reset_hold(row)
+        return await self._flushed_dto(row)
+
+    async def list_due_holds(self, now: datetime, limit: int) -> list[SubscriptionDto]:
+        return await self._list_where(
+            Subscription.held_at.is_not(None),
+            Subscription.hold_until <= now,
+            Subscription.status != SubscriptionStatus.DELETED,
+            limit=limit,
+            order=Subscription.hold_until,
+        )
+
+    async def _flushed_dto(self, row: Subscription) -> SubscriptionDto:
         await self.session.flush()
         await self.session.refresh(row)
         entitlements_by_subscription = await self._load_entitlements([row.id])

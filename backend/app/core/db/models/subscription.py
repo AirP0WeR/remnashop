@@ -3,7 +3,7 @@ from typing import Any, Optional
 from uuid import UUID
 
 from remnapy.enums import TrafficLimitStrategy
-from sqlalchemy import ForeignKey, Index, SmallInteger, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, SmallInteger, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +37,17 @@ class Subscription(BaseSql, TimestampMixin):
             "ix_subscriptions_panel_restore_due_at",
             "panel_restore_due_at",
             postgresql_where=text("panel_restore_due_at IS NOT NULL"),
+        ),
+        # the hold sweep's end lookup; almost every row has none
+        Index(
+            "ix_subscriptions_hold_due",
+            "hold_until",
+            postgresql_where=text("held_at IS NOT NULL AND hold_until IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "(held_at IS NULL) = (hold_reason IS NULL) AND "
+            "(held_at IS NOT NULL OR (hold_until IS NULL AND hold_comment IS NULL))",
+            name="hold_consistent",
         ),
     )
 
@@ -75,6 +86,12 @@ class Subscription(BaseSql, TimestampMixin):
     # switched off by the expiry rule, not by an admin: a renewal turns it back on. Set only
     # once the rule's switch-off went through, cleared as soon as the row leaves DISABLED
     expiry_disabled_at: Mapped[Optional[datetime]]
+    # an admin's temporary suspension: set while held, null hold_until = until lifted
+    held_at: Mapped[Optional[datetime]]
+    hold_until: Mapped[Optional[datetime]]
+    # ENUM: HoldReason
+    hold_reason: Mapped[Optional[str]] = mapped_column(String(32))
+    hold_comment: Mapped[Optional[str]] = mapped_column(String(500))
     # the expiry rule is done with the expiry before it: claimed by a run, given up on a
     # panel refusal, or turned back on by an admin. A later expiry is the rule's again
     expiry_disable_handled_at: Mapped[Optional[datetime]]

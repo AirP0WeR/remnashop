@@ -197,6 +197,14 @@ class AddOnEntitlementDto(BaseDto, TimestampMixin):
     granted_at: datetime
 
 
+class HoldReason(UpperStrEnum):
+    TORRENT = auto()
+    SHARING = auto()
+    ABUSE = auto()
+    PAYMENT_REVIEW = auto()
+    OTHER = auto()
+
+
 class SubscriptionDto(BaseDto, TimestampMixin):
     user_id: int
     remnawave_user_id: int
@@ -229,11 +237,19 @@ class SubscriptionDto(BaseDto, TimestampMixin):
     expiry_disabled_at: Optional[datetime] = None
     expiry_disable_handled_at: Optional[datetime] = None
     expiry_disable_warned_at: Optional[datetime] = None
+    held_at: Optional[datetime] = None
+    hold_until: Optional[datetime] = None
+    hold_reason: Optional[HoldReason] = None
+    hold_comment: Optional[str] = None
     addon_entitlements: list[AddOnEntitlementDto] = Field(default_factory=list)
 
     @property
     def is_unlimited(self) -> bool:
         return is_unlimited_expiry(self.expire_at)
+
+    @property
+    def is_held(self) -> bool:
+        return self.held_at is not None
 
     @property
     def disabled_by_expiry(self) -> bool:

@@ -67,6 +67,9 @@ class SubscriptionLifecycleService:
             and new_state.status is not dto.status
         ):
             await self._subscription_repository.set_expiry_disabled_at(subscription_id, None)
+        # a hold lives only while the row stays switched off
+        if dto.held_at is not None and new_state.status is not SubscriptionStatus.DISABLED:
+            await self._subscription_repository.clear_hold(subscription_id)
         return await self._subscription_repository.apply_state(new_state)
 
     async def sync_expire_at(
