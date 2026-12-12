@@ -103,9 +103,28 @@ class InviteCodesRequest(BaseModel):
     first_touch: Optional[FirstTouchRequest] = None
 
 
+class TelegramDeeplinkRequest(InviteCodesRequest):
+    # the bot asks to confirm and this tab polls actions/check, instead of the bot sending a link
+    confirm_in_bot: bool = False
+
+
 class DeeplinkResponse(ResponseModel):
     bot_url: str
+    # the start token the tab polls with when the bot confirms
+    token: str
     expires_in: int
+
+
+class BotSignInCheckRequest(BaseModel):
+    token: str = Field(max_length=128)
+    legal_locale: Optional[Locale] = None
+
+    _legal_locale = field_validator("legal_locale", mode="before")(known_locale)
+
+
+class BotSignInCheckResponse(ResponseModel):
+    # null while the bot hasn't been answered
+    session: Optional[CabinetAuthResponse] = None
 
 
 class OAuthAuthorizeRequest(BaseModel):

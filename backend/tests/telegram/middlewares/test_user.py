@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, Optional
 
+import pytest
 from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Chat, Message
 from aiogram.types import User as AiogramUser
@@ -8,7 +9,12 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import CONTAINER_KEY, TELEGRAM_LINK_CONFIRM_PREFIX, USER_KEY
+from app.core.constants import (
+    CONTAINER_KEY,
+    TELEGRAM_LINK_CONFIRM_PREFIX,
+    TELEGRAM_SIGNIN_CONFIRM_PREFIX,
+    USER_KEY,
+)
 from app.core.db.models.event_outbox import EventOutboxEntry
 from app.core.db.models.user_registration import UserRegistration
 from app.core.db.uow import UnitOfWork
@@ -451,7 +457,9 @@ async def test_link_start_existing_user_loaded(
     assert len((await session.scalars(select(EventOutboxEntry))).all()) == before
 
 
+@pytest.mark.parametrize("prefix", [TELEGRAM_LINK_CONFIRM_PREFIX, TELEGRAM_SIGNIN_CONFIRM_PREFIX])
 async def test_link_answer_skips_registration(
+    prefix: str,
     user_repository: UserRepository,
     blacklist_repository: BlacklistRepository,
     settings_repository: SettingsRepository,
@@ -473,7 +481,7 @@ async def test_link_answer_skips_registration(
         id="1",
         from_user=_sender(6767),
         chat_instance="1",
-        data=f"{TELEGRAM_LINK_CONFIRM_PREFIX}{'x' * 43}",
+        data=f"{prefix}{'x' * 43}",
     )
     data: dict[str, Any] = {
         "event_chat": Chat(id=6767, type=ChatType.PRIVATE),
