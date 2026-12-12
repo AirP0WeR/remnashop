@@ -4,6 +4,7 @@ import type { ApiSchema } from "@shared/api/schemas";
 export type ReferralAccrualStrategy = ApiSchema<"ReferralAccrualStrategy">;
 export type ReferralRewardType = ApiSchema<"ReferralRewardType">;
 export type ReferralRewardStrategy = ApiSchema<"ReferralRewardStrategy">;
+export type ReferralLinkMode = ApiSchema<"ReferralLinkMode">;
 
 export type ReferralLevel = 1 | 2 | 3;
 /** Every level always has an amount; max_level decides which of them pay. */

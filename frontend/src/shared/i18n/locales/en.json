@@ -3620,6 +3620,26 @@
       "daysRequirePaidHint": "Days aren’t credited to someone who has never paid for a subscription.",
       "unlimitedRewardDaysLabel": "Unlimited counts as",
       "unlimitedRewardDaysHint": "A percent of days needs a number of days: a purchase of an unlimited subscription counts as this many.",
+      "links": {
+        "label": "Referral links",
+        "mode": {
+          "PERMANENT": "Permanent",
+          "ONE_TIME": "One-time"
+        },
+        "modeDescription": {
+          "PERMANENT": "One link per customer, brings any number of people",
+          "ONE_TIME": "Each one brings one new person and expires"
+        },
+        "ttlLabel": "Link lifetime",
+        "ttlHint": "An unused link stops working after this many hours.",
+        "hoursUnit": "h",
+        "maxActiveLabel": "Links per customer at once",
+        "maxActiveHint": "How many unused links a customer can hold at once. A new one appears once one of them is used or expires.",
+        "switchWarning": {
+          "ONE_TIME": "Permanent links customers have already posted will stop bringing referrals.",
+          "PERMANENT": "Permanent links will work again, including ones posted publicly before. One-time links already given out keep working until they expire."
+        }
+      },
       "invitee": {
         "title": "Invited user reward",
         "description": {
