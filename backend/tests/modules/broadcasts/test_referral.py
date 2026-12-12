@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 from pydantic import SecretStr
 
-from app.core.enums import Locale
+from app.core.enums import Locale, ReferralLinkMode
 from app.modules.broadcasts.dto import (
     BroadcastButtonDto,
     BroadcastButtonKind,
@@ -88,3 +88,14 @@ async def test_cabinet_links_allowed(
     allowed = await cabinet_links_allowed(broadcast, referral_repository, settings_repository)
     cabinet = await settings_repository.get_cabinet_auth_settings()
     assert allowed is cabinet.has_browser_sign_in
+
+
+async def test_one_time_mode_puts_no_referral_link_in_a_broadcast(
+    referral_repository: ReferralRepository, settings_repository: SettingsRepository
+) -> None:
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(enabled=True, link_mode=ReferralLinkMode.ONE_TIME)
+    )
+
+    broadcast = _with_text("{ $referral_link }")
+    assert await cabinet_links_allowed(broadcast, referral_repository, settings_repository) is None

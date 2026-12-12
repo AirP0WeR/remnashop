@@ -5522,6 +5522,7 @@
         "limit_other": "Up to {{count}} buttons",
         "label": "Button text",
         "section": "Bot section",
+        "referralLinksOff": "One-time referral links are on: the broadcast won’t include a referral link or the “Share” button. Add a “Referrals” button instead, where the bot gives the customer a fresh link.",
         "sectionShort": "Section",
         "target": {
           "CLOSE": "Deletes the message",
