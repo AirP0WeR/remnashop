@@ -23,6 +23,7 @@ from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dto import (
     HoldReason,
+    LiftSubscriptionHoldDto,
     PlaceSubscriptionHoldDto,
     ProcessRemnawaveWebhookDto,
     SetSubscriptionEnabledDto,
@@ -33,12 +34,15 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import (
     EndGraceUseCase,
     EnterGraceUseCase,
+    LiftSubscriptionHoldUseCase,
     PlaceSubscriptionHoldUseCase,
     ProcessRemnawaveWebhookUseCase,
     PublishPanelEventUseCase,
     SetSubscriptionEnabledUseCase,
+    SweepSubscriptionHoldsUseCase,
     SyncSubscriptionStatusUseCase,
     place_subscription_hold,
+    set_subscription_enabled,
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -204,6 +208,8 @@ class _Holds:
         )
         self.place = PlaceSubscriptionHoldUseCase(*args)
         self.set_enabled = SetSubscriptionEnabledUseCase(*args)
+        self.lift = LiftSubscriptionHoldUseCase(*args)
+        self.sweep = SweepSubscriptionHoldsUseCase(subscriptions, uow, self.lift)
 
 
 def _holds(
@@ -508,3 +514,252 @@ async def test_disable_on_held_clears_hold_without_panel_call(
     assert panel.calls == []
     assert disabled.status is SubscriptionStatus.DISABLED
     assert disabled.is_held is False
+
+
+async def test_disable_on_held_after_concurrent_lift_switches_panel_off(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_110)
+    await holds.place(OWNER, _hold(target.id))
+    lock = set_subscription_enabled.lock_live_subscription
+
+    async def lifted_meanwhile(repository: SubscriptionRepository, subscription_id: int) -> Any:
+        monkeypatch.setattr(set_subscription_enabled, "lock_live_subscription", lock)
+        await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=subscription_id))
+        return await lock(repository, subscription_id)
+
+    monkeypatch.setattr(set_subscription_enabled, "lock_live_subscription", lifted_meanwhile)
+
+    disabled = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=False)
+    )
+
+    assert disabled.status is SubscriptionStatus.DISABLED
+    assert disabled.is_held is False
+    assert remnawave_store[7_110]["status"] == "DISABLED"
+    assert remnawave_store[7_110]["droppedConnections"] == 2
+
+
+async def test_admin_lift_turns_on_and_clears(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_111)
+    await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert panel.calls == ["enable_user"]
+    assert remnawave_store[7_111]["status"] == "ACTIVE"
+    assert lifted.status is SubscriptionStatus.ACTIVE
+    assert lifted.is_held is False
+    events = await _hold_events(session, target.id)
+    assert [e["action"] for e in events] == ["place", "lift"]
+    assert events[1]["restored"] is True
+    assert events[1]["reason"] == "TORRENT"
+
+
+async def test_lift_not_held_is_noop(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_112)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    result = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert panel.calls == []
+    assert result.status is SubscriptionStatus.ACTIVE
+    assert await _hold_events(session, target.id) == []
+
+
+async def test_timer_lift_skips_hold_not_due(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_113)
+    await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    result = await holds.lift.system(
+        LiftSubscriptionHoldDto(subscription_id=target.id, by_timer=True)
+    )
+
+    assert panel.calls == []
+    assert result.is_held
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["place"]
+
+
+async def _due(holds: _Holds, session: AsyncSession, subscription_id: int) -> None:
+    await holds.place(OWNER, _hold(subscription_id))
+    await session.execute(
+        update(Subscription)
+        .where(Subscription.id == subscription_id)
+        .values(hold_until=datetime_now() - timedelta(minutes=1))
+    )
+
+
+async def test_timer_lift_keeps_a_hold_extended_meanwhile(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_114)
+    await _due(holds, session, target.id)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+    turned_on = remnawave_sdk.users.enable_user
+    extended = _hold(target.id, until=timedelta(days=1))
+
+    async def extended_meanwhile(*args: Any) -> Any:
+        answer = await turned_on(*args)
+        await holds.place(OWNER, extended)
+        return answer
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", extended_meanwhile)
+
+    result = await holds.lift.system(
+        LiftSubscriptionHoldDto(subscription_id=target.id, by_timer=True)
+    )
+
+    assert panel.calls == ["enable_user", "disable_user"]
+    assert remnawave_store[7_114]["status"] == "DISABLED"
+    assert remnawave_store[7_114]["droppedConnections"] == 2
+    assert result.status is SubscriptionStatus.DISABLED
+    assert result.is_held
+    assert result.hold_until == extended.until
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["place", "update"]
+
+
+async def test_lift_for_blocked_customer_keeps_disabled(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_115)
+    await holds.place(OWNER, _hold(target.id))
+    await user_repository.set_blocked(target.user_id, True)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert panel.calls == []
+    assert remnawave_store[7_115]["status"] == "DISABLED"
+    assert lifted.status is SubscriptionStatus.DISABLED
+    assert lifted.is_held is False
+    events = await _hold_events(session, target.id)
+    assert [e["action"] for e in events] == ["place", "lift"]
+    assert events[1]["restored"] is False
+
+
+async def test_lift_in_grace_restores_grace_config(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_116,
+        status=SubscriptionStatus.EXPIRED,
+    )
+    await session.execute(
+        update(Subscription)
+        .where(Subscription.id == target.id)
+        .values(grace_until=truncate_to_ms(datetime_now() + timedelta(days=2)))
+    )
+    await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert panel.calls == ["update_user"]
+    assert lifted.status is SubscriptionStatus.EXPIRED
+    assert lifted.is_held is False
+
+
+async def test_lift_panel_failure_keeps_hold(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_117)
+    await holds.place(OWNER, _hold(target.id))
+
+    async def broken(*args: Any) -> Any:
+        raise RuntimeError("panel down")
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", broken)
+
+    with pytest.raises(RuntimeError):
+        await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.is_held
+    assert after.status is SubscriptionStatus.DISABLED
+
+
+async def test_sweep_lifts_due_and_survives_one_failure(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_118)
+    second = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_119)
+    await _due(holds, session, first.id)
+    await _due(holds, session, second.id)
+    turned_on = remnawave_sdk.users.enable_user
+
+    async def fails_first(user_id: int) -> Any:
+        if user_id == 7_118:
+            raise RuntimeError("panel down")
+        return await turned_on(user_id)
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", fails_first)
+
+    await holds.sweep.system()
+
+    assert (await subscription_repository.get_by_id(first.id)).is_held
+    lifted = await subscription_repository.get_by_id(second.id)
+    assert lifted.is_held is False
+    assert lifted.status is SubscriptionStatus.ACTIVE

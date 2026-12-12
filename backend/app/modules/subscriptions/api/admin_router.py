@@ -41,6 +41,7 @@ from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
+    LiftSubscriptionHoldDto,
     LinkPanelUserDto,
     ListSubscriptionsDto,
     LookupPanelUserDto,
@@ -67,6 +68,7 @@ from app.modules.subscriptions.usecases import (
     GetSubscriptionUseCase,
     GetUserPanelCandidatesUseCase,
     GrantSubscriptionUseCase,
+    LiftSubscriptionHoldUseCase,
     LinkPanelUserUseCase,
     ListMissingPanelSquadsUseCase,
     ListPanelSquadsUseCase,
@@ -462,6 +464,21 @@ async def hold_subscription(
             comment=payload.comment,
         ),
     )
+    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
+
+
+@router.post(
+    "/{subscription_id:int}/actions/lift-hold",
+    response_model=SubscriptionResponse,
+    responses=error_responses(400, 404, 503),
+)
+@inject
+async def lift_subscription_hold(
+    subscription_id: int,
+    use_case: FromDishka[LiftSubscriptionHoldUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    subscription = await use_case(actor, LiftSubscriptionHoldDto(subscription_id=subscription_id))
     return SubscriptionResponse.model_validate(subscription, from_attributes=True)
 
 

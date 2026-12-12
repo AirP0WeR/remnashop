@@ -778,6 +778,13 @@ class PlaceSubscriptionHoldDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class LiftSubscriptionHoldDto:
+    subscription_id: int
+    # the sweep: only a hold that has run out, and is still the one it found
+    by_timer: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
 class GetAvailableTrialDto:
     plan: Optional[PlanDto]
     is_trial_available: bool

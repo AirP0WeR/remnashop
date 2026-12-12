@@ -52,50 +52,69 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
             )
             grace = await self._settings_repository.get_grace_settings()
 
+        if not data.enabled and subscription.is_held:
+            async with self._uow:
+                current = await lock_live_subscription(
+                    self._subscription_repository, subscription.id
+                )
+                if current.is_held:
+                    # already off in the panel: switching off for good only drops the hold
+                    updated = await self._record(
+                        actor, subscription, data, SubscriptionStatus.DISABLED
+                    )
+                    logger.info(f"{actor.log} Set subscription '{subscription.id}' disabled")
+                    return updated
+            # lifted meanwhile: the panel is on again
+
         if data.enabled:
             panel_status = await turn_on(self._remnawave_sdk, subscription, grace)
-        elif subscription.is_held:
-            # already off in the panel: switching off for good only drops the hold
-            panel_status = SubscriptionStatus.DISABLED
         else:
             users = self._remnawave_sdk.users
             disabled = await users.disable_user(subscription.remnawave_user_id)
             panel_status = SubscriptionStatus(disabled.status)
             await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
 
-        action: SubscriptionEditAction = "enable" if data.enabled else "disable"
         try:
             async with self._uow:
                 await lock_live_subscription(self._subscription_repository, subscription.id)
-                updated = await self._lifecycle_service.sync_status(subscription.id, panel_status)
-                if not data.enabled and updated.is_held:
-                    updated = await self._subscription_repository.clear_hold(subscription.id)
-                # an admin's choice: a later channel rejoin or renewal must not undo it
-                await self._subscription_repository.set_paused_by_channel_leave(
-                    subscription.id, False
-                )
-                # an admin's switch-off is their own, never the rule's
-                await self._subscription_repository.set_expiry_disabled_at(subscription.id, None)
-                if data.enabled and subscription.disabled_by_expiry:
-                    # turned back on what the rule switched off: it leaves this expiry alone
-                    await self._subscription_repository.set_expiry_disable_handled_at(
-                        subscription.id, datetime_now()
-                    )
-                subscriber = await subscription_owner(self._user_repository, subscription)
-                await self._event_publisher.publish(
-                    SubscriptionEditedEvent(
-                        actor=actor,
-                        target=subscriber,
-                        action=action,
-                        subscription_id=subscription.id,
-                    )
-                )
+                updated = await self._record(actor, subscription, data, panel_status)
         except Exception:
             with suppress(Exception):
                 await self._undo_toggle(subscription, enabled=data.enabled)
             raise
 
+        action = "enable" if data.enabled else "disable"
         logger.info(f"{actor.log} Set subscription '{subscription.id}' {action}d")
+        return updated
+
+    async def _record(
+        self,
+        actor: Actor,
+        subscription: SubscriptionDto,
+        data: SetSubscriptionEnabledDto,
+        panel_status: SubscriptionStatus,
+    ) -> SubscriptionDto:
+        updated = await self._lifecycle_service.sync_status(subscription.id, panel_status)
+        if not data.enabled and updated.is_held:
+            updated = await self._subscription_repository.clear_hold(subscription.id)
+        # an admin's choice: a later channel rejoin or renewal must not undo it
+        await self._subscription_repository.set_paused_by_channel_leave(subscription.id, False)
+        # an admin's switch-off is their own, never the rule's
+        await self._subscription_repository.set_expiry_disabled_at(subscription.id, None)
+        if data.enabled and subscription.disabled_by_expiry:
+            # turned back on what the rule switched off: it leaves this expiry alone
+            await self._subscription_repository.set_expiry_disable_handled_at(
+                subscription.id, datetime_now()
+            )
+        action: SubscriptionEditAction = "enable" if data.enabled else "disable"
+        await self._event_publisher.publish(
+            SubscriptionEditedEvent(
+                actor=actor,
+                target=await subscription_owner(self._user_repository, subscription),
+                action=action,
+                subscription_id=subscription.id,
+            )
+        )
         return updated
 
     async def _undo_toggle(self, subscription: SubscriptionDto, *, enabled: bool) -> None:
