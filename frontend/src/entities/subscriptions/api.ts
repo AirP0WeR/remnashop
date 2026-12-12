@@ -134,6 +134,15 @@ function subscriptionAction(subscriptionId: number, action: string): Promise<Sub
 export const enableSubscription = (subscriptionId: number) => subscriptionAction(subscriptionId, "enable");
 export const disableSubscription = (subscriptionId: number) => subscriptionAction(subscriptionId, "disable");
 export const resetSubscriptionTraffic = (subscriptionId: number) => subscriptionAction(subscriptionId, "reset-traffic");
+export type HoldReason = ApiSchema<"HoldReason">;
+export const HOLD_REASONS = allValues<HoldReason>()(["TORRENT", "SHARING", "ABUSE", "PAYMENT_REVIEW", "OTHER"]);
+export type PlaceSubscriptionHoldRequest = ApiSchema<"PlaceSubscriptionHoldRequest">;
+
+export function holdSubscription(subscriptionId: number, payload: PlaceSubscriptionHoldRequest): Promise<SubscriptionListItem> {
+  return apiPost<SubscriptionListItem, PlaceSubscriptionHoldRequest>(`/subscriptions/${subscriptionId}/actions/hold`, payload);
+}
+
+export const liftSubscriptionHold = (subscriptionId: number) => subscriptionAction(subscriptionId, "lift-hold");
 export const reissueSubscriptionLink = (subscriptionId: number) => subscriptionAction(subscriptionId, "reissue");
 
 export type SubscriptionDeviceList = ApiSchema<"DeviceListResponse">;

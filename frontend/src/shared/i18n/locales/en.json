@@ -4531,7 +4531,39 @@
       "reissueConfirmTitle": "Reissue the link?",
       "reissueConfirm": "The current link will stop working for the client.",
       "reissued": "Link reissued.",
-      "error": "Failed to apply the action."
+      "error": "Failed to apply the action.",
+      "hold": "Pause",
+      "lift": "Resume",
+      "held": "Subscription paused.",
+      "lifted": "Subscription resumed."
+    },
+    "hold": {
+      "title": "Pause the subscription",
+      "until": "Pause for",
+      "untilLifted": "Until lifted",
+      "custom": "Custom date",
+      "m30": "30 min",
+      "h1": "1 hour",
+      "h24": "24 hours",
+      "d7": "7 days",
+      "reason": "Reason",
+      "comment": "Comment",
+      "commentPlaceholder": "Visible to admins only",
+      "submit": "Pause",
+      "error": "Failed to pause the subscription.",
+      "pausedUntil": "Paused until {{date}}",
+      "pausedIndefinitely": "Paused until lifted",
+      "statusLabel": "Paused",
+      "commentLabel": "Pause comment",
+      "torrents_one": "Torrent reports in 7 days: {{count}}",
+      "torrents_other": "Torrent reports in 7 days: {{count}}",
+      "reasons": {
+        "TORRENT": "Torrents",
+        "SHARING": "Subscription sharing",
+        "ABUSE": "Rule violation",
+        "PAYMENT_REVIEW": "Payment review",
+        "OTHER": "Other"
+      }
     },
     "panelSync": {
       "menuItem": "Sync with panel",

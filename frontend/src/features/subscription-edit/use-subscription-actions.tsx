@@ -1,4 +1,4 @@
-import { Ban, CirclePlay, Link2, RefreshCw, RotateCcw } from "lucide-react";
+import { Ban, CirclePlay, Link2, Pause, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -6,6 +6,7 @@ import {
   type SubscriptionListItem,
   disableSubscription,
   enableSubscription,
+  liftSubscriptionHold,
   reissueSubscriptionLink,
   resetSubscriptionTraffic,
 } from "@entities/subscriptions/api";
@@ -13,6 +14,7 @@ import { useAccountPermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
 import type { ActionMenuItem } from "@shared/ui/ActionMenu";
+import { SubscriptionHoldDialog } from "@features/subscription-edit/SubscriptionHoldDialog";
 import { PanelSyncDialog } from "@features/subscription-edit/PanelSyncDialog";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
@@ -24,6 +26,7 @@ export function useSubscriptionActions(
   const permissions = useAccountPermissions(subscription.user_id);
   const [isConfirmingReissue, setIsConfirmingReissue] = useState(false);
   const [isSyncingWithPanel, setIsSyncingWithPanel] = useState(false);
+  const [isHolding, setIsHolding] = useState(false);
 
   const run = async (action: () => Promise<SubscriptionListItem>, done: string) => {
     try {
@@ -36,7 +39,19 @@ export function useSubscriptionActions(
 
   const items: ActionMenuItem[] = [];
   if (subscription.status !== "DELETED") {
-    if (permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
+    const isHeld = subscription.held_at !== null;
+    if (isHeld && permissions.includes("SUBSCRIPTIONS_HOLD_LIFT")) {
+      items.push({
+        label: t("subscriptions.actions.lift"),
+        icon: CirclePlay,
+        onClick: () => void run(() => liftSubscriptionHold(subscription.id), t("subscriptions.actions.lifted")),
+      });
+    }
+    const canHold = ["ACTIVE", "LIMITED", "EXPIRED"].includes(subscription.status);
+    if (canHold && permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
+      items.push({ label: t("subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
+    }
+    if (!isHeld && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
       items.push(
         subscription.status === "DISABLED"
           ? {
@@ -102,12 +117,17 @@ export function useSubscriptionActions(
     />
   ) : null;
 
+  const hold = isHolding ? (
+    <SubscriptionHoldDialog subscription={subscription} onChanged={apply} onClose={() => setIsHolding(false)} />
+  ) : null;
+
   return {
     items,
     confirm: (
       <>
         {confirm}
         {panelSync}
+        {hold}
       </>
     ),
   };

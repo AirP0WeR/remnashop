@@ -19,6 +19,7 @@ import {
   PackagePlus,
   Pencil,
   Plug,
+  Pause,
   PowerOff,
   RefreshCw,
   Replace,
@@ -385,6 +386,27 @@ function SubscriptionParamsView({ subscription }: { subscription: SubscriptionLi
             value={dateTime(subscription.expiry_disabled_at)}
             mono
           />
+        )}
+        {subscription.held_at && (
+          <>
+            <SubscriptionField
+              icon={Pause}
+              label={t("subscriptions.hold.statusLabel")}
+              value={
+                subscription.hold_until
+                  ? t("subscriptions.hold.pausedUntil", { date: dateTime(subscription.hold_until) })
+                  : t("subscriptions.hold.pausedIndefinitely")
+              }
+            />
+            {subscription.hold_reason && (
+              <SubscriptionField
+                icon={Pause}
+                label={t("subscriptions.hold.reason")}
+                value={t(`subscriptions.hold.reasons.${subscription.hold_reason}`)}
+              />
+            )}
+            <SubscriptionField icon={Pause} label={t("subscriptions.hold.commentLabel")} value={subscription.hold_comment} />
+          </>
         )}
         <SubscriptionField
           icon={CalendarDays}
