@@ -16433,6 +16433,19 @@
         "title": "ReferralLinkMode",
         "type": "string"
       },
+      "ReferralLinkStatusResponse": {
+        "properties": {
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "title": "ReferralLinkStatusResponse",
+        "type": "object"
+      },
       "ReferralListItemResponse": {
         "properties": {
           "created_at": {

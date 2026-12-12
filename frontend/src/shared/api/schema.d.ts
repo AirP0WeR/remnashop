@@ -5033,6 +5033,11 @@ export interface components {
          * @enum {string}
          */
         ReferralLinkMode: "PERMANENT" | "ONE_TIME";
+        /** ReferralLinkStatusResponse */
+        ReferralLinkStatusResponse: {
+            /** Valid */
+            valid: boolean;
+        };
         /** ReferralListItemResponse */
         ReferralListItemResponse: {
             /**

@@ -53,6 +53,7 @@ from app.modules.recurring_payments.api import admin_router as recurring_payment
 from app.modules.recurring_payments.api import public_router as recurring_payments_public_router
 from app.modules.referrals.api import admin_router as referrals_admin_router
 from app.modules.referrals.api import public_router as referrals_public_router
+from app.modules.referrals.api import router as referrals_router
 from app.modules.referrals.api import user_router as referrals_user_router
 from app.modules.settings.api import admin_router as settings_admin_router
 from app.modules.settings.api import router as settings_router
@@ -101,6 +102,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     referrals_admin_router,
     referrals_user_router,
     referrals_public_router,
+    referrals_router,
     loyalty_admin_router,
     loyalty_user_router,
     subscriptions_admin_router,

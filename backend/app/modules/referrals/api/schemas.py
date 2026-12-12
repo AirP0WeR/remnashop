@@ -240,3 +240,8 @@ class ReferralInviteResponse(ResponseModel):
 class ReferralInviteListResponse(ResponseModel):
     items: list[ReferralInviteResponse]
     total: int
+
+
+class ReferralLinkStatusResponse(ResponseModel):
+    # False only for a link the ONE_TIME mode won't honor; the PERMANENT mode answers True
+    valid: bool
