@@ -78,6 +78,7 @@ class RenewPurchase:
                 data.refuse_disabled_target
                 and target.status is SubscriptionStatus.DISABLED
                 and not target.disabled_by_expiry
+                and not target.is_held
             ):
                 raise ValidationError(
                     "Cannot renew a disabled subscription", code=ErrorCode.SUBSCRIPTION_DISABLED

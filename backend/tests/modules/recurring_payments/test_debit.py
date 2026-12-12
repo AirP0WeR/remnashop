@@ -42,6 +42,7 @@ from app.modules.recurring_payments.policy import (
 )
 from app.modules.recurring_payments.terms import build_recurring_terms
 from app.modules.settings.dto import UpdateShopSettingsDto
+from app.modules.subscriptions.dto import HoldReason
 from app.modules.subscriptions.tasks import purchase_subscription_task
 from app.modules.subscriptions.usecases import FulfillPurchaseUseCase
 from app.modules.transactions.dto import (
@@ -154,6 +155,27 @@ async def test_deleted_or_disabled_subscriptions_are_not_charged(
         )
     await case.worker.system()
     assert not case.provider.posts
+
+
+async def test_debit_proceeds_for_held_subscription(
+    case, subscription_repository, session, uow
+) -> None:
+    async with uow:
+        await session.execute(
+            update(Subscription)
+            .where(Subscription.id == case.subscription.id)
+            .values(status=SubscriptionStatus.DISABLED)
+        )
+        await subscription_repository.set_hold(
+            case.subscription.id,
+            held_at=datetime_now(),
+            until=None,
+            reason=HoldReason.TORRENT,
+            comment=None,
+        )
+    await case.worker.system()
+    await tick_again(case, uow)
+    assert len(case.provider.posts) == 1
 
 
 async def test_blocked_customer_is_not_charged(case, user_repository, uow) -> None:

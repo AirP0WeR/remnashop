@@ -71,7 +71,7 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
             await self._delete_user_subscriptions_use_case.system(user_id)
             return
         for subscription in subscriptions:
-            if subscription.status is not SubscriptionStatus.DISABLED:
+            if subscription.status is not SubscriptionStatus.DISABLED or subscription.is_held:
                 await self._set_subscription_enabled_use_case.system(
                     SetSubscriptionEnabledDto(subscription_id=subscription.id, enabled=False)
                 )

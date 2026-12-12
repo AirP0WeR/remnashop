@@ -84,7 +84,7 @@ from app.modules.settings.dto import (
 )
 from app.modules.settings.repository import SettingsRepository
 from app.modules.subscriptions import SubscriptionRepository
-from app.modules.subscriptions.dto import CreateSubscriptionDto
+from app.modules.subscriptions.dto import CreateSubscriptionDto, HoldReason
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.trial_captcha import TrialCaptcha
 from app.modules.subscriptions.usecases.purchase_subscription import STALE_CLAIM_AFTER
@@ -1570,6 +1570,49 @@ async def test_create_checkout_renews_a_subscription_the_expiry_rule_switched_of
     result = await create_checkout_use_case(actor, _renew_dto(plan, subscription_id))
 
     assert result.order_id > 0
+
+
+async def test_checkout_renew_allowed_for_held_subscription(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+) -> None:
+    subscription_id = await _seed_subscription(
+        subscription_repository, user_id=actor.id, remnawave_user_id=820_112, plan_id=plan.id
+    )
+    await subscription_repository.session.execute(
+        update(Subscription)
+        .where(Subscription.id == subscription_id)
+        .values(status=SubscriptionStatus.DISABLED)
+    )
+    await subscription_repository.set_hold(
+        subscription_id,
+        held_at=datetime_now(),
+        until=None,
+        reason=HoldReason.TORRENT,
+        comment=None,
+    )
+
+    result = await create_checkout_use_case(actor, _renew_dto(plan, subscription_id))
+    assert result.order_id > 0
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(
+            actor,
+            CreateCheckoutDto(
+                channel=PurchaseChannel.CABINET,
+                in_telegram=False,
+                plan_id=plan.id,
+                duration_days=30,
+                currency=Currency.RUB,
+                purchase_type=PurchaseType.CHANGE,
+                target_subscription_id=subscription_id,
+                gateway_type=PaymentGatewayType.YOOKASSA,
+            ),
+        )
+    assert error.value.code is ErrorCode.SUBSCRIPTION_DISABLED
 
 
 async def test_create_checkout_refuses_to_renew_an_unlimited_subscription(

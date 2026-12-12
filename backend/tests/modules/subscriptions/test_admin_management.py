@@ -56,6 +56,7 @@ from app.modules.subscriptions.dto import (
     ChannelMembershipAction,
     ChannelMembershipDto,
     GrantSubscriptionDto,
+    HoldReason,
     ListSubscriptionsDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
@@ -1569,6 +1570,47 @@ async def test_blacklist_action_applies_to_a_blocked_customers_subscriptions(
     # a retry finds nothing left to do
     await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id]))
     assert (await subscription_repository.get_by_id(granted.id)).status is status
+
+
+async def test_blacklist_disable_supersedes_hold(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    granted = await _blacklisted(
+        session,
+        grant_use_case,
+        user_repository,
+        plan_repository,
+        9953,
+        action=BlacklistSubscriptionAction.DISABLE,
+    )
+    await session.execute(
+        update(Subscription)
+        .where(Subscription.id == granted.id)
+        .values(status=SubscriptionStatus.DISABLED)
+    )
+    await subscription_repository.set_hold(
+        granted.id,
+        held_at=datetime_now() - timedelta(hours=2),
+        until=datetime_now() - timedelta(hours=1),
+        reason=HoldReason.TORRENT,
+        comment=None,
+    )
+
+    await _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow).system(
+        ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id])
+    )
+
+    row = await subscription_repository.get_by_id(granted.id)
+    assert row.status is SubscriptionStatus.DISABLED
+    assert not row.is_held
+    assert await subscription_repository.list_due_holds(datetime_now(), 10) == []
 
 
 async def test_blacklist_action_spares_a_customer_unblocked_since(

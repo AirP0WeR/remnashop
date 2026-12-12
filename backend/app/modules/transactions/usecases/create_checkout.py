@@ -617,7 +617,12 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                     code=ErrorCode.SUBSCRIPTION_DELETED,
                 )
             # switched off by the expiry rule: paying is what turns it back on
-            if target.status is SubscriptionStatus.DISABLED and not target.disabled_by_expiry:
+            # a held one is renewable too: the hold ends on its own terms
+            if (
+                target.status is SubscriptionStatus.DISABLED
+                and not target.disabled_by_expiry
+                and not (target.is_held and data.purchase_type is PurchaseType.RENEW)
+            ):
                 raise ValidationError(
                     f"Cannot {data.purchase_type.value.lower()} a disabled subscription",
                     code=ErrorCode.SUBSCRIPTION_DISABLED,

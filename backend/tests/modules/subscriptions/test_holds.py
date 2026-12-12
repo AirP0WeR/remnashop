@@ -1,6 +1,8 @@
 import json
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any, Final, Optional
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -10,15 +12,18 @@ from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import AppConfig
 from app.core.db.models import EventOutboxEntry, Subscription
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, Role, SubscriptionStatus
+from app.core.enums import Currency, Locale, PlanType, PurchaseType, Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.panel_writes import PanelWriteRecorder
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now, truncate_to_ms
+from app.modules.plans.dto import CreatePlanDto
 from app.modules.plans.repository import PlanRepository
+from app.modules.pricing.repository import PricingRepository
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dto import (
@@ -26,9 +31,11 @@ from app.modules.subscriptions.dto import (
     LiftSubscriptionHoldDto,
     PlaceSubscriptionHoldDto,
     ProcessRemnawaveWebhookDto,
+    PurchaseSubscriptionDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
 )
+from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import (
@@ -38,6 +45,7 @@ from app.modules.subscriptions.usecases import (
     PlaceSubscriptionHoldUseCase,
     ProcessRemnawaveWebhookUseCase,
     PublishPanelEventUseCase,
+    PurchaseSubscriptionUseCase,
     SetSubscriptionEnabledUseCase,
     SweepSubscriptionHoldsUseCase,
     SyncSubscriptionStatusUseCase,
@@ -46,9 +54,14 @@ from app.modules.subscriptions.usecases import (
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
+from tests.fakes.recurring import make_recurring_lifecycle
 from tests.fakes.remnawave import FakeUserStore, _user_payload, make_fake_remnawave_transport
 from tests.fakes.remnawave_webhook import user_event_payload
-from tests.modules.subscriptions.factories import create_subscription
+from tests.modules.subscriptions.factories import (
+    create_subscription,
+    make_eligibility,
+    snapshot_from_plan,
+)
 
 OWNER: Final[UserDto] = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 
@@ -763,3 +776,82 @@ async def test_sweep_lifts_due_and_survives_one_failure(
     lifted = await subscription_repository.get_by_id(second.id)
     assert lifted.is_held is False
     assert lifted.status is SubscriptionStatus.ACTIVE
+
+
+async def test_renew_held_adds_days_and_stays_disabled(
+    session: AsyncSession,
+    remnawave_sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plan = await plan_repository.create(
+        CreatePlanDto(
+            public_code="holdrenew",
+            name="holdrenew",
+            type=PlanType.BOTH,
+            traffic_limit=100,
+            device_limit=3,
+        )
+    )
+    expire_at = truncate_to_ms(datetime_now() + timedelta(days=5))
+    target = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=7_201,
+        remnawave_user_id=7_201,
+        status=SubscriptionStatus.DISABLED,
+        expire_at=expire_at,
+        plan_id=plan.id,
+    )
+    payload = _user_payload(user_id=7_201, username="rs_7201", expire_at=expire_at)
+    payload["status"] = "DISABLED"
+    remnawave_store[7_201] = payload
+    held = await subscription_repository.set_hold(
+        target.id, held_at=datetime_now(), until=None, reason=HoldReason.TORRENT, comment=None
+    )
+    panel = _Panel(remnawave_sdk, monkeypatch)
+    lifecycle = SubscriptionLifecycleService(
+        subscription_repository, CreditSegmentRepository(session)
+    )
+    purchase = PurchaseSubscriptionUseCase(
+        subscription_repository,
+        make_eligibility(session),
+        remnawave_sdk,
+        uow,
+        event_publisher,
+        lifecycle,
+        PricingRepository(session),
+        PurchaseIdempotencyRepository(session),
+        user_repository,
+        AppConfig.get(),
+        SettingsRepository(session),
+        recurring_closer=make_recurring_lifecycle(session),
+    )
+    buyer = await user_repository.find_by_id(held.user_id)
+    assert buyer is not None
+
+    renewed = await purchase(
+        buyer,
+        PurchaseSubscriptionDto(
+            user_id=held.user_id,
+            plan_snapshot=snapshot_from_plan(plan, price_paid=Decimal("299.00"), duration_days=30),
+            duration_days=30,
+            price_paid=Decimal("299.00"),
+            currency=Currency.RUB,
+            purchase_type=PurchaseType.RENEW,
+            target_subscription_id=held.id,
+            idempotency_key=uuid4().hex,
+            refuse_disabled_target=True,
+        ),
+    )
+
+    assert renewed.expire_at > expire_at
+    assert renewed.status is SubscriptionStatus.DISABLED
+    assert renewed.is_held
+    assert remnawave_store[7_201]["status"] == "DISABLED"
+    assert "enable_user" not in panel.calls
