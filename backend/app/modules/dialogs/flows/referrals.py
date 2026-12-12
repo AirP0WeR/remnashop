@@ -10,6 +10,7 @@ def register_referrals_metadata() -> None:
     catalog.register_action_key("redeem_days")
     catalog.register_action_key("referral_qr")
     catalog.register_action_key("reset_referral_code")
+    catalog.register_action_key("add_referral_link")
     catalog.register_inline_action("invite_friend", INLINE_INVITE_QUERY)
     catalog.register_copy_action("copy_referral_url", "referral_url")
     catalog.register_copy_action("copy_cabinet_referral_url", "cabinet_referral_url")
@@ -21,6 +22,9 @@ def register_referrals_metadata() -> None:
     catalog.register_condition("has_bonus_days", lambda data: bool(data.get("has_bonus_days")))
     catalog.register_condition(
         "referral_reset_enabled", lambda data: bool(data.get("referral_reset_enabled"))
+    )
+    catalog.register_condition(
+        "can_add_referral_link", lambda data: bool(data.get("can_add_referral_link"))
     )
     catalog.register_variable(
         "referral_url", lambda data: data.get("referral_url", ""), category="referral"
@@ -41,6 +45,7 @@ def register_referrals_metadata() -> None:
                 "points",
                 "bonus_days",
                 "referral_url",
+                "referral_link_note",
             ),
             buttons=(
                 catalog.CatalogButton(
@@ -109,6 +114,15 @@ def register_referrals_metadata() -> None:
                     link_type=ButtonLinkType.NAVIGATE,
                     target_window_key="referrals.confirm_reset_code",
                     visibility_condition="referral_reset_enabled",
+                ),
+                catalog.CatalogButton(
+                    key="add_link",
+                    text_key="btn-referrals.add-link",
+                    row=4,
+                    column=1,
+                    link_type=ButtonLinkType.ACTION,
+                    action_key="add_referral_link",
+                    visibility_condition="can_add_referral_link",
                 ),
                 catalog.CatalogButton(
                     key="back",

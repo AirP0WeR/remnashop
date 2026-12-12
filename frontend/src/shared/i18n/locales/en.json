@@ -3359,6 +3359,7 @@
       "is_unlimited": "Unlimited (1/0)",
       "traffic_limit": "Traffic limit",
       "device_limit": "Device limit",
+      "referral_link_note": "One-time link line",
       "referrals_level_1": "Level 1 referrals",
       "referrals_level_2": "Level 2 referrals",
       "promocode": "Promocode",

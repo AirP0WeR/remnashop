@@ -1,4 +1,4 @@
-from typing import Any, Awaitable, Callable, ClassVar
+from typing import Any, Awaitable, Callable, ClassVar, Optional
 
 from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Chat, TelegramObject
@@ -9,6 +9,7 @@ from app.core.constants import CONTAINER_KEY, TELEGRAM_LINK_CALLBACK_PREFIX, USE
 from app.core.enums import AdLinkChannel, Locale, RegistrationSource
 from app.modules.access import CheckRegistrationAccessDto, CheckRegistrationAccessUseCase
 from app.modules.cabinet_auth import DeeplinkStore
+from app.modules.referrals import IsDeadReferralLinkUseCase
 from app.modules.users import (
     FindTelegramUserUseCase,
     RegisterTelegramUserDto,
@@ -94,6 +95,9 @@ class UserMiddleware(EventTypedMiddleware):
             await answer_notice(event, text)
             return None
 
+        # checked before registering: registration spends the link
+        dead_link = await self._is_dead_link(container, aiogram_user.id, referral_code)
+
         data[USER_KEY] = await use_case.system(
             RegisterTelegramUserDto(
                 telegram_id=aiogram_user.id,
@@ -115,7 +119,21 @@ class UserMiddleware(EventTypedMiddleware):
                 seen_in_bot=True,
             )
         )
+        if dead_link:
+            text = hub.get_translator_by_locale(language.value).get("ntf-referrals.link-invalid")
+            await answer_notice(event, text)
         return await handler(event, data)
+
+    @staticmethod
+    async def _is_dead_link(
+        container: AsyncContainer, telegram_id: int, referral_code: Optional[str]
+    ) -> bool:
+        # a newcomer's one-time link that won't bring a referrer; an existing user spends nothing
+        if referral_code is None:
+            return False
+        if await (await container.get(FindTelegramUserUseCase)).system(telegram_id) is not None:
+            return False
+        return await (await container.get(IsDeadReferralLinkUseCase)).system(referral_code)
 
 
 class DialogUserMiddleware(EventTypedMiddleware):

@@ -217,6 +217,7 @@ msg-referrals =
     <b>👥 Пригласить друзей</b>
 
     Делитесь вашей уникальной ссылкой и получайте награды!
+    { $referral_link_note }
 
     <b>📊 Статистика</b>:
     <blockquote>
@@ -225,6 +226,8 @@ msg-referrals =
     • <b>Баллы</b>: { $points }
     • <b>Бонусные дни</b>: { $bonus_days }
     </blockquote>
+
+frg-referral-one-time-link = 🔗 Ссылка одноразовая: приведёт одного друга и действует до { $expires_at }. Активных ссылок: { $live } из { $max }.
 
 btn-subscriptions =
     .purchase = Купить подписку
@@ -346,6 +349,8 @@ btn-referrals =
     .confirm-reset-code-icon = ✅
     .cancel-reset-code = Отмена
     .cancel-reset-code-icon = ❌
+    .add-link = Ещё ссылка
+    .add-link-icon = ➕
 
 btn-back =
     .general = Назад
@@ -621,6 +626,9 @@ ntf-referrals =
     .invalid-days = ❌ Отправьте целое число дней от 1 до { $max_days }.
     .code-reset = ✅ Ваша реферальная ссылка обновлена. Старая больше не будет работать.
     .reset-cooldown = ⏳ Обновить реферальную ссылку можно будет через { $wait }.
+    .link-added = ✅ Новая ссылка готова. Прежние тоже продолжают действовать.
+    .link-limit = ❌ Больше активных ссылок создать нельзя. Новая появится, когда одну из них используют или она истечёт.
+    .link-invalid = ⚠️ Ссылка-приглашение недействительна: её уже использовали или срок действия истёк.
 
 ntf-promocode =
     .not-found = ❌ Промокод не найден.

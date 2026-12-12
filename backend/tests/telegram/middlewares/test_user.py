@@ -18,12 +18,14 @@ from app.core.constants import (
 from app.core.db.models.event_outbox import EventOutboxEntry
 from app.core.db.models.user_registration import UserRegistration
 from app.core.db.uow import UnitOfWork
-from app.core.enums import AccessMode, Locale, RegistrationSource
+from app.core.enums import AccessMode, Locale, ReferralLinkMode, RegistrationSource
 from app.core.ports import EventPublisher
 from app.modules.access import CheckRegistrationAccessUseCase
 from app.modules.advertising.repository import AdLinkRepository
 from app.modules.blacklist import BlacklistRepository
 from app.modules.cabinet_auth import DeeplinkStore, InviteCodesDto
+from app.modules.referrals import IsDeadReferralLinkUseCase
+from app.modules.referrals.dto import UpdateReferralSettingsDto
 from app.modules.referrals.invitations import ReferralInvitations
 from app.modules.referrals.invite_repository import ReferralInviteRepository
 from app.modules.referrals.repository import ReferralRepository
@@ -82,6 +84,12 @@ class _FakeContainer:
             )
         if dependency_type is FindTelegramUserUseCase:
             return FindTelegramUserUseCase(self._user_repository, self._uow)
+        if dependency_type is IsDeadReferralLinkUseCase:
+            return IsDeadReferralLinkUseCase(
+                self._referral_invitations(),
+                ReferralRepository(self._user_repository.session),
+                self._uow,
+            )
         assert dependency_type is RegisterTelegramUserUseCase
         return RegisterTelegramUserUseCase(
             self._user_repository,
@@ -511,3 +519,37 @@ async def test_link_answer_skips_registration(
 
     assert seen and seen.get(USER_KEY) is None
     assert await user_repository.find_by_telegram_id(6767) is None
+
+
+async def test_a_newcomer_on_a_dead_one_time_link_registers_and_is_told(
+    user_repository: UserRepository,
+    blacklist_repository: BlacklistRepository,
+    settings_repository: SettingsRepository,
+    ad_link_repository: AdLinkRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+) -> None:
+    async with uow:
+        owner = await user_repository.create(CreateUserDto(name="ref", telegram_id=6464))
+        await ReferralRepository(user_repository.session).update_settings(
+            UpdateReferralSettingsDto(link_mode=ReferralLinkMode.ONE_TIME)
+        )
+    container = _FakeContainer(
+        user_repository,
+        blacklist_repository,
+        settings_repository,
+        ad_link_repository,
+        uow,
+        event_publisher,
+    )
+    answered: list[Any] = []
+
+    handler_called = await _run_start(
+        f"/start ref_{owner.referral_code}", 6565, container, answered
+    )
+    await _run_start(f"/start ref_{owner.referral_code}", 6565, container, answered)
+
+    assert handler_called is True
+    assert await user_repository.find_by_telegram_id(6565) is not None
+    # told once, as a newcomer; the second start is an existing user's
+    assert [text for text, _ in answered] == ["ntf-referrals.link-invalid"]

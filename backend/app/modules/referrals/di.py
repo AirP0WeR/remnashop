@@ -21,6 +21,7 @@ from app.modules.referrals.usecases import (
     GetReferralSummaryUseCase,
     GetUserReferralRevenueUseCase,
     GetUserReferralStatsUseCase,
+    IsDeadReferralLinkUseCase,
     ListBonusDaysTargetsUseCase,
     ListInvitedUsersUseCase,
     ListOwnInvitedUsersUseCase,
@@ -79,6 +80,7 @@ class ReferralsProvider(Provider):
         ListOwnReferralInvitesUseCase,
         CreateOwnReferralInviteUseCase,
         PruneReferralInvitesUseCase,
+        IsDeadReferralLinkUseCase,
     )
     referrer_lookup = alias(source=ReferralRepository, provides=ReferrerLookup)
 

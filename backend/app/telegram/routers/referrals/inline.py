@@ -11,11 +11,20 @@ from fluentogram import TranslatorHub
 
 from app.core.constants import INLINE_INVITE_QUERY
 from app.core.utils.telegram_text import plain_to_html, premium_emoji_glyphs
-from app.modules.referrals import GetOwnReferralStatsUseCase, GetReferralSettingsUseCase
+from app.modules.referrals import (
+    CreateOwnReferralInviteUseCase,
+    GetOwnReferralStatsUseCase,
+    GetReferralSettingsUseCase,
+    ListOwnReferralInvitesUseCase,
+)
 from app.modules.users import FindTelegramUserUseCase
 from app.telegram.dialogs.rendering import label_with_icon
 from app.telegram.i18n import get_translator
-from app.telegram.routers.referrals.getters import referral_url
+from app.telegram.routers.referrals.getters import (
+    own_referral_links,
+    referral_url,
+    shared_referral_code,
+)
 
 router = Router(name=__name__)
 
@@ -27,6 +36,8 @@ async def on_invite_query(
     find_user: FromDishka[FindTelegramUserUseCase],
     get_referral_settings: FromDishka[GetReferralSettingsUseCase],
     get_own_referral_stats: FromDishka[GetOwnReferralStatsUseCase],
+    list_own_referral_invites: FromDishka[ListOwnReferralInvitesUseCase],
+    create_own_referral_invite: FromDishka[CreateOwnReferralInviteUseCase],
     i18n: FromDishka[TranslatorHub],
 ) -> None:
     # inline queries skip the user middleware: the account is looked up here
@@ -35,16 +46,20 @@ async def on_invite_query(
         await inline_query.answer([], cache_time=0, is_personal=True)
         return
     stats = await get_own_referral_stats(user)
+    links = await own_referral_links(
+        user, stats, list_own_referral_invites, create_own_referral_invite
+    )
+    code = shared_referral_code(stats, links)
     me = await bot.me()
-    if not stats.referral_code or not me.username:
+    if not code or not me.username:
         await inline_query.answer([], cache_time=0, is_personal=True)
         return
     runner = get_translator(i18n, user)
-    url = referral_url(me.username, stats.referral_code)
+    url = referral_url(me.username, code)
     await inline_query.answer(
         [
             InlineQueryResultArticle(
-                id=stats.referral_code,
+                id=code,
                 title=premium_emoji_glyphs(runner.get("inline-invite.title")),
                 description=premium_emoji_glyphs(runner.get("inline-invite.description")),
                 input_message_content=InputTextMessageContent(

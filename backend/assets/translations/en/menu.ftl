@@ -217,6 +217,7 @@ msg-referrals =
     <b>👥 Invite friends</b>
 
     Share your unique link and get rewards!
+    { $referral_link_note }
 
     <b>📊 Statistics</b>:
     <blockquote>
@@ -225,6 +226,8 @@ msg-referrals =
     • <b>Points</b>: { $points }
     • <b>Bonus days</b>: { $bonus_days }
     </blockquote>
+
+frg-referral-one-time-link = 🔗 This link is one-time: it brings one friend and works until { $expires_at }. Active links: { $live } of { $max }.
 
 btn-subscriptions =
     .purchase = Buy a subscription
@@ -338,6 +341,8 @@ btn-referrals =
     .confirm-reset-code-icon = ✅
     .cancel-reset-code = Cancel
     .cancel-reset-code-icon = ❌
+    .add-link = Another link
+    .add-link-icon = ➕
 
 btn-back =
     .general = Back
@@ -613,6 +618,9 @@ ntf-referrals =
     .invalid-days = ❌ Send a whole number of days from 1 to { $max_days }.
     .code-reset = ✅ Your referral link has been updated. The old one will no longer work.
     .reset-cooldown = ⏳ You can update your referral link again in { $wait }.
+    .link-added = ✅ A new link is ready. Your earlier links keep working too.
+    .link-limit = ❌ You can’t have more active links. A new one appears once one of them is used or expires.
+    .link-invalid = ⚠️ This invitation link is no longer valid: it was already used or has expired.
 
 ntf-promocode =
     .not-found = ❌ Promocode not found.
