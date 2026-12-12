@@ -16571,6 +16571,10 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "invite_max_active": {
+            "title": "Invite Max Active",
+            "type": "integer"
+          },
           "invitee_reward_amount": {
             "title": "Invitee Reward Amount",
             "type": "integer"
@@ -16602,6 +16606,7 @@
         "required": [
           "enabled",
           "link_mode",
+          "invite_max_active",
           "reward_type",
           "reward_strategy",
           "reward_amounts",

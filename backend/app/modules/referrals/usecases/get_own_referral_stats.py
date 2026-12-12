@@ -54,6 +54,7 @@ class GetOwnReferralStatsUseCase(UseCase[None, ReferralStatsDto, UserDto]):
                 program=ReferralProgramDto(
                     enabled=settings.enabled,
                     link_mode=settings.link_mode,
+                    invite_max_active=settings.invite_max_active,
                     reward_type=settings.reward_type,
                     reward_strategy=settings.reward_strategy,
                     reward_amounts={

@@ -115,6 +115,7 @@ class ReferralStatsRewardDto:
 class ReferralProgramDto:
     enabled: bool
     link_mode: ReferralLinkMode
+    invite_max_active: int
     reward_type: ReferralRewardType
     reward_strategy: ReferralRewardStrategy
     reward_amounts: dict[int, Decimal]

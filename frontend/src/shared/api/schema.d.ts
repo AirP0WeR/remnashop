@@ -5083,6 +5083,8 @@ export interface components {
             accrual_strategy: components["schemas"]["ReferralAccrualStrategy"];
             /** Enabled */
             enabled: boolean;
+            /** Invite Max Active */
+            invite_max_active: number;
             /** Invitee Reward Amount */
             invitee_reward_amount: number;
             invitee_reward_type: components["schemas"]["ReferralRewardType"];
