@@ -586,7 +586,6 @@ export function ReferralSettingsPage() {
                     <div className="min-w-0 flex-1">
                       <label htmlFor="referrals-invitee" className={SWITCH_LABEL_CLASS}>
                         {t("referrals.settings.invitee.amountLabel")}
-                        <FieldHint text={t("referrals.settings.invitee.hint")} />
                       </label>
                       <span className="block text-xs text-muted-foreground">
                         {t("referrals.settings.levelGets")}{" "}
