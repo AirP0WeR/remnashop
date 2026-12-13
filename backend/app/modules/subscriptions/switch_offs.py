@@ -143,6 +143,11 @@ class SwitchOffService:
             # a reason put again meanwhile (new terms, new claim) is a new one: it stays
             unchanged = [off for off in locked.switch_offs if off in seen]
             if seen and not unchanged:
+                if not locked.is_switched_off:
+                    # lifted by someone else meanwhile: the panel is on, as it should be
+                    return await self._lifecycle_service.sync_status(
+                        subscription_id, panel_status, lifted_by=lifted_by
+                    )
                 # every reason it came for was put again: nothing lifted
                 lifted = locked
             else:

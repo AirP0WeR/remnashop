@@ -794,6 +794,39 @@ async def test_double_lift_publishes_once(
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "lift"]
 
 
+async def test_double_lift_racing_through_the_panel_keeps_it_on(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_132)
+    await _due(holds, session, target.id)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+    enable_user = remnawave_sdk.users.enable_user
+
+    async def timer_lifts_meanwhile(*args: Any) -> Any:
+        # the admin's release is past its first transaction: the timer runs a whole one
+        monkeypatch.setattr(remnawave_sdk.users, "enable_user", enable_user)
+        await holds.lift.system(LiftSubscriptionHoldDto(subscription_id=target.id, by_timer=True))
+        return await enable_user(*args)
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", timer_lifts_meanwhile)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert "disable_user" not in panel.calls
+    assert remnawave_store[7_132]["status"] == "ACTIVE"
+    assert lifted.status is SubscriptionStatus.ACTIVE
+    assert (await subscription_repository.get_by_id(target.id)).status is (
+        SubscriptionStatus.ACTIVE
+    )
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "lift"]
+
+
 async def test_timer_leaves_a_hold_extended_before_the_lock(
     holds: _Holds,
     session: AsyncSession,
