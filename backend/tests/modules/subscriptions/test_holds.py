@@ -924,7 +924,9 @@ async def test_renew_held_adds_days_and_stays_disabled(
     assert "enable_user" not in panel.calls
 
 
-async def test_change_fulfilled_after_hold_keeps_it_on_new_row(
+@pytest.mark.parametrize("panel_status", ["DISABLED", "ACTIVE"])
+async def test_change_fulfilled_after_hold_carries_it_only_onto_disabled_row(
+    panel_status: str,
     session: AsyncSession,
     remnawave_sdk: RemnawaveSDK,
     uow: UnitOfWork,
@@ -954,7 +956,8 @@ async def test_change_fulfilled_after_hold_keeps_it_on_new_row(
         expire_at=expire_at,
     )
     payload = _user_payload(user_id=7_202, username="rs_7202", expire_at=expire_at)
-    payload["status"] = "DISABLED"
+    # ACTIVE: the change switched the panel user on, as for an expired row
+    payload["status"] = panel_status
     remnawave_store[7_202] = payload
     # placed after checkout, before the paid order is fulfilled
     held = await subscription_repository.set_hold(
@@ -1000,6 +1003,13 @@ async def test_change_fulfilled_after_hold_keeps_it_on_new_row(
     )
 
     assert changed.id != held.id
+    assert held.hold_until is not None
+    due = await subscription_repository.list_due_holds(held.hold_until, 10)
+    if panel_status == "ACTIVE":
+        assert changed.status is SubscriptionStatus.ACTIVE
+        assert changed.is_held is False
+        assert due == []
+        return
     assert changed.status is SubscriptionStatus.DISABLED
     assert changed.held_at == held.held_at
     assert changed.hold_until == held.hold_until
@@ -1007,8 +1017,6 @@ async def test_change_fulfilled_after_hold_keeps_it_on_new_row(
     assert changed.hold_comment == "torrent seen"
     assert remnawave_store[7_202]["status"] == "DISABLED"
     assert "enable_user" not in panel.calls
-    assert held.hold_until is not None
-    due = await subscription_repository.list_due_holds(held.hold_until, 10)
     assert [s.id for s in due] == [changed.id]
 
 

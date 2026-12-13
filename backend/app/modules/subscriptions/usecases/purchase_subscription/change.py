@@ -211,8 +211,13 @@ class ChangePurchase:
         return updated
 
     async def _carry_hold(self, old: SubscriptionDto, new: SubscriptionDto) -> SubscriptionDto:
-        # a hold placed after checkout stays on: mark_deleted dropped it from old
-        if old.held_at is None or old.hold_reason is None:
+        # a hold placed after checkout stays on: mark_deleted dropped it from old. A row
+        # the change switched on isn't held, as sync_status ends a hold leaving DISABLED
+        if (
+            old.held_at is None
+            or old.hold_reason is None
+            or new.status is not SubscriptionStatus.DISABLED
+        ):
             return new
         return await self._subscription_repository.set_hold(
             new.id,
