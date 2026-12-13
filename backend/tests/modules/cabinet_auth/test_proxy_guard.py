@@ -233,3 +233,12 @@ async def test_emoji_thumbnails_answer_through_the_proxy_as_directly(
     proxied = await proxied_client.get(path, headers=_PROXIED)
 
     assert (proxied.status_code, proxied.content) == (direct.status_code, direct.content)
+
+
+async def test_the_referral_link_status_answers_through_the_proxy(
+    proxied_client: httpx.AsyncClient,
+) -> None:
+    response = await proxied_client.get(f"{API_V1}/referrals/links/ABCDEFGH", headers=_PROXIED)
+
+    assert response.status_code == 200
+    assert "valid" in response.json()

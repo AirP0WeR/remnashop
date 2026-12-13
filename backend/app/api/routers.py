@@ -158,6 +158,7 @@ CABINET_ROUTERS: Final[tuple[APIRouter, ...]] = (
     promocodes_public_router,
     advertising_public_router,
     referrals_public_router,
+    referrals_router,
     subscriptions_public_router,
     subscriptions_own_router,
     transactions_public_router,
