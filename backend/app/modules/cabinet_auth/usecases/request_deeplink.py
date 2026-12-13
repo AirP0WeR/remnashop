@@ -4,6 +4,7 @@ from app.core.constants import T_ME, TTL_5M, WEBAUTH_START_PREFIX
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AuthenticationError
+from app.core.utils.http import describe_device
 from app.modules.cabinet_auth.deeplink_store import DeeplinkStore
 from app.modules.cabinet_auth.dto import DeeplinkTicketDto, InviteCodesDto
 from app.modules.oauth import new_binding
@@ -23,6 +24,8 @@ class RequestDeeplinkUseCase:
         codes: InviteCodesDto,
         link_user_id: Optional[int] = None,
         confirm_in_bot: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> DeeplinkTicketDto:
         async with self._uow:
             cabinet = await self._settings_repository.get_cabinet_auth_settings()
@@ -46,7 +49,16 @@ class RequestDeeplinkUseCase:
         # sent to someone else can't sign them into the sender's account; a link
         # to an account is already tied to that account's session
         binding, binding_hash = (None, None) if link_user_id is not None else new_binding()
-        token = await self._store.create(codes, link_user_id, binding_hash, confirm_in_bot)
+        # a sign-in confirmed in the bot shows where it was asked from
+        shows_requester = confirm_in_bot and link_user_id is None
+        token = await self._store.create(
+            codes,
+            link_user_id,
+            binding_hash,
+            confirm_in_bot,
+            requester_ip=client_ip if shows_requester else None,
+            requester_device=describe_device(user_agent) if shows_requester else None,
+        )
         return DeeplinkTicketDto(
             bot_url=f"{T_ME}{username}?start={WEBAUTH_START_PREFIX}{token}",
             token=token,

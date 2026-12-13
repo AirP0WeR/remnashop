@@ -54,13 +54,12 @@ class UserStatsRepository:
         )
 
     async def count_total_and_new(self, role: Role, new_since: datetime) -> UserCountsDto:
-        # total leaves deleted accounts out; new counts every registration since
         row = (
             await self.session.execute(
                 select(
-                    func.count().filter(User.deleted_at.is_(None)),
+                    func.count(),
                     func.count().filter(User.created_at >= new_since),
-                ).where(User.role == role)
+                ).where(User.role == role, User.deleted_at.is_(None))
             )
         ).one()
         return UserCountsDto(total=row[0], new=row[1])
@@ -103,7 +102,10 @@ class UserStatsRepository:
     ) -> list[tuple[int, datetime]]:
         result = await self.session.execute(
             select(User.id, User.created_at).where(
-                User.role == role, User.created_at >= start, User.created_at < end
+                User.role == role,
+                User.created_at >= start,
+                User.created_at < end,
+                User.deleted_at.is_(None),
             )
         )
         return list(result.tuples().all())

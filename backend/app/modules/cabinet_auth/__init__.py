@@ -21,8 +21,10 @@ from app.modules.cabinet_auth.events import (
 )
 from app.modules.cabinet_auth.sign_in import telegram_profile_from_oauth
 from app.modules.cabinet_auth.usecases import (
+    AnswerBotSignInUseCase,
     CabinetOAuthAuthorizeUseCase,
     CabinetOAuthCallbackUseCase,
+    DescribeBotSignInUseCase,
     IssueBotSignInLinkUseCase,
     RequestDeeplinkUseCase,
 )
@@ -31,11 +33,13 @@ __all__ = [
     "BOT_SIGNIN_FAILURES",
     "EMAIL_VERIFY_FAILURES",
     "OAUTH_CALLBACK_FAILURES",
+    "AnswerBotSignInUseCase",
     "CabinetNewDeviceSignInEvent",
     "CabinetOAuthAuthorizeUseCase",
     "CabinetOAuthCallbackUseCase",
     "DeeplinkStore",
     "DeeplinkTicketDto",
+    "DescribeBotSignInUseCase",
     "EmailCodeStore",
     "InviteCodesDto",
     "IssueBotSignInLinkUseCase",

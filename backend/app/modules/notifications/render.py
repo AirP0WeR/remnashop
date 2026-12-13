@@ -71,11 +71,10 @@ def telegram_card(
             if value
         ]
         if shown:
-            lines += [
-                "",
-                f"{html.escape(icon)} <b>{html.escape(heading)}</b>:".lstrip(),
-                f"<blockquote>{chr(10).join(shown)}</blockquote>",
-            ]
+            lines.append("")
+            if heading:
+                lines.append(f"{html.escape(icon)} <b>{html.escape(heading)}</b>:".lstrip())
+            lines.append(f"<blockquote>{chr(10).join(shown)}</blockquote>")
     if quote:
         lines += ["", f"<blockquote>{html.escape(quote)}</blockquote>"]
     if footer:

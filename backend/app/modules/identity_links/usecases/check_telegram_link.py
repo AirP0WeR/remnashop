@@ -44,7 +44,7 @@ class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDt
                 "Telegram sign-in is disabled", code=ErrorCode.CABINET_TELEGRAM_DISABLED
             )
         # the answer first: the bot writes it before dropping the start ticket
-        answer = await self._store.peek_link_answer(data.token)
+        answer = await self._store.peek_answer(data.token)
         if answer is None:
             ticket = await self._store.peek(data.token)
             if ticket is None or ticket.link_user_id != user.id or not ticket.confirm_in_bot:
@@ -54,7 +54,7 @@ class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDt
         if answer.link_user_id != user.id:
             raise _expired()
         # taken once: two polls don't both link
-        if await self._store.take_link_answer(data.token) is None:
+        if await self._store.take_answer(data.token) is None:
             raise _expired()
         if answer.profile is None:
             raise AuthenticationError(

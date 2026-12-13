@@ -3073,6 +3073,49 @@
         "title": "BotSettingsResponse",
         "type": "object"
       },
+      "BotSignInCheckRequest": {
+        "properties": {
+          "legal_locale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "maxLength": 128,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "BotSignInCheckRequest",
+        "type": "object"
+      },
+      "BotSignInCheckResponse": {
+        "properties": {
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CabinetAuthResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "title": "BotSignInCheckResponse",
+        "type": "object"
+      },
       "BotSignInRequest": {
         "properties": {
           "legal_locale": {
@@ -6720,10 +6763,15 @@
           "expires_in": {
             "title": "Expires In",
             "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "bot_url",
+          "token",
           "expires_in"
         ],
         "title": "DeeplinkResponse",
@@ -8044,6 +8092,7 @@
           "DEEPLINK_EXPIRED",
           "DEEPLINK_OTHER_BROWSER",
           "DEEPLINK_DECLINED",
+          "DEEPLINK_SIGNIN_DECLINED",
           "EMAIL_CODE_INVALID",
           "EMAIL_NOT_CONFIGURED",
           "EMAIL_SIGN_IN_ENABLED",
@@ -9637,46 +9686,6 @@
         ],
         "title": "ImportSkipReason",
         "type": "string"
-      },
-      "InviteCodesRequest": {
-        "properties": {
-          "ad": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ad"
-          },
-          "first_touch": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FirstTouchRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ref": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ref"
-          }
-        },
-        "title": "InviteCodesRequest",
-        "type": "object"
       },
       "InvitedUserPageResponse": {
         "properties": {
@@ -19942,6 +19951,51 @@
           "cabinet"
         ],
         "title": "SystemMetadataResponse",
+        "type": "object"
+      },
+      "TelegramDeeplinkRequest": {
+        "properties": {
+          "ad": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad"
+          },
+          "confirm_in_bot": {
+            "default": false,
+            "title": "Confirm In Bot",
+            "type": "boolean"
+          },
+          "first_touch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstTouchRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          }
+        },
+        "title": "TelegramDeeplinkRequest",
         "type": "object"
       },
       "TelegramWebAppLoginRequest": {

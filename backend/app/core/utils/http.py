@@ -118,14 +118,27 @@ _SYSTEMS: Final[tuple[tuple[str, str], ...]] = (
 _UNKNOWN_BROWSER: Final[str] = "Unknown browser"
 
 
-def describe_user_agent(user_agent: Optional[str]) -> str:
-    """Browser family and OS without versions, so an update keeps the same device."""
+def _browser_and_system(user_agent: Optional[str]) -> tuple[Optional[str], Optional[str]]:
     agent = user_agent or ""
     browser = next((name for name, pattern in _BROWSERS if re.search(pattern, agent)), None)
+    system = next((name for name, pattern in _SYSTEMS if re.search(pattern, agent)), None)
+    return browser, system
+
+
+def describe_user_agent(user_agent: Optional[str]) -> str:
+    """Browser family and OS without versions, so an update keeps the same device."""
+    browser, system = _browser_and_system(user_agent)
     if browser is None:
         return _UNKNOWN_BROWSER
-    system = next((name for name, pattern in _SYSTEMS if re.search(pattern, agent)), None)
     return browser if system is None else f"{browser} on {system}"
+
+
+def describe_device(user_agent: Optional[str]) -> Optional[str]:
+    """ "Safari, iOS" for a customer to read in any language; None for an unknown browser."""
+    browser, system = _browser_and_system(user_agent)
+    if browser is None:
+        return None
+    return browser if system is None else f"{browser}, {system}"
 
 
 async def read_bounded_body(request: Request, limit: int) -> bytes:
