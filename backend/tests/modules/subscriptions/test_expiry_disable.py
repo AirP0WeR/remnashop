@@ -33,6 +33,8 @@ from app.modules.subscriptions.dto import (
     PurchaseSubscriptionDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
+    SwitchOffDto,
+    SwitchOffSource,
 )
 from app.modules.subscriptions.expiry_disable import (
     CLAIM_STALE_AFTER,
@@ -144,7 +146,14 @@ def test_warning_goes_once_per_expiry() -> None:
 
 
 def test_customer_sees_an_expiry_switch_off_as_expired() -> None:
-    switched_off = _row(status=SubscriptionStatus.DISABLED, expiry_disabled_at=datetime_now())
+    switched_off = _row(
+        status=SubscriptionStatus.DISABLED,
+        switch_offs=[
+            SwitchOffDto(
+                subscription_id=1, source=SwitchOffSource.EXPIRY, created_at=datetime_now()
+            )
+        ],
+    )
     by_admin = _row(status=SubscriptionStatus.DISABLED)
 
     assert switched_off.disabled_by_expiry

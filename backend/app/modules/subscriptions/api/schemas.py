@@ -286,6 +286,11 @@ class OwnSubscriptionResponse(ResponseModel):
                 "plan_device_limit": subscription.plan_snapshot.device_limit,
                 "plan_traffic_limit_strategy": subscription.plan_snapshot.traffic_limit_strategy,
                 "used_traffic": used_traffic,
+                "paused_by_channel_leave": subscription.paused_by_channel_leave,
+                "held_at": subscription.held_at,
+                "hold_until": subscription.hold_until,
+                "hold_reason": subscription.hold_reason,
+                "hold_comment": subscription.hold_comment,
                 "connect_signature": sign_subscription_url(subscription.url, secret),
             }
         )

@@ -9,11 +9,10 @@ import pytest
 from redis.asyncio import Redis
 from remnapy import RemnawaveSDK
 from sqlalchemy import select, text, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
-from app.core.db.models import EventOutboxEntry, Subscription
+from app.core.db.models import EventOutboxEntry, Subscription, SubscriptionSwitchOff
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, Locale, PlanType, PurchaseType, Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
@@ -192,19 +191,6 @@ async def test_mark_deleted_clears_hold(
 
     assert deleted.is_held is False
     assert deleted.hold_reason is None and deleted.hold_comment is None
-
-
-async def test_hold_check_constraint_rejects_reason_without_held_at(
-    subscription_repository: SubscriptionRepository, user_repository: UserRepository
-) -> None:
-    created = await create_subscription(
-        subscription_repository, user_repository, telegram_id=7009, remnawave_user_id=7000109
-    )
-    with pytest.raises(IntegrityError):
-        await subscription_repository.session.execute(
-            text("UPDATE subscriptions SET hold_reason = 'TORRENT' WHERE id = :id"),
-            {"id": created.id},
-        )
 
 
 class _Panel:
@@ -694,9 +680,12 @@ async def test_timer_lift_skips_hold_not_due(
 async def _due(holds: _Holds, session: AsyncSession, subscription_id: int) -> None:
     await holds.place(OWNER, _hold(subscription_id))
     await session.execute(
-        update(Subscription)
-        .where(Subscription.id == subscription_id)
-        .values(hold_until=datetime_now() - timedelta(minutes=1))
+        update(SubscriptionSwitchOff)
+        .where(
+            SubscriptionSwitchOff.subscription_id == subscription_id,
+            SubscriptionSwitchOff.lifted_at.is_(None),
+        )
+        .values(until=datetime_now() - timedelta(minutes=1))
     )
 
 

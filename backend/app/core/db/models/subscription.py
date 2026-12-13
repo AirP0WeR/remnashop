@@ -3,11 +3,12 @@ from typing import Any, Optional
 from uuid import UUID
 
 from remnapy.enums import TrafficLimitStrategy
-from sqlalchemy import CheckConstraint, ForeignKey, Index, SmallInteger, String, text
+from sqlalchemy import ForeignKey, Index, SmallInteger, and_, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.base import BaseSql
+from app.core.db.models.subscription_switch_off import SubscriptionSwitchOff
 from app.core.db.timestamp import TimestampMixin
 from app.core.enums import SubscriptionStatus
 
@@ -37,17 +38,6 @@ class Subscription(BaseSql, TimestampMixin):
             "ix_subscriptions_panel_restore_due_at",
             "panel_restore_due_at",
             postgresql_where=text("panel_restore_due_at IS NOT NULL"),
-        ),
-        # the hold sweep's end lookup; almost every row has none
-        Index(
-            "ix_subscriptions_hold_due",
-            "hold_until",
-            postgresql_where=text("held_at IS NOT NULL AND hold_until IS NOT NULL"),
-        ),
-        CheckConstraint(
-            "(held_at IS NULL) = (hold_reason IS NULL) AND "
-            "(held_at IS NOT NULL OR (hold_until IS NULL AND hold_comment IS NULL))",
-            name="hold_consistent",
         ),
     )
 
@@ -81,17 +71,6 @@ class Subscription(BaseSql, TimestampMixin):
     device_single_reset_at: Mapped[Optional[datetime]]
     device_all_reset_at: Mapped[Optional[datetime]]
     link_reset_at: Mapped[Optional[datetime]]
-    # disabled because the customer left the required channel; only these come back on rejoin
-    paused_by_channel_leave: Mapped[bool] = mapped_column(default=False, server_default="false")
-    # switched off by the expiry rule, not by an admin: a renewal turns it back on. Set only
-    # once the rule's switch-off went through, cleared as soon as the row leaves DISABLED
-    expiry_disabled_at: Mapped[Optional[datetime]]
-    # an admin's temporary suspension: set while held, null hold_until = until lifted
-    held_at: Mapped[Optional[datetime]]
-    hold_until: Mapped[Optional[datetime]]
-    # ENUM: HoldReason
-    hold_reason: Mapped[Optional[str]] = mapped_column(String(32))
-    hold_comment: Mapped[Optional[str]] = mapped_column(String(500))
     # the expiry rule is done with the expiry before it: claimed by a run, given up on a
     # panel refusal, or turned back on by an admin. A later expiry is the rule's again
     expiry_disable_handled_at: Mapped[Optional[datetime]]
@@ -120,3 +99,14 @@ class Subscription(BaseSql, TimestampMixin):
     # the subscription a plan change replaced with this one was paid: the new row's
     # snapshot may say 0, and only live segments come over
     replaced_paid: Mapped[bool] = mapped_column(default=False, server_default="false")
+
+    # active ones only; the repository writes them and refreshes the row
+    switch_offs: Mapped[list[SubscriptionSwitchOff]] = relationship(
+        primaryjoin=lambda: and_(
+            SubscriptionSwitchOff.subscription_id == Subscription.id,
+            SubscriptionSwitchOff.lifted_at.is_(None),
+        ),
+        order_by=lambda: SubscriptionSwitchOff.id,
+        viewonly=True,
+        lazy="selectin",
+    )

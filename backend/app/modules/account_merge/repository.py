@@ -72,6 +72,7 @@ UNTOUCHED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
         ("ad_links", "created_by"),
         ("broadcasts", "created_by"),
         ("legal_document_revisions", "created_by"),
+        ("subscription_switch_offs", "actor_id"),
         ("user_sessions", "user_id"),
         # the author stays; owner_user_id moves
         ("recurring_consents", "user_id"),

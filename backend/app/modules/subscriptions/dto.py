@@ -205,6 +205,39 @@ class HoldReason(UpperStrEnum):
     OTHER = auto()
 
 
+class SwitchOffSource(UpperStrEnum):
+    ADMIN = auto()
+    EXPIRY = auto()
+    CHANNEL = auto()
+    BLACKLIST = auto()
+    PANEL = auto()
+
+
+class SwitchOffLiftedBy(UpperStrEnum):
+    TIMER = auto()
+    ADMIN = auto()
+    PAYMENT = auto()
+    CHANNEL = auto()
+    UNBLOCK = auto()
+    PANEL = auto()
+    # the switch-off it stood for never reached the panel
+    SUPERSEDED = auto()
+
+
+class SwitchOffDto(BaseDto):
+    """An active reason a subscription is switched off."""
+
+    subscription_id: int
+    source: SwitchOffSource
+    # ADMIN only; None = until lifted
+    until: Optional[datetime] = None
+    reason: Optional[HoldReason] = None
+    comment: Optional[str] = None
+    notify_customer: bool = True
+    actor_id: Optional[int] = None
+    created_at: datetime
+
+
 class SubscriptionDto(BaseDto, TimestampMixin):
     user_id: int
     remnawave_user_id: int
@@ -229,32 +262,81 @@ class SubscriptionDto(BaseDto, TimestampMixin):
     panel_created_at: Optional[datetime] = None
     term_anchor_day: Optional[int] = None
     replaced_paid: bool = False
-    paused_by_channel_leave: bool = False
     grace_until: Optional[datetime] = None
     grace_started_at: Optional[datetime] = None
     grace_ended_at: Optional[datetime] = None
     panel_restore_due_at: Optional[datetime] = None
-    expiry_disabled_at: Optional[datetime] = None
     expiry_disable_handled_at: Optional[datetime] = None
     expiry_disable_warned_at: Optional[datetime] = None
-    held_at: Optional[datetime] = None
-    hold_until: Optional[datetime] = None
-    hold_reason: Optional[HoldReason] = None
-    hold_comment: Optional[str] = None
     addon_entitlements: list[AddOnEntitlementDto] = Field(default_factory=list)
+    switch_offs: list[SwitchOffDto] = Field(default_factory=list)
 
     @property
     def is_unlimited(self) -> bool:
         return is_unlimited_expiry(self.expire_at)
 
     @property
-    def is_held(self) -> bool:
-        return self.held_at is not None
+    def is_switched_off(self) -> bool:
+        return bool(self.switch_offs)
+
+    def switch_off(self, source: SwitchOffSource) -> Optional[SwitchOffDto]:
+        return next((off for off in self.switch_offs if off.source is source), None)
+
+    @property
+    def admin_hold(self) -> Optional[SwitchOffDto]:
+        return self.switch_off(SwitchOffSource.ADMIN)
+
+    @property
+    def renewal_allowed(self) -> bool:
+        """A payment may extend it: nothing keeps it off past the term but the expiry itself
+        or an admin's hold that ends on its own."""
+        return all(
+            off.source is SwitchOffSource.EXPIRY
+            or (off.source is SwitchOffSource.ADMIN and off.until is not None)
+            for off in self.switch_offs
+        )
 
     @property
     def disabled_by_expiry(self) -> bool:
-        """Switched off by the expiry rule: a renewal or plan change turns it back on."""
-        return self.status is SubscriptionStatus.DISABLED and self.expiry_disabled_at is not None
+        """Switched off by the expiry rule alone: a renewal or plan change turns it back on."""
+        return (
+            self.status is SubscriptionStatus.DISABLED
+            and len(self.switch_offs) == 1
+            and self.switch_offs[0].source is SwitchOffSource.EXPIRY
+        )
+
+    @property
+    def expiry_disabled_at(self) -> Optional[datetime]:
+        off = self.switch_off(SwitchOffSource.EXPIRY)
+        return off.created_at if off else None
+
+    @property
+    def paused_by_channel_leave(self) -> bool:
+        return self.switch_off(SwitchOffSource.CHANNEL) is not None
+
+    @property
+    def is_held(self) -> bool:
+        return self.admin_hold is not None
+
+    @property
+    def held_at(self) -> Optional[datetime]:
+        hold = self.admin_hold
+        return hold.created_at if hold else None
+
+    @property
+    def hold_until(self) -> Optional[datetime]:
+        hold = self.admin_hold
+        return hold.until if hold else None
+
+    @property
+    def hold_reason(self) -> Optional[HoldReason]:
+        hold = self.admin_hold
+        return hold.reason if hold else None
+
+    @property
+    def hold_comment(self) -> Optional[str]:
+        hold = self.admin_hold
+        return hold.comment if hold else None
 
     @property
     def customer_status(self) -> SubscriptionStatus:

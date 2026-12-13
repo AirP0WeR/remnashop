@@ -84,7 +84,7 @@ from app.modules.settings.dto import (
 )
 from app.modules.settings.repository import SettingsRepository
 from app.modules.subscriptions import SubscriptionRepository
-from app.modules.subscriptions.dto import CreateSubscriptionDto, HoldReason
+from app.modules.subscriptions.dto import CreateSubscriptionDto, HoldReason, SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.trial_captcha import TrialCaptcha
 from app.modules.subscriptions.usecases.purchase_subscription import STALE_CLAIM_AFTER
@@ -1564,7 +1564,10 @@ async def test_create_checkout_renews_a_subscription_the_expiry_rule_switched_of
     await subscription_repository.session.execute(
         update(Subscription)
         .where(Subscription.id == subscription_id)
-        .values(status=SubscriptionStatus.DISABLED, expiry_disabled_at=datetime_now())
+        .values(status=SubscriptionStatus.DISABLED)
+    )
+    await subscription_repository.add_switch_off(
+        subscription_id, SwitchOffSource.EXPIRY, now=datetime_now()
     )
 
     result = await create_checkout_use_case(actor, _renew_dto(plan, subscription_id))
