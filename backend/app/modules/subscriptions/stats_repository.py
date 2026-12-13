@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.constants import ZERO_AMOUNT
 from app.core.db.filters import expired_subscription, in_ids
 from app.core.db.models.subscription import Subscription
+from app.core.db.models.user import User
 from app.core.dto import RecentCountsDto
 from app.core.enums import Currency, SubscriptionStatus
 from app.modules.subscriptions.domain import OWNED_STATUSES
@@ -186,10 +187,15 @@ class SubscriptionStatsRepository:
         duration = func.coalesce(
             Subscription.plan_snapshot["duration_days"].astext.cast(Integer), _DEFAULT_TRIAL_DAYS
         )
-        stmt = select(Subscription.user_id, Subscription.created_at, duration).where(
-            Subscription.is_trial.is_(True),
-            Subscription.created_at >= start,
-            Subscription.created_at < end,
+        stmt = (
+            select(Subscription.user_id, Subscription.created_at, duration)
+            .join(User, User.id == Subscription.user_id)
+            .where(
+                Subscription.is_trial.is_(True),
+                Subscription.created_at >= start,
+                Subscription.created_at < end,
+                User.deleted_at.is_(None),
+            )
         )
         return list((await self.session.execute(stmt)).tuples().all())
 
