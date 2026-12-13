@@ -67,13 +67,7 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
             )
             owner = await subscription_owner(self._user_repository, subscription)
 
-        # a blocked customer stays off: the reasons go, their access doesn't come back
-        updated = await self._switch_offs.release_all(
-            subscription.id, SwitchOffLiftedBy.ADMIN, keep_panel_off=owner.is_blocked
-        )
-
-        async with self._uow:
-            await lock_live_subscription(self._subscription_repository, subscription.id)
+        async def record(_: SubscriptionDto) -> None:
             if subscription.switch_off(SwitchOffSource.EXPIRY) is not None:
                 # turned back on what the rule switched off: it leaves this expiry alone
                 await self._subscription_repository.set_expiry_disable_handled_at(
@@ -87,7 +81,16 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
                     subscription_id=subscription.id,
                 )
             )
-            updated = await self._subscription_repository.get_by_id(subscription.id)
+
+        # a blocked customer stays off: the reasons go, their access doesn't come back
+        await self._switch_offs.release_all(
+            subscription.id,
+            SwitchOffLiftedBy.ADMIN,
+            keep_panel_off=owner.is_blocked,
+            on_lifted=record,
+        )
+        async with self._uow:
+            updated = await lock_live_subscription(self._subscription_repository, subscription.id)
 
         logger.info(f"{actor.log} Set subscription '{subscription.id}' enabled")
         return updated

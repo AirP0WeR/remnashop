@@ -1,5 +1,6 @@
+from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Optional
+from typing import Optional, TypeAlias
 
 from remnapy import RemnawaveSDK
 
@@ -12,6 +13,9 @@ from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import drop_connections, turn_on
 from app.modules.subscriptions.repository import SubscriptionRepository
+
+# runs in the transaction that lifts, with the row as lifted: the caller's event goes there
+OnLifted: TypeAlias = Callable[[SubscriptionDto], Awaitable[None]]
 
 
 class SwitchOffService:
@@ -76,14 +80,26 @@ class SwitchOffService:
         lifted_by: SwitchOffLiftedBy,
         *,
         keep_panel_off: bool = False,
+        expected: Optional[SwitchOffDto] = None,
+        on_lifted: Optional[OnLifted] = None,
     ) -> SubscriptionDto:
-        return await self._release(subscription_id, {source}, lifted_by, keep_panel_off)
+        """`expected`: lift only that reason, still unchanged under the lock."""
+        return await self._release(
+            subscription_id, {source}, lifted_by, keep_panel_off, expected, on_lifted
+        )
 
     async def release_all(
-        self, subscription_id: int, lifted_by: SwitchOffLiftedBy, *, keep_panel_off: bool = False
+        self,
+        subscription_id: int,
+        lifted_by: SwitchOffLiftedBy,
+        *,
+        keep_panel_off: bool = False,
+        on_lifted: Optional[OnLifted] = None,
     ) -> SubscriptionDto:
         """Also turns on a DISABLED row left without a reason."""
-        return await self._release(subscription_id, None, lifted_by, keep_panel_off)
+        return await self._release(
+            subscription_id, None, lifted_by, keep_panel_off, None, on_lifted
+        )
 
     async def _release(
         self,
@@ -91,10 +107,17 @@ class SwitchOffService:
         sources: Optional[set[SwitchOffSource]],
         lifted_by: SwitchOffLiftedBy,
         keep_panel_off: bool,
+        expected: Optional[SwitchOffDto],
+        on_lifted: Optional[OnLifted],
     ) -> SubscriptionDto:
         async with self._uow:
             current = await self._subscription_repository.get_by_id_for_update(subscription_id)
-            seen = [off for off in current.switch_offs if sources is None or off.source in sources]
+            seen = [
+                off
+                for off in current.switch_offs
+                if (sources is None or off.source in sources)
+                and (expected is None or off == expected)
+            ]
             bare = sources is None and current.status is SubscriptionStatus.DISABLED
             if not seen and (not bare or keep_panel_off):
                 return current
@@ -104,7 +127,10 @@ class SwitchOffService:
                 or current.status is not SubscriptionStatus.DISABLED
             ):
                 # nothing to turn on: another reason or the caller keeps it off, or it never was
-                return await self._lift(subscription_id, seen, lifted_by)
+                lifted = await self._lift(subscription_id, seen, lifted_by)
+                if on_lifted is not None:
+                    await on_lifted(lifted)
+                return lifted
             grace = await self._settings_repository.get_grace_settings()
 
         # a refusal here leaves every reason in place
@@ -116,13 +142,21 @@ class SwitchOffService:
                 return locked
             # a reason put again meanwhile (new terms, new claim) is a new one: it stays
             unchanged = [off for off in locked.switch_offs if off in seen]
-            lifted = (
-                await self._lift(subscription_id, unchanged, lifted_by) if unchanged else locked
-            )
-            if not lifted.is_switched_off:
-                return await self._lifecycle_service.sync_status(
-                    subscription_id, panel_status, lifted_by=lifted_by
+            if seen and not unchanged:
+                # every reason it came for was put again: nothing lifted
+                lifted = locked
+            else:
+                lifted = (
+                    await self._lift(subscription_id, unchanged, lifted_by) if unchanged else locked
                 )
+                if not lifted.is_switched_off:
+                    lifted = await self._lifecycle_service.sync_status(
+                        subscription_id, panel_status, lifted_by=lifted_by
+                    )
+                if on_lifted is not None:
+                    await on_lifted(lifted)
+                if not lifted.is_switched_off:
+                    return lifted
 
         # a reason put meanwhile wants it off
         await self._remnawave_sdk.users.disable_user(current.remnawave_user_id)

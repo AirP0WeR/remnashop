@@ -56,15 +56,9 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
             owner = await subscription_owner(self._user_repository, subscription)
 
         lifted_by = SwitchOffLiftedBy.TIMER if data.by_timer else SwitchOffLiftedBy.ADMIN
-        # a blocked customer stays off: the hold ends, their access doesn't come back
-        lifted = await self._switch_offs.release(
-            subscription.id, SwitchOffSource.ADMIN, lifted_by, keep_panel_off=owner.is_blocked
-        )
-        if lifted.admin_hold is not None:
-            # put again meanwhile: the new terms stay
-            return lifted
+        published: list[bool] = []
 
-        async with self._uow:
+        async def record(lifted: SubscriptionDto) -> None:
             await self._event_publisher.publish(
                 SubscriptionSwitchOffEvent(
                     actor=actor,
@@ -82,7 +76,20 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
                     expired=lifted.expire_at <= now and lifted.grace_until is None,
                 )
             )
-        logger.info(f"{actor.log} Lifted hold of subscription '{subscription.id}'")
+            published.append(True)
+
+        # only the hold that was read: one changed or lifted meanwhile is left alone;
+        # a blocked customer stays off: the hold ends, their access doesn't come back
+        lifted = await self._switch_offs.release(
+            subscription.id,
+            SwitchOffSource.ADMIN,
+            lifted_by,
+            keep_panel_off=owner.is_blocked,
+            expected=hold,
+            on_lifted=record,
+        )
+        if published:
+            logger.info(f"{actor.log} Lifted hold of subscription '{subscription.id}'")
         return lifted
 
 

@@ -438,6 +438,12 @@ async def test_switch_off_of_another_source_is_silent(source: SwitchOffSource) -
     kiq.assert_not_awaited()
 
 
+async def test_superseded_hold_lift_is_silent() -> None:
+    kiq = await _dispatch(_hold(action="lift", lifted_by="SUPERSEDED", restored=False))
+
+    kiq.assert_not_awaited()
+
+
 async def test_hold_lift_not_restored_is_silent() -> None:
     kiq = await _dispatch(_hold(action="lift", restored=False))
 
