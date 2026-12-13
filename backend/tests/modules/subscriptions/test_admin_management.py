@@ -61,6 +61,7 @@ from app.modules.subscriptions.dto import (
     SetSubscriptionEnabledDto,
     SubscriptionDto,
     SubscriptionSquadsDto,
+    SwitchOffSource,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
@@ -1268,6 +1269,7 @@ async def test_channel_leave_pauses_a_trial_and_rejoin_resumes_it(
     assert await use_case.system(leave) is not None
     paused = await subscription_repository.get_by_id(trial.id)
     assert paused.status is SubscriptionStatus.DISABLED and paused.paused_by_channel_leave
+    assert [off.source for off in paused.switch_offs] == [SwitchOffSource.CHANNEL]
     assert remnawave_store[trial.remnawave_user_id]["status"] == "DISABLED"
     assert remnawave_store[trial.remnawave_user_id]["droppedConnections"] == 1
 

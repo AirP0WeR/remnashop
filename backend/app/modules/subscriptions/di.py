@@ -19,6 +19,7 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.subscriptions.rollback import PurchaseRollbackService
 from app.modules.subscriptions.stats_repository import SubscriptionStatsRepository
+from app.modules.subscriptions.switch_offs import SwitchOffService
 from app.modules.subscriptions.tasks import (
     grant_addon_task,
     process_remnawave_webhook_task,
@@ -103,6 +104,7 @@ class SubscriptionsProvider(Provider):
         SubscriptionStatsRepository,
         PurchaseIdempotencyRepository,
         SubscriptionLifecycleService,
+        SwitchOffService,
         PurchaseEligibility,
         ChangeCreditCalculator,
         PanelSquadCatalog,

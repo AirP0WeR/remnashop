@@ -33,6 +33,7 @@ from app.modules.subscriptions.dto import (
     PurchaseSubscriptionDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
+    SwitchOffSource,
 )
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
@@ -560,6 +561,42 @@ async def test_disable_on_held_clears_hold_without_panel_call(
     assert disabled.is_held is False
 
 
+@pytest.mark.parametrize("held", [False, True])
+async def test_disable_keeps_exactly_one_reason(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+    held: bool,
+) -> None:
+    target = await _on_panel(
+        subscription_repository, user_repository, remnawave_store, 7_120 + int(held)
+    )
+    if held:
+        await holds.place(OWNER, _hold(target.id))
+
+    disabled = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=False)
+    )
+
+    assert disabled.status is SubscriptionStatus.DISABLED
+    assert [off.source for off in disabled.switch_offs] == [SwitchOffSource.PANEL]
+
+
+async def test_place_hold_keeps_exactly_one_reason(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_122)
+
+    held = await holds.place(OWNER, _hold(target.id))
+
+    assert held.status is SubscriptionStatus.DISABLED
+    assert [off.source for off in held.switch_offs] == [SwitchOffSource.ADMIN]
+
+
 async def test_disable_on_held_after_concurrent_lift_switches_panel_off(
     holds: _Holds,
     subscription_repository: SubscriptionRepository,
@@ -868,7 +905,11 @@ async def test_renew_held_adds_days_and_stays_disabled(
     payload["status"] = "DISABLED"
     remnawave_store[7_201] = payload
     held = await subscription_repository.set_hold(
-        target.id, held_at=datetime_now(), until=None, reason=HoldReason.TORRENT, comment=None
+        target.id,
+        held_at=datetime_now(),
+        until=datetime_now() + timedelta(days=2),
+        reason=HoldReason.TORRENT,
+        comment=None,
     )
     panel = _Panel(remnawave_sdk, monkeypatch)
     lifecycle = SubscriptionLifecycleService(

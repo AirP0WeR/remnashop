@@ -102,11 +102,11 @@ class ApplyChannelMembershipUseCase(
                 else:
                     panel_status = (await users.disable_user(subscription.remnawave_user_id)).status
                     await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
-                await self._lifecycle_service.sync_status(
-                    subscription.id, SubscriptionStatus(panel_status)
-                )
                 await self._subscription_repository.set_paused_by_channel_leave(
                     subscription.id, not data.joined
+                )
+                await self._lifecycle_service.sync_status(
+                    subscription.id, SubscriptionStatus(panel_status)
                 )
                 await self._event_publisher.publish(
                     SubscriptionEditedEvent(

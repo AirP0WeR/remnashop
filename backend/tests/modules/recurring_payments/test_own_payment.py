@@ -137,7 +137,7 @@ async def _hold(case, session, subscription_repository, uow) -> None:
         await subscription_repository.set_hold(
             case.subscription.id,
             held_at=datetime_now(),
-            until=None,
+            until=datetime_now() + timedelta(days=2),
             reason=HoldReason.TORRENT,
             comment=None,
         )

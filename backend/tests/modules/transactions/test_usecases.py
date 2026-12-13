@@ -1593,7 +1593,7 @@ async def test_checkout_renew_allowed_for_held_subscription(
     await subscription_repository.set_hold(
         subscription_id,
         held_at=datetime_now(),
-        until=None,
+        until=datetime_now() + timedelta(days=2),
         reason=HoldReason.TORRENT,
         comment=None,
     )
@@ -1615,6 +1615,31 @@ async def test_checkout_renew_allowed_for_held_subscription(
                 gateway_type=PaymentGatewayType.YOOKASSA,
             ),
         )
+    assert error.value.code is ErrorCode.SUBSCRIPTION_DISABLED
+
+
+async def test_checkout_refuses_renew_with_indefinite_admin_hold(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+) -> None:
+    subscription_id = await _seed_subscription(
+        subscription_repository, user_id=actor.id, remnawave_user_id=820_113, plan_id=plan.id
+    )
+    await subscription_repository.session.execute(
+        update(Subscription)
+        .where(Subscription.id == subscription_id)
+        .values(status=SubscriptionStatus.DISABLED)
+    )
+    await subscription_repository.add_switch_off(
+        subscription_id, SwitchOffSource.ADMIN, now=datetime_now(), reason=HoldReason.TORRENT
+    )
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(actor, _renew_dto(plan, subscription_id))
+
     assert error.value.code is ErrorCode.SUBSCRIPTION_DISABLED
 
 

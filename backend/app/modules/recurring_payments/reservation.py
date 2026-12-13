@@ -191,8 +191,9 @@ class RecurringReservation:
         async with self._uow:
             subscription = await self._subscriptions.get_by_id(mandate.subscription_id)
             terms = await self._recurring.consent_terms(mandate.consent_id)
-            if subscription.status is SubscriptionStatus.DELETED or (
-                subscription.status is SubscriptionStatus.DISABLED and not subscription.is_held
+            if (
+                subscription.status is SubscriptionStatus.DELETED
+                or not subscription.renewal_allowed
             ):
                 await self._lifecycle.close_for_plan_change(subscription.id)
                 return False
@@ -247,15 +248,8 @@ class RecurringReservation:
             await self._lifecycle.disable(subscription.id, RecurringReason.RENEWAL_WINDOW_EXPIRED)
             return False
         if (
-            not (
-                subscription.status
-                in {
-                    SubscriptionStatus.ACTIVE,
-                    SubscriptionStatus.EXPIRED,
-                    SubscriptionStatus.LIMITED,
-                }
-                or subscription.is_held
-            )
+            subscription.status is SubscriptionStatus.DELETED
+            or not subscription.renewal_allowed
             or subscription.is_trial
             or subscription.plan_snapshot.plan_id != source.plan_id
             or source.plan_snapshot.terms_differ(subscription.plan_snapshot)

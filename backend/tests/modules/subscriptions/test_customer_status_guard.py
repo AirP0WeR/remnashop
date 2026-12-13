@@ -10,9 +10,6 @@ _MARKS: Final[tuple[str, ...]] = ("customer_status", "disabled_by_expiry", "expi
 _SKIPPED: Final[tuple[str, ...]] = ("modules/subscriptions/", "cli/", "core/db/models/")
 _ALLOWED: Final[dict[str, str]] = {
     "core/db/filters.py": "expired_subscription() itself",
-    "modules/recurring_payments/reservation.py": "a hold stays chargeable",
-    "modules/recurring_payments/usecases/get_own_recurring_payment.py": "a hold stays chargeable",
-    "modules/recurring_payments/debit.py": "a hold stays chargeable",
     "modules/customer_notifications/usecases/notify_customer.py": (
         "the warning is dropped once the subscription is switched off"
     ),

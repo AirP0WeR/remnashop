@@ -57,31 +57,47 @@ class SubscriptionLifecycleService:
         self._credit_segment_repository = credit_segment_repository
 
     async def sync_status(
-        self, subscription_id: int, target: SubscriptionStatus
+        self,
+        subscription_id: int,
+        target: SubscriptionStatus,
+        *,
+        lifted_by: SwitchOffLiftedBy = SwitchOffLiftedBy.PANEL,
     ) -> SubscriptionDto:
         dto = await self._subscription_repository.get_by_id_for_update(subscription_id)
-        state = _dto_to_state(dto)
-        new_state = state.sync_status(target)
-        # out of the switch-off, or live again during the rule's claim: a later switch-off,
-        # from the panel or an admin, has reasons of its own
-        if (
-            dto.is_switched_off
-            and new_state.status is not SubscriptionStatus.DISABLED
-            and new_state.status is not dto.status
-        ):
-            await self._subscription_repository.lift_all_switch_offs(
-                subscription_id, lifted_by=SwitchOffLiftedBy.PANEL, now=datetime_now()
+        new_state = _dto_to_state(dto).sync_status(target)
+        synced = await self._apply(dto, new_state, lifted_by=lifted_by)
+        if synced.status is SubscriptionStatus.DISABLED and not synced.is_switched_off:
+            # switched off with no reason of the shop's: done in the panel itself
+            synced = await self._subscription_repository.add_switch_off(
+                subscription_id, SwitchOffSource.PANEL, now=datetime_now()
             )
-        return await self._apply(dto, new_state)
+        return synced
 
-    async def _apply(self, dto: SubscriptionDto, new_state: SubscriptionState) -> SubscriptionDto:
-        # a hold lives only while the row stays switched off
-        if dto.is_held and new_state.status is not SubscriptionStatus.DISABLED:
+    async def _apply(
+        self,
+        dto: SubscriptionDto,
+        new_state: SubscriptionState,
+        *,
+        lifted_by: SwitchOffLiftedBy = SwitchOffLiftedBy.PANEL,
+    ) -> SubscriptionDto:
+        leaves_disabled = (
+            dto.status is SubscriptionStatus.DISABLED
+            and new_state.status is not SubscriptionStatus.DISABLED
+        )
+        if leaves_disabled and dto.is_switched_off:
+            # a later switch-off, from the panel or an admin, has reasons of its own; a
+            # claim in flight on a live row is left to the call that made it
+            await self._subscription_repository.lift_all_switch_offs(
+                dto.id, lifted_by=lifted_by, now=datetime_now()
+            )
+        elif (
+            dto.status is SubscriptionStatus.EXPIRED
+            and new_state.status not in (SubscriptionStatus.EXPIRED, SubscriptionStatus.DISABLED)
+            and dto.switch_off(SwitchOffSource.EXPIRY) is not None
+        ):
+            # live again while the expiry rule's claim was in flight: nothing left to switch off
             await self._subscription_repository.lift_switch_off(
-                dto.id,
-                SwitchOffSource.ADMIN,
-                lifted_by=SwitchOffLiftedBy.PANEL,
-                now=datetime_now(),
+                dto.id, SwitchOffSource.EXPIRY, lifted_by=lifted_by, now=datetime_now()
             )
         return await self._subscription_repository.apply_state(new_state)
 

@@ -89,10 +89,10 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
         try:
             async with self._uow:
                 await lock_live_subscription(self._subscription_repository, subscription.id)
-                await self._lifecycle_service.sync_status(
+                await self._hold(actor, subscription, data, now)
+                updated = await self._lifecycle_service.sync_status(
                     subscription.id, SubscriptionStatus(panel_status)
                 )
-                updated = await self._hold(actor, subscription, data, now)
         except Exception:
             with suppress(Exception):
                 await self._undo_switch_off(subscription.id, subscription.remnawave_user_id, grace)

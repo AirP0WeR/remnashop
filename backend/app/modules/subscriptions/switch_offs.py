@@ -1,0 +1,133 @@
+from datetime import datetime
+from typing import Optional
+
+from remnapy import RemnawaveSDK
+
+from app.core.db.uow import UnitOfWork
+from app.core.enums import SubscriptionStatus
+from app.core.utils.time import datetime_now
+from app.modules.settings import SettingsRepository
+from app.modules.subscriptions.dto import (
+    HoldReason,
+    SubscriptionDto,
+    SwitchOffLiftedBy,
+    SwitchOffSource,
+)
+from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
+from app.modules.subscriptions.panel import drop_connections, turn_on
+from app.modules.subscriptions.repository import SubscriptionRepository
+
+
+class SwitchOffService:
+    """Puts and lifts the reasons a subscription is switched off; the panel comes back on
+    only once the last one is gone."""
+
+    def __init__(
+        self,
+        subscription_repository: SubscriptionRepository,
+        settings_repository: SettingsRepository,
+        lifecycle_service: SubscriptionLifecycleService,
+        remnawave_sdk: RemnawaveSDK,
+        uow: UnitOfWork,
+    ) -> None:
+        self._subscription_repository = subscription_repository
+        self._settings_repository = settings_repository
+        self._lifecycle_service = lifecycle_service
+        self._remnawave_sdk = remnawave_sdk
+        self._uow = uow
+
+    async def claim(
+        self,
+        subscription_id: int,
+        source: SwitchOffSource,
+        *,
+        until: Optional[datetime] = None,
+        reason: Optional[HoldReason] = None,
+        comment: Optional[str] = None,
+        notify_customer: bool = True,
+        actor_id: Optional[int] = None,
+    ) -> SubscriptionDto:
+        """Committed before the caller switches the panel off, so the panel's echo finds
+        the reason and doesn't read the switch-off as its own."""
+        async with self._uow:
+            await self._subscription_repository.get_by_id_for_update(subscription_id)
+            return await self._subscription_repository.add_switch_off(
+                subscription_id,
+                source,
+                now=datetime_now(),
+                until=until,
+                reason=reason,
+                comment=comment,
+                notify_customer=notify_customer,
+                actor_id=actor_id,
+            )
+
+    async def abandon(self, subscription_id: int, source: SwitchOffSource) -> SubscriptionDto:
+        """The panel refused the switch-off the claim was for."""
+        async with self._uow:
+            await self._subscription_repository.get_by_id_for_update(subscription_id)
+            return await self._subscription_repository.lift_switch_off(
+                subscription_id,
+                source,
+                lifted_by=SwitchOffLiftedBy.SUPERSEDED,
+                now=datetime_now(),
+            )
+
+    async def release(
+        self, subscription_id: int, source: SwitchOffSource, lifted_by: SwitchOffLiftedBy
+    ) -> SubscriptionDto:
+        return await self._release(subscription_id, {source}, lifted_by)
+
+    async def release_all(
+        self, subscription_id: int, lifted_by: SwitchOffLiftedBy
+    ) -> SubscriptionDto:
+        return await self._release(subscription_id, None, lifted_by)
+
+    async def _release(
+        self,
+        subscription_id: int,
+        sources: Optional[set[SwitchOffSource]],
+        lifted_by: SwitchOffLiftedBy,
+    ) -> SubscriptionDto:
+        async with self._uow:
+            current = await self._subscription_repository.get_by_id_for_update(subscription_id)
+            lifting = {
+                off.source
+                for off in current.switch_offs
+                if sources is None or off.source in sources
+            }
+            if not lifting:
+                return current
+            others = [off for off in current.switch_offs if off.source not in lifting]
+            if others or current.status is not SubscriptionStatus.DISABLED:
+                # nothing to turn on: another reason keeps it off, or the panel never was
+                return await self._lift(subscription_id, lifting, lifted_by)
+            grace = await self._settings_repository.get_grace_settings()
+
+        # a refusal here leaves every reason in place
+        panel_status = await turn_on(self._remnawave_sdk, current, grace)
+
+        async with self._uow:
+            locked = await self._subscription_repository.get_by_id_for_update(subscription_id)
+            if locked.status is SubscriptionStatus.DELETED:
+                return locked
+            lifted = await self._lift(subscription_id, lifting, lifted_by)
+            if not lifted.is_switched_off:
+                return await self._lifecycle_service.sync_status(
+                    subscription_id, panel_status, lifted_by=lifted_by
+                )
+
+        # a reason put meanwhile wants it off
+        await self._remnawave_sdk.users.disable_user(current.remnawave_user_id)
+        await drop_connections(self._remnawave_sdk, current.remnawave_user_id)
+        return lifted
+
+    async def _lift(
+        self, subscription_id: int, sources: set[SwitchOffSource], lifted_by: SwitchOffLiftedBy
+    ) -> SubscriptionDto:
+        now = datetime_now()
+        for source in sources:
+            lifted = await self._subscription_repository.lift_switch_off(
+                subscription_id, source, lifted_by=lifted_by, now=now
+            )
+        return lifted

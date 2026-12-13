@@ -74,12 +74,7 @@ class RenewPurchase:
                 target = await self._successor(target, data)
             # before the panel call: refusing after it would leave the panel
             # extended and a pinned key a caller can only retry, never undo
-            if (
-                data.refuse_disabled_target
-                and target.status is SubscriptionStatus.DISABLED
-                and not target.disabled_by_expiry
-                and not target.is_held
-            ):
+            if data.refuse_disabled_target and not target.renewal_allowed:
                 raise ValidationError(
                     "Cannot renew a disabled subscription", code=ErrorCode.SUBSCRIPTION_DISABLED
                 )

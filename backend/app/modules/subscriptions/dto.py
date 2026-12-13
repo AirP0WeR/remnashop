@@ -290,6 +290,9 @@ class SubscriptionDto(BaseDto, TimestampMixin):
     def renewal_allowed(self) -> bool:
         """A payment may extend it: nothing keeps it off past the term but the expiry itself
         or an admin's hold that ends on its own."""
+        if self.status is SubscriptionStatus.DISABLED and not self.switch_offs:
+            # created DISABLED from a panel user: switched off there
+            return False
         return all(
             off.source is SwitchOffSource.EXPIRY
             or (off.source is SwitchOffSource.ADMIN and off.until is not None)

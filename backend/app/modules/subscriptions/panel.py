@@ -256,9 +256,10 @@ async def restore_expiry_switch_off(
         current = await repository.get_by_id_for_update(subscription.id)
         if current.status is SubscriptionStatus.DELETED:
             return
+        # the reason first: the row reaching DISABLED without one reads as the panel's
+        await repository.set_expiry_disabled_at(subscription.id, datetime_now())
         # turning it on for the payment may have synced it out of DISABLED already
         await lifecycle.sync_status(subscription.id, SubscriptionStatus.DISABLED)
-        await repository.set_expiry_disabled_at(subscription.id, datetime_now())
 
 
 def restore(

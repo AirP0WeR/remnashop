@@ -2,9 +2,10 @@ import importlib
 from datetime import timedelta
 from itertools import count
 from types import ModuleType
-from typing import Final, Iterator, Optional
+from typing import Any, Final, Iterator, Optional
 
 import pytest
+from remnapy import RemnawaveSDK
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,8 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db.filters import expired_subscription
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_switch_off import SubscriptionSwitchOff
+from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.utils.time import datetime_now
+from app.modules.settings import SettingsRepository
+from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dto import (
     HoldReason,
     SubscriptionDto,
@@ -21,8 +25,11 @@ from app.modules.subscriptions.dto import (
     SwitchOffLiftedBy,
     SwitchOffSource,
 )
+from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import SwitchOffService
 from app.modules.users.repository import UserRepository
+from tests.fakes.remnawave import FakeUserStore, _user_payload
 from tests.modules.subscriptions.factories import create_subscription
 
 _MIGRATION: Final[ModuleType] = importlib.import_module(
@@ -212,7 +219,7 @@ async def test_list_due_admin_holds(
 @pytest.mark.parametrize(
     ("offs", "allowed"),
     [
-        ([], True),
+        ([], False),
         ([_off(SwitchOffSource.EXPIRY)], True),
         ([_off(SwitchOffSource.ADMIN, until=True)], True),
         ([_off(SwitchOffSource.ADMIN)], False),
@@ -435,3 +442,250 @@ async def test_migration_round_trip_keeps_disabled_rows(
         bare.id: (False, None),
         active.id: (False, None),
     }
+
+
+def _lifecycle(repository: SubscriptionRepository) -> SubscriptionLifecycleService:
+    return SubscriptionLifecycleService(repository, CreditSegmentRepository(repository.session))
+
+
+def _switch_offs(
+    repository: SubscriptionRepository, sdk: RemnawaveSDK, uow: UnitOfWork
+) -> SwitchOffService:
+    session = repository.session
+    return SwitchOffService(
+        repository, SettingsRepository(session), _lifecycle(repository), sdk, uow
+    )
+
+
+async def _on_panel(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    store: FakeUserStore,
+    status: SubscriptionStatus,
+) -> SubscriptionDto:
+    subscription = await _subscription(subscription_repository, user_repository, status)
+    payload = _user_payload(
+        user_id=subscription.remnawave_user_id,
+        username=f"rs_{subscription.remnawave_user_id}",
+        expire_at=subscription.expire_at,
+    )
+    payload["status"] = status.value
+    store[subscription.remnawave_user_id] = payload
+    return subscription
+
+
+async def _lifted_by(session: AsyncSession, subscription_id: int) -> dict[str, Optional[str]]:
+    rows = await session.scalars(
+        select(SubscriptionSwitchOff).where(
+            SubscriptionSwitchOff.subscription_id == subscription_id
+        )
+    )
+    return {row.source: row.lifted_by for row in rows}
+
+
+def _sources(subscription: SubscriptionDto) -> list[SwitchOffSource]:
+    return sorted(off.source for off in subscription.switch_offs)
+
+
+async def test_own_switch_off_echo_adds_no_panel_reason(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+) -> None:
+    subscription = await _subscription(
+        subscription_repository, user_repository, SubscriptionStatus.ACTIVE
+    )
+    await _switch_offs(subscription_repository, remnawave_sdk, uow).claim(
+        subscription.id, SwitchOffSource.ADMIN, reason=HoldReason.OTHER
+    )
+
+    async with uow:
+        echoed = await _lifecycle(subscription_repository).sync_status(
+            subscription.id, SubscriptionStatus.DISABLED
+        )
+
+    assert echoed.status is SubscriptionStatus.DISABLED
+    assert _sources(echoed) == [SwitchOffSource.ADMIN]
+
+
+async def test_panel_disable_without_reason_adds_panel(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    subscription = await _subscription(
+        subscription_repository, user_repository, SubscriptionStatus.ACTIVE
+    )
+
+    async with uow:
+        synced = await _lifecycle(subscription_repository).sync_status(
+            subscription.id, SubscriptionStatus.DISABLED
+        )
+
+    assert _sources(synced) == [SwitchOffSource.PANEL]
+    assert not synced.renewal_allowed
+
+
+async def test_leaving_disabled_lifts_all(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    subscription = await _subscription(subscription_repository, user_repository)
+    now = datetime_now()
+    await subscription_repository.add_switch_off(subscription.id, SwitchOffSource.EXPIRY, now=now)
+    await subscription_repository.add_switch_off(
+        subscription.id, SwitchOffSource.ADMIN, now=now, reason=HoldReason.OTHER
+    )
+
+    async with uow:
+        synced = await _lifecycle(subscription_repository).sync_status(
+            subscription.id, SubscriptionStatus.ACTIVE
+        )
+
+    assert synced.switch_offs == []
+    assert await _lifted_by(session, subscription.id) == {"EXPIRY": "PANEL", "ADMIN": "PANEL"}
+
+
+@pytest.mark.parametrize("target", [SubscriptionStatus.ACTIVE, SubscriptionStatus.LIMITED])
+async def test_resync_of_live_row_keeps_inflight_claim(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+    target: SubscriptionStatus,
+) -> None:
+    subscription = await _subscription(
+        subscription_repository, user_repository, SubscriptionStatus.ACTIVE
+    )
+    await _switch_offs(subscription_repository, remnawave_sdk, uow).claim(
+        subscription.id, SwitchOffSource.ADMIN, reason=HoldReason.OTHER
+    )
+
+    async with uow:
+        synced = await _lifecycle(subscription_repository).sync_status(subscription.id, target)
+
+    assert synced.status is target
+    assert _sources(synced) == [SwitchOffSource.ADMIN]
+
+
+async def test_release_turns_on_only_when_last(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    subscription = await _on_panel(
+        subscription_repository, user_repository, remnawave_store, SubscriptionStatus.DISABLED
+    )
+    now = datetime_now()
+    await subscription_repository.add_switch_off(subscription.id, SwitchOffSource.EXPIRY, now=now)
+    await subscription_repository.add_switch_off(
+        subscription.id, SwitchOffSource.ADMIN, now=now, reason=HoldReason.OTHER
+    )
+    calls: list[str] = []
+    enable_user = remnawave_sdk.users.enable_user
+
+    async def counted(user_id: int) -> Any:
+        calls.append("enable_user")
+        return await enable_user(user_id)
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", counted)
+    service = _switch_offs(subscription_repository, remnawave_sdk, uow)
+
+    still_off = await service.release(
+        subscription.id, SwitchOffSource.EXPIRY, SwitchOffLiftedBy.PAYMENT
+    )
+    assert calls == []
+    assert still_off.status is SubscriptionStatus.DISABLED
+    assert _sources(still_off) == [SwitchOffSource.ADMIN]
+
+    on = await service.release(subscription.id, SwitchOffSource.ADMIN, SwitchOffLiftedBy.ADMIN)
+    assert calls == ["enable_user"]
+    assert on.status is SubscriptionStatus.ACTIVE
+    assert on.switch_offs == []
+    assert remnawave_store[subscription.remnawave_user_id]["status"] == "ACTIVE"
+    assert await _lifted_by(session, subscription.id) == {"EXPIRY": "PAYMENT", "ADMIN": "ADMIN"}
+
+
+async def test_release_recheck_switches_back_off(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    subscription = await _on_panel(
+        subscription_repository, user_repository, remnawave_store, SubscriptionStatus.DISABLED
+    )
+    await subscription_repository.add_switch_off(
+        subscription.id, SwitchOffSource.ADMIN, now=datetime_now(), reason=HoldReason.OTHER
+    )
+    enable_user = remnawave_sdk.users.enable_user
+
+    async def blacklisted_meanwhile(user_id: int) -> Any:
+        response = await enable_user(user_id)
+        async with uow:
+            await subscription_repository.add_switch_off(
+                subscription.id, SwitchOffSource.BLACKLIST, now=datetime_now()
+            )
+        return response
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", blacklisted_meanwhile)
+
+    kept = await _switch_offs(subscription_repository, remnawave_sdk, uow).release(
+        subscription.id, SwitchOffSource.ADMIN, SwitchOffLiftedBy.ADMIN
+    )
+
+    assert kept.status is SubscriptionStatus.DISABLED
+    assert _sources(kept) == [SwitchOffSource.BLACKLIST]
+    assert remnawave_store[subscription.remnawave_user_id]["status"] == "DISABLED"
+    assert remnawave_store[subscription.remnawave_user_id]["droppedConnections"] == 1
+
+
+async def test_abandon_closes_the_claim_as_superseded(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+) -> None:
+    subscription = await _subscription(
+        subscription_repository, user_repository, SubscriptionStatus.ACTIVE
+    )
+    service = _switch_offs(subscription_repository, remnawave_sdk, uow)
+    await service.claim(subscription.id, SwitchOffSource.BLACKLIST)
+
+    abandoned = await service.abandon(subscription.id, SwitchOffSource.BLACKLIST)
+
+    assert abandoned.switch_offs == []
+    assert await _lifted_by(session, subscription.id) == {"BLACKLIST": "SUPERSEDED"}
+
+
+async def test_release_all_lifts_every_reason_and_turns_on(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+) -> None:
+    subscription = await _on_panel(
+        subscription_repository, user_repository, remnawave_store, SubscriptionStatus.DISABLED
+    )
+    now = datetime_now()
+    await subscription_repository.add_switch_off(subscription.id, SwitchOffSource.CHANNEL, now=now)
+    await subscription_repository.add_switch_off(subscription.id, SwitchOffSource.PANEL, now=now)
+
+    on = await _switch_offs(subscription_repository, remnawave_sdk, uow).release_all(
+        subscription.id, SwitchOffLiftedBy.ADMIN
+    )
+
+    assert on.status is SubscriptionStatus.ACTIVE
+    assert await _lifted_by(session, subscription.id) == {"CHANNEL": "ADMIN", "PANEL": "ADMIN"}

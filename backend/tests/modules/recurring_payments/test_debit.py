@@ -160,19 +160,9 @@ async def test_deleted_or_disabled_subscriptions_are_not_charged(
 async def test_debit_proceeds_for_held_subscription(
     case, subscription_repository, session, uow
 ) -> None:
-    async with uow:
-        await session.execute(
-            update(Subscription)
-            .where(Subscription.id == case.subscription.id)
-            .values(status=SubscriptionStatus.DISABLED)
-        )
-        await subscription_repository.set_hold(
-            case.subscription.id,
-            held_at=datetime_now(),
-            until=None,
-            reason=HoldReason.TORRENT,
-            comment=None,
-        )
+    await _hold(
+        subscription_repository, session, uow, case, until=datetime_now() + timedelta(days=2)
+    )
     await case.worker.system()
     await tick_again(case, uow)
     assert len(case.provider.posts) == 1
@@ -182,6 +172,28 @@ async def test_debit_proceeds_for_held_subscription(
         RecurringReason.SUBSCRIPTION_UNAVAILABLE,
         RecurringReason.SUBSCRIPTION_CHANGED,
     }
+
+
+async def test_debit_stops_for_indefinite_hold(case, subscription_repository, session, uow) -> None:
+    await _hold(subscription_repository, session, uow, case, until=None)
+    await case.worker.system()
+    assert not case.provider.posts
+
+
+async def _hold(subscription_repository, session, uow, case, *, until) -> None:
+    async with uow:
+        await session.execute(
+            update(Subscription)
+            .where(Subscription.id == case.subscription.id)
+            .values(status=SubscriptionStatus.DISABLED)
+        )
+        await subscription_repository.set_hold(
+            case.subscription.id,
+            held_at=datetime_now(),
+            until=until,
+            reason=HoldReason.TORRENT,
+            comment=None,
+        )
 
 
 async def test_blocked_customer_is_not_charged(case, user_repository, uow) -> None:
