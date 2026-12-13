@@ -3648,8 +3648,14 @@
           "EXTRA_DAYS": "The customer adds them to a subscription",
           "POINTS": "The customer withdraws them on request"
         },
-        "amountLabel": "Right at sign-up",
-        "pointsWarning": "Points are credited without a payment and can be farmed with fake accounts."
+        "trigger": {
+          "REGISTRATION": "Right at sign-up",
+          "FIRST_PURCHASE": "After the first purchase"
+        },
+        "triggerDescription": {
+          "REGISTRATION": "As soon as the friend signs up through the link",
+          "FIRST_PURCHASE": "Once the friend first pays for a subscription"
+        }
       },
       "status": {
         "enabled": "Enabled",
@@ -3688,8 +3694,9 @@
       },
       "levelGets": "gets",
       "exampleLabel": "Example",
-      "levelsUnusedNote_one": "Only the direct inviter is rewarded. Pick more levels to reward further up the chain.",
-      "levelsUnusedNote_other": "Only the first {{count}} levels are rewarded. Pick more levels to reward further up the chain.",
+      "levelsUnusedTitle_one": "Only the direct inviter is rewarded",
+      "levelsUnusedTitle_other": "Only the first {{count}} levels are rewarded",
+      "levelsUnusedHint": "Pick more levels to reward further up the chain.",
       "enabledHint": "A disabled program attaches no new referrals and grants no rewards. Existing referrals and rewards already granted stay.",
       "resetConfirmTitle": "Reset the program settings?",
       "resetConfirmText": "All settings return to their defaults and the program turns off. Existing referrals and rewards already granted stay.",
