@@ -30,9 +30,9 @@ from app.cli.legacy.schema import (
 )
 from app.cli.legacy.settings import transform_settings
 from app.cli.legacy.subscriptions import (
-    channel_switch_offs,
     credit_segments,
     migrated_subscription_ids,
+    switch_offs,
     transform_subscriptions,
 )
 from app.cli.legacy.transactions import transform_transactions
@@ -415,7 +415,7 @@ async def _transfer(
         (OAuthIdentity, oauth),
         (Subscription, subscriptions),
         (CreditSegment, credit_segments(subscriptions)),
-        (SubscriptionSwitchOff, channel_switch_offs(legacy_subscriptions, subscriptions)),
+        (SubscriptionSwitchOff, switch_offs(legacy_subscriptions, subscriptions)),
         (Transaction, transactions),
         (Promocode, promocodes),
         (PromocodeActivation, activations),

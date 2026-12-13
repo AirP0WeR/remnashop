@@ -78,15 +78,20 @@ def credit_segments(subscriptions: Sequence[Mapping[str, Any]]) -> list[dict[str
     return result
 
 
-def channel_switch_offs(
+def switch_offs(
     legacy_rows: Sequence[Mapping[str, Any]], subscriptions: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
-    """The old app's channel-leave pause, on the rows still switched off."""
+    """Why each switched-off row is off: the old app's channel-leave pause, otherwise
+    unknown (an admin's switch-off and a blacklist one look the same in old rows)."""
     paused = {int(row["id"]) for row in legacy_rows if row.get("disabled_by_channel_leave")}
     return [
-        {"subscription_id": sub["id"], "source": "CHANNEL", "created_at": sub["updated_at"]}
+        {
+            "subscription_id": sub["id"],
+            "source": "CHANNEL" if sub["id"] in paused else "PANEL",
+            "created_at": sub["updated_at"],
+        }
         for sub in subscriptions
-        if sub["id"] in paused and sub["status"] is SubscriptionStatus.DISABLED
+        if sub["status"] is SubscriptionStatus.DISABLED
     ]
 
 
