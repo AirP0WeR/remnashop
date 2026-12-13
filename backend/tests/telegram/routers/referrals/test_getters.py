@@ -267,7 +267,8 @@ async def test_one_time_note_renders_in_the_window_text() -> None:
     )["window_text"]
     permanent = (await _render("ABC", Decimal("0"), 0, i18n=hub))["window_text"]
 
-    assert "This link is one-time" in text
+    assert "get rewards! This link is one-time" in text
     assert "Active links" not in text
+    assert "get rewards!\n" in permanent
     assert "one-time" not in permanent
     validate_telegram_html(text, code=ErrorCode.TRANSLATION_HTML_INVALID)

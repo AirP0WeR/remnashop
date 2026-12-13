@@ -216,7 +216,6 @@ msg-subscription-card =
 msg-referrals =
     <b>👥 Invite friends</b>
 
-    Share your unique link and get rewards!
     { $referral_link_note }
 
     <b>📊 Statistics</b>:
@@ -227,7 +226,8 @@ msg-referrals =
     • <b>Bonus days</b>: { $bonus_days }
     </blockquote>
 
-frg-referral-one-time-link = 🔗 This link is one-time: it brings one friend and works until { $expires_at }.
+frg-referral-link = Share your unique link and get rewards!
+frg-referral-one-time-link = Share your unique link and get rewards! This link is one-time: it brings one friend and works until { $expires_at }.
 
 btn-subscriptions =
     .purchase = Buy a subscription

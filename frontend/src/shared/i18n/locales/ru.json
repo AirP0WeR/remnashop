@@ -3459,7 +3459,7 @@
       "is_unlimited": "Бессрочная (1/0)",
       "traffic_limit": "Лимит трафика",
       "device_limit": "Лимит устройств",
-      "referral_link_note": "Строка об одноразовой ссылке",
+      "referral_link_note": "Строка о реферальной ссылке",
       "referrals_level_1": "Рефералов 1 уровня",
       "referrals_level_2": "Рефералов 2 уровня",
       "promocode": "Промокод",

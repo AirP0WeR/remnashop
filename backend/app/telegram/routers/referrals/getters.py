@@ -163,16 +163,14 @@ async def referrals_getter(
         and (await get_cabinet_auth_settings.system()).has_browser_sign_in
         else ""
     )
-    data["referral_link_note"] = (
-        TrustedHtml(
-            render_window_text(
-                runner,
-                "frg-referral-one-time-link",
-                expires_at=format_datetime(links[-1].expires_at),
-            )
+    data["referral_link_note"] = TrustedHtml(
+        render_window_text(
+            runner,
+            "frg-referral-one-time-link",
+            expires_at=format_datetime(links[-1].expires_at),
         )
         if links
-        else ""
+        else render_window_text(runner, "frg-referral-link")
     )
     # referral_url reaches the text through resolve_variable_kwargs
     data["window_text"] = render_window_text(
