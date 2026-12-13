@@ -268,7 +268,10 @@ msg-referrals-about =
                 [one] bonus day
                *[other] bonus days
             }
-        } right away.
+        } { $invitee_reward_trigger ->
+            [FIRST_PURCHASE] after their first purchase
+           *[REGISTRATION] right away
+        }.
     }
     </blockquote>
 

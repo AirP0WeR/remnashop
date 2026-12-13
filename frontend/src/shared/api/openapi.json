@@ -9762,6 +9762,14 @@
         "title": "InvitedUserResponse",
         "type": "object"
       },
+      "InviteeRewardTrigger": {
+        "enum": [
+          "REGISTRATION",
+          "FIRST_PURCHASE"
+        ],
+        "title": "InviteeRewardTrigger",
+        "type": "string"
+      },
       "LegalAcceptanceResponse": {
         "properties": {
           "accepted_at": {
@@ -16579,6 +16587,9 @@
             "title": "Invitee Reward Amount",
             "type": "integer"
           },
+          "invitee_reward_trigger": {
+            "$ref": "#/components/schemas/InviteeRewardTrigger"
+          },
           "invitee_reward_type": {
             "$ref": "#/components/schemas/ReferralRewardType"
           },
@@ -16612,6 +16623,7 @@
           "reward_amounts",
           "invitee_reward_type",
           "invitee_reward_amount",
+          "invitee_reward_trigger",
           "accrual_strategy",
           "max_level"
         ],
@@ -16758,6 +16770,9 @@
             "title": "Invitee Reward Amount",
             "type": "integer"
           },
+          "invitee_reward_trigger": {
+            "$ref": "#/components/schemas/InviteeRewardTrigger"
+          },
           "invitee_reward_type": {
             "$ref": "#/components/schemas/ReferralRewardType"
           },
@@ -16797,6 +16812,7 @@
           "unlimited_reward_days",
           "invitee_reward_type",
           "invitee_reward_amount",
+          "invitee_reward_trigger",
           "link_mode",
           "invite_ttl_hours",
           "invite_max_active",
@@ -23246,6 +23262,16 @@
               }
             ],
             "title": "Invitee Reward Amount"
+          },
+          "invitee_reward_trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InviteeRewardTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "invitee_reward_type": {
             "anyOf": [

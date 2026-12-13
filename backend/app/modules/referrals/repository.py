@@ -99,6 +99,7 @@ class ReferralRepository:
             unlimited_reward_days=row.unlimited_reward_days,
             invitee_reward_type=row.invitee_reward_type,
             invitee_reward_amount=row.invitee_reward_amount,
+            invitee_reward_trigger=row.invitee_reward_trigger,
             link_mode=row.link_mode,
             invite_ttl_hours=row.invite_ttl_hours,
             invite_max_active=row.invite_max_active,
@@ -126,9 +127,14 @@ class ReferralRepository:
         return result
 
     async def create_referral(
-        self, *, referrer_id: int, referred_id: int, level: int
+        self, *, referrer_id: int, referred_id: int, level: int, invitee_reward_due: bool = False
     ) -> ReferralDto:
-        row = Referral(referrer_id=referrer_id, referred_id=referred_id, level=level)
+        row = Referral(
+            referrer_id=referrer_id,
+            referred_id=referred_id,
+            level=level,
+            invitee_reward_due=invitee_reward_due,
+        )
         self.session.add(row)
         try:
             await self.session.flush()
@@ -139,6 +145,16 @@ class ReferralRepository:
                 f"User '{referred_id}' already has a referrer", code=ErrorCode.REFERRER_ALREADY_SET
             ) from error
         return self._to_dto(row)
+
+    async def claim_invitee_reward(self, referred_id: int) -> bool:
+        """Clears a waiting invitee reward; True only for the one call that cleared it."""
+        stmt = (
+            update(Referral)
+            .where(Referral.referred_id == referred_id, Referral.invitee_reward_due.is_(True))
+            .values(invitee_reward_due=False)
+            .returning(Referral.id)
+        )
+        return (await self.session.scalar(stmt)) is not None
 
     async def relevel_downline(self, user_id: int, *, base_level: int, max_level: int) -> None:
         # the user's own level is base_level (0 for a chain's root); below it

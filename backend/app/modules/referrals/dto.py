@@ -14,6 +14,7 @@ from app.core.constants import (
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
     Currency,
+    InviteeRewardTrigger,
     ReferralAccrualStrategy,
     ReferralLinkMode,
     ReferralRewardStrategy,
@@ -52,6 +53,7 @@ class ReferralDto(BaseDto, TimestampMixin):
     referrer_id: Optional[int] = None
     referred_id: int
     level: int
+    invitee_reward_due: bool = False
 
 
 class ReferralRewardDto(BaseDto, TimestampMixin):
@@ -79,6 +81,7 @@ class ReferralSettingsDto(BaseDto, TimestampMixin):
     # what a user registering through a link gets; 0 = nothing
     invitee_reward_type: ReferralRewardType = ReferralRewardType.EXTRA_DAYS
     invitee_reward_amount: int = 0
+    invitee_reward_trigger: InviteeRewardTrigger = InviteeRewardTrigger.REGISTRATION
     link_mode: ReferralLinkMode = ReferralLinkMode.PERMANENT
     invite_ttl_hours: int = DEFAULT_REFERRAL_INVITE_TTL_HOURS
     invite_max_active: int = DEFAULT_REFERRAL_INVITE_MAX_ACTIVE
@@ -121,6 +124,7 @@ class ReferralProgramDto:
     reward_amounts: dict[int, Decimal]
     invitee_reward_type: ReferralRewardType
     invitee_reward_amount: int
+    invitee_reward_trigger: InviteeRewardTrigger
     accrual_strategy: ReferralAccrualStrategy
     max_level: int
 
@@ -149,6 +153,7 @@ class UpdateReferralSettingsDto:
     unlimited_reward_days: Optional[int] = None
     invitee_reward_type: Optional[ReferralRewardType] = None
     invitee_reward_amount: Optional[int] = None
+    invitee_reward_trigger: Optional[InviteeRewardTrigger] = None
     link_mode: Optional[ReferralLinkMode] = None
     invite_ttl_hours: Optional[int] = None
     invite_max_active: Optional[int] = None

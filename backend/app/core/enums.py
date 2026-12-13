@@ -194,6 +194,12 @@ class ReferralRewardStrategy(UpperStrEnum):
     PERCENT = auto()
 
 
+class InviteeRewardTrigger(UpperStrEnum):
+    REGISTRATION = auto()
+    # the invitee's first paid subscription
+    FIRST_PURCHASE = auto()
+
+
 class ReferralLinkMode(UpperStrEnum):
     PERMANENT = auto()
     # each link brings one new user and expires

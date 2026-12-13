@@ -7,6 +7,7 @@ from loguru import logger
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import (
+    InviteeRewardTrigger,
     ReferralAccrualStrategy,
     ReferralRewardStrategy,
     ReferralRewardType,
@@ -21,6 +22,7 @@ from app.modules.referrals.dto import (
     ReferralSettingsDto,
 )
 from app.modules.referrals.events import ReferralRewardIssuedEvent
+from app.modules.referrals.linking import reward_invitee
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.subscriptions import SubscriptionRepository
 from app.modules.transactions import TransactionDto, TransactionRepository
@@ -90,10 +92,16 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
                     f"{order.status.value} at {order.final_price}"
                 )
                 return
-            if not await self._purchase_earns_a_reward(settings.accrual_strategy, data):
-                return
+            invitee_due = (
+                settings.invitee_reward_trigger is InviteeRewardTrigger.FIRST_PURCHASE
+                and settings.invitee_reward_amount > 0
+                and await self._is_first_purchase(data)
+            )
+            earns = await self._purchase_earns_a_reward(settings.accrual_strategy, data)
+            chain = await self._walk_chain(data.user_id, settings.max_level) if earns else []
 
-            chain = await self._walk_chain(data.user_id, settings.max_level)
+        if invitee_due:
+            await self._reward_invitee(data.user_id, settings)
         if not chain:
             return
 
@@ -138,6 +146,30 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
             seen.add(edge.referrer_id)
             current_id = edge.referrer_id
         return chain
+
+    async def _is_first_purchase(self, data: AssignReferralRewardsDto) -> bool:
+        if not data.is_new_purchase:
+            return False
+        try:
+            subscription = await self._subscription_repository.get_by_id(data.subscription_id)
+        except NotFoundError:
+            return False
+        return not subscription.is_trial and not (
+            await self._subscription_repository.has_bought_subscription_before(
+                data.user_id, data.subscription_id
+            )
+        )
+
+    async def _reward_invitee(self, user_id: int, settings: ReferralSettingsDto) -> None:
+        async with self._uow:
+            user = await self._user_repository.find_by_id(user_id)
+            if user is None or user.deleted_at is not None:
+                return
+            # cleared in the credit's transaction: a redelivered task finds nothing to claim
+            if not await self._referral_repository.claim_invitee_reward(user_id):
+                return
+            await reward_invitee(self._user_repository, self._event_publisher, user, settings)
+        logger.info(f"{user.log} Invitee reward issued on the first purchase")
 
     async def _purchase_earns_a_reward(
         self, strategy: ReferralAccrualStrategy, data: AssignReferralRewardsDto

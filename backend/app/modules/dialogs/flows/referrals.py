@@ -146,6 +146,7 @@ def register_referrals_metadata() -> None:
             text_variables=(
                 "invitee_reward_amount",
                 "invitee_reward_type",
+                "invitee_reward_trigger",
                 "reward_terms",
                 "accrual_strategy",
                 "reward_levels",

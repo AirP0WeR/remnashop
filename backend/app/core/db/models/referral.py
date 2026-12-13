@@ -1,6 +1,6 @@
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, SmallInteger, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import BaseSql
@@ -22,3 +22,7 @@ class Referral(BaseSql, TimestampMixin):
     )
     referred_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     level: Mapped[int] = mapped_column(SmallInteger())
+    # registered while the invitee reward waited for a first purchase; cleared once paid out
+    invitee_reward_due: Mapped[bool] = mapped_column(
+        Boolean(), default=False, server_default="false"
+    )
