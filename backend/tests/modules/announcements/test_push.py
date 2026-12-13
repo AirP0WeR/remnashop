@@ -2,6 +2,8 @@ import json
 from datetime import datetime, timedelta
 from typing import Any
 
+import pytest
+
 from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, Role, SessionAudience
@@ -9,7 +11,8 @@ from app.core.utils.time import datetime_now
 from app.modules.announcements.feed import parse_feed
 from app.modules.announcements.repository import AnnouncementRepository
 from app.modules.announcements.usecases import PushAnnouncementUseCase
-from app.modules.notifications.dto import PushMessage
+from app.modules.notifications.dto import PushMessage, UpdateNotificationSettingsDto
+from app.modules.notifications.repository import NotificationRepository
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 
@@ -43,6 +46,15 @@ async def _announce(
         await repo.replace_all(parse_feed(json.dumps({"items": [{**body, **item}]}).encode()))
 
 
+@pytest.fixture
+async def push_configured(notification_repository: NotificationRepository, uow: UnitOfWork) -> None:
+    async with uow:
+        await notification_repository.set_vapid_keys("public", "private")
+        await notification_repository.update_settings(
+            UpdateNotificationSettingsDto(vapid_contact="mailto:a@b.c")
+        )
+
+
 async def _push(
     announcement_repository: AnnouncementRepository,
     user_repository: UserRepository,
@@ -53,12 +65,14 @@ async def _push(
     await PushAnnouncementUseCase(
         announcement_repository,
         user_repository,
+        NotificationRepository(announcement_repository.session),
         uow,
         push,  # type: ignore[arg-type]
         AppConfig.get(),
     ).system(announcement_id)
 
 
+@pytest.mark.usefixtures("push_configured")
 async def test_pushes_admins_and_owner_in_their_language(
     announcement_repository: AnnouncementRepository,
     user_repository: UserRepository,
@@ -80,6 +94,7 @@ async def test_pushes_admins_and_owner_in_their_language(
     assert push.audiences == {SessionAudience.DASHBOARD}
 
 
+@pytest.mark.usefixtures("push_configured")
 async def test_body_falls_back_to_the_first_slide(
     announcement_repository: AnnouncementRepository,
     user_repository: UserRepository,
@@ -94,6 +109,7 @@ async def test_body_falls_back_to_the_first_slide(
     assert [m.body for _, m in push.sent] == ["Slide"]
 
 
+@pytest.mark.usefixtures("push_configured")
 async def test_skips_role_filtered_and_blocked(
     announcement_repository: AnnouncementRepository,
     user_repository: UserRepository,
@@ -143,6 +159,7 @@ async def test_missing_announcement_is_a_no_op(
     assert push.sent == []
 
 
+@pytest.mark.usefixtures("push_configured")
 async def test_one_failed_send_does_not_stop_others(
     announcement_repository: AnnouncementRepository,
     user_repository: UserRepository,
@@ -154,3 +171,15 @@ async def test_one_failed_send_does_not_stop_others(
     push = FakePush(fail_for=frozenset({owner.id}))
     await _push(announcement_repository, user_repository, uow, push)
     assert [uid for uid, _ in push.sent] == [admin.id]
+
+
+async def test_nothing_is_sent_without_push_setup(
+    announcement_repository: AnnouncementRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    await _user(user_repository, uow, "adm", Role.ADMIN)
+    await _announce(announcement_repository, uow, datetime_now())
+    push = FakePush()
+    await _push(announcement_repository, user_repository, uow, push)
+    assert push.sent == []

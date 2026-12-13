@@ -10,7 +10,12 @@ from app.core.utils.time import datetime_now
 from app.modules.announcements.dto import AnnouncementDto
 from app.modules.announcements.repository import AnnouncementRepository
 from app.modules.announcements.visibility import is_visible, parse_panel_version
-from app.modules.notifications import PUSH_URL, PushMessage, WebPushSender
+from app.modules.notifications import (
+    PUSH_URL,
+    NotificationRepository,
+    PushMessage,
+    WebPushSender,
+)
 from app.modules.users import UserDto, UserRepository
 
 
@@ -25,12 +30,14 @@ class PushAnnouncementUseCase(UseCase[str, None]):
         self,
         announcement_repository: AnnouncementRepository,
         user_repository: UserRepository,
+        notification_repository: NotificationRepository,
         uow: UnitOfWork,
         push_sender: WebPushSender,
         config: AppConfig,
     ) -> None:
         self._announcement_repository = announcement_repository
         self._user_repository = user_repository
+        self._notification_repository = notification_repository
         self._uow = uow
         self._push_sender = push_sender
         self._config = config
@@ -52,6 +59,10 @@ class PushAnnouncementUseCase(UseCase[str, None]):
 
     async def _execute(self, actor: Actor, announcement_id: str) -> None:
         async with self._uow:
+            settings = await self._notification_repository.get_settings()
+            # checked once here instead of by the sender for every admin
+            if not settings.is_push_configured or settings.vapid_contact is None:
+                return
             announcement = await self._announcement_repository.find_by_id(announcement_id)
             if announcement is None:
                 return
