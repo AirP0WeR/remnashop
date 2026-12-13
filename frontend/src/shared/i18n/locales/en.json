@@ -3635,7 +3635,7 @@
         "ttlHint": "An unused link stops working after this many hours.",
         "hoursUnit": "h",
         "maxActiveLabel": "Links per customer at once",
-        "maxActiveHint": "How many unused links a customer can hold at once. A new one appears once one of them is used or expires.",
+        "maxActiveHint": "How many unused links a customer can hold at once. A new one can be created once one of them is used or expires.",
         "switchWarning": {
           "ONE_TIME": "Permanent links customers have already posted will stop bringing referrals.",
           "PERMANENT": "Permanent links will work again, including ones posted publicly before. One-time links already given out keep working until they expire."
@@ -5254,7 +5254,7 @@
     "PUSH_SUBSCRIPTION_NOT_FOUND": "Device not found.",
     "RATE_LIMITED": "Too many requests — try again later.",
     "REFERRAL_CYCLE": "The invitee is above this user in the referral chain.",
-    "REFERRAL_INVITE_LIMIT": "You already have the most one-time links allowed at once.",
+    "REFERRAL_INVITE_LIMIT": "You can’t have more active links.",
     "REFERRAL_INVITES_DISABLED": "One-time referral links are turned off.",
     "REFERRAL_NOT_FOUND": "This user isn’t one of their invitees.",
     "REFERRAL_REWARD_ALREADY_GRANTED": "This reward was already granted.",

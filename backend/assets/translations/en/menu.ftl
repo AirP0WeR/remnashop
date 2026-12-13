@@ -227,7 +227,7 @@ msg-referrals =
     </blockquote>
 
 frg-referral-link = Share your unique link and get rewards!
-frg-referral-one-time-link = Share your unique link and get rewards! This link is one-time: it brings one friend and works until { $expires_at }.
+frg-referral-one-time-link = Share your unique link and get rewards! This is a one-time link: it brings in one friend and works until { $expires_at }.
 
 btn-subscriptions =
     .purchase = Buy a subscription
