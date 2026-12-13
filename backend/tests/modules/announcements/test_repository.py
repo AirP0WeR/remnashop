@@ -160,9 +160,10 @@ async def test_future_item_is_claimed_once_due(
     await announcement_repository.replace_all(
         _items({"id": "future", "notify_at": (NOW + timedelta(hours=1)).isoformat()})
     )
-    assert await announcement_repository.claim_due_pushes(
-        now=NOW, since=NOW - timedelta(hours=24)
-    ) == []
+    assert (
+        await announcement_repository.claim_due_pushes(now=NOW, since=NOW - timedelta(hours=24))
+        == []
+    )
     later = NOW + timedelta(hours=2)
     assert await announcement_repository.claim_due_pushes(
         now=later, since=later - timedelta(hours=24)

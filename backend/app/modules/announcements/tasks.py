@@ -5,7 +5,7 @@ from redis.asyncio import Redis
 
 from app.core.broker import broker
 from app.core.utils.lock import cron_lock
-from app.modules.announcements.usecases import SyncAnnouncementsUseCase
+from app.modules.announcements.usecases import PushAnnouncementUseCase, SyncAnnouncementsUseCase
 
 _SYNC_INTERVAL_S: Final[int] = 30 * 60
 _SYNC_LOCK_TTL_S: Final[int] = 25 * 60
@@ -23,3 +23,12 @@ async def sync_announcements_task(
         if not acquired:
             return
         await use_case.system()
+
+
+@broker.task
+@inject(patch_module=True)
+async def push_announcement_task(
+    announcement_id: str,
+    use_case: FromDishka[PushAnnouncementUseCase],
+) -> None:
+    await use_case.system(announcement_id)
