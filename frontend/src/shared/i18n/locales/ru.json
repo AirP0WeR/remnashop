@@ -4488,7 +4488,6 @@
     "trial": "Пробная",
     "grace": "Льготный период",
     "graceUntil": "Льготный период до {{date}}",
-    "disabledByExpiry": "Отключена после истечения",
     "unlimited": "Без ограничений",
     "trafficUnlimited": "Трафик ∞",
     "devicesUnlimited": "Устройства ∞",
@@ -4506,7 +4505,8 @@
       "LIMITED": "Ограничена",
       "EXPIRED": "Истекла",
       "DISABLED": "Отключена",
-      "DELETED": "Удалена"
+      "DELETED": "Удалена",
+      "PAUSED": "Пауза"
     },
     "fields": {
       "traffic": "Трафик",
@@ -4648,9 +4648,7 @@
     },
     "actions": {
       "enable": "Включить",
-      "disable": "Отключить",
       "enabled": "Подписка включена.",
-      "disabled": "Подписка отключена.",
       "resetTraffic": "Сбросить трафик",
       "trafficReset": "Трафик сброшен.",
       "reissue": "Перевыпустить ссылку",
@@ -4662,7 +4660,8 @@
       "changeHold": "Изменить паузу",
       "lift": "Снять паузу",
       "held": "Подписка приостановлена.",
-      "lifted": "Пауза снята."
+      "lifted": "Пауза снята.",
+      "enableConfirm": "Снимет все причины выключения и включит подписку."
     },
     "hold": {
       "title": "Приостановить подписку",
@@ -4678,9 +4677,6 @@
       "commentPlaceholder": "Клиент увидит этот текст",
       "submit": "Приостановить",
       "error": "Не удалось приостановить подписку.",
-      "pausedUntil": "Пауза до {{date}}",
-      "pausedIndefinitely": "До снятия",
-      "statusLabel": "Приостановлена",
       "commentLabel": "Комментарий к паузе",
       "torrents_one": "Торрент-репортов за 7 дней: {{count}}",
       "torrents_few": "Торрент-репортов за 7 дней: {{count}}",
@@ -4692,7 +4688,8 @@
         "ABUSE": "Нарушение правил",
         "PAYMENT_REVIEW": "Проверка платежа",
         "OTHER": "Другое"
-      }
+      },
+      "silent": "Не уведомлять клиента"
     },
     "panelSync": {
       "menuItem": "Синхронизация с панелью",
@@ -4785,6 +4782,15 @@
       "disabledHint": "Отключено: {{count}}",
       "neverConnected": "Не подключались",
       "neverConnectedHint": "{{percent}} от платных"
+    },
+    "switchOff": {
+      "label": "Выключение",
+      "pausedUntil": "Пауза до {{date}} — {{reason}}",
+      "pausedIndefinitely": "Пауза до снятия — {{reason}}",
+      "EXPIRY": "Выключена: истёк срок",
+      "CHANNEL": "Выключена: вышел из канала",
+      "BLACKLIST": "Выключена: чёрный список",
+      "PANEL": "Выключена в панели"
     }
   },
   "donate": {

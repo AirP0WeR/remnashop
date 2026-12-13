@@ -16,6 +16,7 @@ import { AnimatedHeight } from "@shared/ui/glass/AnimatedHeight";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { Field } from "@shared/ui/glass/Field";
 import { TextArea } from "@shared/ui/glass/Input";
+import { Switch } from "@shared/ui/glass/Switch";
 import { Modal } from "@shared/ui/Modal";
 import { useModalClose } from "@shared/ui/modal-hooks";
 
@@ -64,8 +65,9 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
   const isHeld = hold !== undefined;
   const [preset, setPreset] = useState<Preset>(isHeld ? (hold?.until ? "custom" : "forever") : "h24");
   const [custom, setCustom] = useState(hold?.until ? toLocalInput(hold.until) : "");
-  const [reason, setReason] = useState<HoldReason>(hold?.reason ?? "OTHER");
+  const [reason, setReason] = useState<HoldReason>(hold?.reason ?? "TORRENT");
   const [comment, setComment] = useState(hold?.comment ?? "");
+  const [isSilent, setIsSilent] = useState(hold ? !hold.notify_customer : false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const canSeeReports = permissions.includes("EVENT_LOG_VIEW");
@@ -96,6 +98,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
         until: untilValue,
         reason,
         comment: comment.trim() || null,
+        notify_customer: !isSilent,
       });
       toast.success(t("subscriptions.actions.held"));
       onChanged(updated);
@@ -149,6 +152,10 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
                   placeholder={t("subscriptions.hold.commentPlaceholder")}
                 />
               </Field>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span>{t("subscriptions.hold.silent")}</span>
+                <Switch checked={isSilent} onChange={setIsSilent} />
+              </div>
             </div>
           </AnimatedHeight>
         </div>
@@ -157,7 +164,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
             {t("common.cancel")}
           </Button>
           <Button variant="glassAccent" type="submit" disabled={preset === "custom" && !custom} isLoading={isSubmitting}>
-            {t("subscriptions.hold.submit")}
+            {t(isHeld ? "common.save" : "subscriptions.hold.submit")}
           </Button>
         </div>
       </form>

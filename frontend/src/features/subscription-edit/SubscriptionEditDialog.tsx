@@ -31,11 +31,12 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   SUBSCRIPTION_STATUS_BADGE_TONE,
+  isPaused,
   type SubscriptionListItem,
   TRAFFIC_LIMIT_STRATEGIES,
   type TrafficLimitStrategy,
@@ -235,8 +236,8 @@ function SubscriptionEditDialogBody({
             : t("subscriptions.graceUntil", { date: formatDate(current.grace_until, i18n.language) })}
         </Badge>
       )}
-      <Badge tone={SUBSCRIPTION_STATUS_BADGE_TONE[current.status]}>
-        {t(`subscriptions.status.${current.status}`)}
+      <Badge tone={isPaused(current) ? "violet" : SUBSCRIPTION_STATUS_BADGE_TONE[current.status]}>
+        {t(isPaused(current) ? "subscriptions.status.PAUSED" : `subscriptions.status.${current.status}`)}
       </Badge>
     </>
   );
@@ -340,7 +341,6 @@ function SubscriptionEditDialogBody({
 }
 
 function SubscriptionParamsView({ subscription }: { subscription: SubscriptionListItem }) {
-  const hold = subscription.switch_offs.find((off) => off.source === "ADMIN");
   const { t, i18n } = useTranslation();
   const permissions = usePermissions();
   const canViewSummary = permissions.includes("TRANSACTIONS_VIEW");
@@ -380,35 +380,21 @@ function SubscriptionParamsView({ subscription }: { subscription: SubscriptionLi
           }
           mono={!isUnlimitedExpiry(subscription.expire_at)}
         />
-        {subscription.expiry_disabled_at && (
-          <SubscriptionField
-            icon={PowerOff}
-            label={t("subscriptions.disabledByExpiry")}
-            value={dateTime(subscription.expiry_disabled_at)}
-            mono
-          />
-        )}
-        {hold && (
-          <>
-            <SubscriptionField
-              icon={Pause}
-              label={t("subscriptions.hold.statusLabel")}
-              value={
-                hold.until
-                  ? t("subscriptions.hold.pausedUntil", { date: dateTime(hold.until) })
-                  : t("subscriptions.hold.pausedIndefinitely")
-              }
-            />
-            {hold.reason && (
-              <SubscriptionField
-                icon={Pause}
-                label={t("subscriptions.hold.reason")}
-                value={t(`subscriptions.hold.reasons.${hold.reason}`)}
-              />
-            )}
-            <SubscriptionField icon={Pause} label={t("subscriptions.hold.commentLabel")} value={hold.comment} />
-          </>
-        )}
+        {subscription.switch_offs.map((off) => {
+          const reason = off.reason ? t(`subscriptions.hold.reasons.${off.reason}`) : "";
+          const line =
+            off.source === "ADMIN"
+              ? off.until
+                ? t("subscriptions.switchOff.pausedUntil", { date: dateTime(off.until), reason })
+                : t("subscriptions.switchOff.pausedIndefinitely", { reason })
+              : t(`subscriptions.switchOff.${off.source}`);
+          return (
+            <Fragment key={off.source}>
+              <SubscriptionField icon={off.source === "ADMIN" ? Pause : PowerOff} label={t("subscriptions.switchOff.label")} value={line} />
+              {off.comment && <SubscriptionField icon={Pause} label={t("subscriptions.hold.commentLabel")} value={off.comment} />}
+            </Fragment>
+          );
+        })}
         <SubscriptionField
           icon={CalendarDays}
           label={t("subscriptions.details.createdAt")}

@@ -4366,7 +4366,6 @@
     "trial": "Trial",
     "grace": "Grace period",
     "graceUntil": "Grace period until {{date}}",
-    "disabledByExpiry": "Switched off after expiry",
     "unlimited": "Unlimited",
     "trafficUnlimited": "Traffic ∞",
     "devicesUnlimited": "Devices ∞",
@@ -4382,7 +4381,8 @@
       "LIMITED": "Limited",
       "EXPIRED": "Expired",
       "DISABLED": "Disabled",
-      "DELETED": "Deleted"
+      "DELETED": "Deleted",
+      "PAUSED": "Paused"
     },
     "fields": {
       "traffic": "Traffic",
@@ -4522,9 +4522,7 @@
     },
     "actions": {
       "enable": "Enable",
-      "disable": "Disable",
       "enabled": "Subscription enabled.",
-      "disabled": "Subscription disabled.",
       "resetTraffic": "Reset traffic",
       "trafficReset": "Traffic reset.",
       "reissue": "Reissue link",
@@ -4536,7 +4534,8 @@
       "changeHold": "Change pause",
       "lift": "Resume",
       "held": "Subscription paused.",
-      "lifted": "Subscription resumed."
+      "lifted": "Subscription resumed.",
+      "enableConfirm": "Removes every reason it is switched off and enables the subscription."
     },
     "hold": {
       "title": "Pause the subscription",
@@ -4552,9 +4551,6 @@
       "commentPlaceholder": "Shown to the customer",
       "submit": "Pause",
       "error": "Failed to pause the subscription.",
-      "pausedUntil": "Paused until {{date}}",
-      "pausedIndefinitely": "Paused until lifted",
-      "statusLabel": "Paused",
       "commentLabel": "Pause comment",
       "torrents_one": "Torrent reports in 7 days: {{count}}",
       "torrents_other": "Torrent reports in 7 days: {{count}}",
@@ -4564,7 +4560,8 @@
         "ABUSE": "Rule violation",
         "PAYMENT_REVIEW": "Payment review",
         "OTHER": "Other"
-      }
+      },
+      "silent": "Don't notify the customer"
     },
     "panelSync": {
       "menuItem": "Sync with panel",
@@ -4651,6 +4648,15 @@
       "disabledHint": "Disabled: {{count}}",
       "neverConnected": "Never connected",
       "neverConnectedHint": "{{percent}} of paid"
+    },
+    "switchOff": {
+      "label": "Switched off",
+      "pausedUntil": "Paused until {{date}} — {{reason}}",
+      "pausedIndefinitely": "Paused until lifted — {{reason}}",
+      "EXPIRY": "Off: expired",
+      "CHANNEL": "Off: left the channel",
+      "BLACKLIST": "Off: blacklisted",
+      "PANEL": "Off in the panel"
     }
   },
   "donate": {
