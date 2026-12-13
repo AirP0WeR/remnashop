@@ -3600,7 +3600,7 @@
       },
       "rewardTypeLabel": "Reward",
       "rewardType": {
-        "EXTRA_DAYS": "Subscription days",
+        "EXTRA_DAYS": "Bonus days",
         "POINTS": "Points"
       },
       "rewardStrategyLabel": "Reward size",
@@ -3623,7 +3623,6 @@
       "unlimitedRewardDaysHint": "A percent of days needs a number of days: a purchase of an unlimited subscription counts as this many.",
       "links": {
         "label": "Referral links",
-        "description": "How customers invite friends",
         "mode": {
           "PERMANENT": "Permanent",
           "ONE_TIME": "One-time"
@@ -3644,18 +3643,14 @@
       },
       "invitee": {
         "title": "Invited user reward",
-        "subtitle": "A bonus for signing up through a link",
         "off": "New customers get nothing for signing up through a link.",
         "description": {
           "EXTRA_DAYS": "The customer adds them to a subscription",
           "POINTS": "The customer withdraws them on request"
         },
-        "amountLabel": "On sign-up through a link",
-        "hint": "Credited once, when someone registers through a referral link.",
+        "amountLabel": "Right at sign-up",
         "pointsWarning": "Points are credited without a payment and can be farmed with fake accounts."
       },
-      "levelsTitle": "Levels & rewards",
-      "levelsDescription": "Chain depth and the reward at each level",
       "status": {
         "enabled": "Enabled",
         "disabled": "Disabled"
