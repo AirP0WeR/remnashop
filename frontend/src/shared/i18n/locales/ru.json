@@ -3700,7 +3700,7 @@
       },
       "rewardTypeLabel": "Награда",
       "rewardType": {
-        "EXTRA_DAYS": "Дни подписки",
+        "EXTRA_DAYS": "Бонусные дни",
         "POINTS": "Баллы"
       },
       "rewardStrategyLabel": "Размер награды",

@@ -3600,7 +3600,7 @@
       },
       "rewardTypeLabel": "Reward",
       "rewardType": {
-        "EXTRA_DAYS": "Subscription days",
+        "EXTRA_DAYS": "Bonus days",
         "POINTS": "Points"
       },
       "rewardStrategyLabel": "Reward size",
