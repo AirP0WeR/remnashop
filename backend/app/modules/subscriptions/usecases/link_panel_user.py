@@ -15,7 +15,7 @@ from app.modules.plans import PlanRepository
 from app.modules.subscriptions.dto import LinkPanelUserDto, SubscriptionDto
 from app.modules.subscriptions.eligibility import PurchaseEligibility
 from app.modules.subscriptions.events import SubscriptionEditedEvent
-from app.modules.subscriptions.panel_sync import imported_row, is_recent_panel_user
+from app.modules.subscriptions.panel_sync import create_imported, is_recent_panel_user
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserRepository, assert_own_or_manageable, get_visible_target
 
@@ -72,9 +72,7 @@ class LinkPanelUserUseCase(UseCase[LinkPanelUserDto, SubscriptionDto]):
                 await self._subscription_repository.acquire_purchase_cap_lock(owner.id)
                 await self._eligibility.assert_below_cap(owner.id, lock=True)
             plans = await self._plan_repository.list_all()
-            created = await self._subscription_repository.create(
-                imported_row(panel_user, owner, plans)
-            )
+            created = await create_imported(self._subscription_repository, panel_user, owner, plans)
             await self._event_publisher.publish(
                 SubscriptionEditedEvent(
                     actor=actor,

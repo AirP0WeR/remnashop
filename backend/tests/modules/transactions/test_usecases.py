@@ -1591,9 +1591,10 @@ async def test_checkout_renew_allowed_for_held_subscription(
         .where(Subscription.id == subscription_id)
         .values(status=SubscriptionStatus.DISABLED)
     )
-    await subscription_repository.set_hold(
+    await subscription_repository.add_switch_off(
         subscription_id,
-        held_at=datetime_now(),
+        SwitchOffSource.ADMIN,
+        now=datetime_now(),
         until=datetime_now() + timedelta(days=2),
         reason=HoldReason.TORRENT,
         comment=None,

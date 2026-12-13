@@ -238,7 +238,7 @@ class SubscriptionLifecycleService:
         if dto.grace_until is not None:
             # every renewal ends grace; the sync heeds the panel again from here
             await self._subscription_repository.set_grace_until(subscription_id, None)
-        if dto.expiry_disabled_at is not None:
+        if dto.switch_off(SwitchOffSource.EXPIRY) is not None:
             await self._subscription_repository.lift_switch_off(
                 subscription_id,
                 SwitchOffSource.EXPIRY,

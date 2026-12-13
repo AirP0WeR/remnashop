@@ -48,7 +48,6 @@ class TrialRevocationService:
                     continue
                 # Keep the row locked until access is gone; an upgrade can reuse this identity.
                 await self._revoker.revoke(trial)
-                await self._subscriptions.set_paused_by_channel_leave(trial.id, False)
                 await self._events.publish(
                     SubscriptionEditedEvent(
                         actor=actor, target=user, action="delete", subscription_id=trial.id

@@ -328,22 +328,24 @@ async def test_compat_properties(
     )
 
 
-async def test_compat_writers_go_through_the_table(
-    subscription_repository: SubscriptionRepository, user_repository: UserRepository
+async def test_mark_deleted_lifts_every_reason(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
 ) -> None:
     subscription = await _subscription(subscription_repository, user_repository)
-    claimed_at = datetime_now() - timedelta(minutes=30)
-    await subscription_repository.set_expiry_disabled_at(subscription.id, claimed_at)
-    reclaimed_at = datetime_now()
-    await subscription_repository.set_expiry_disabled_at(subscription.id, reclaimed_at)
-    await subscription_repository.set_paused_by_channel_leave(subscription.id, True)
-    row = await subscription_repository.get_by_id(subscription.id)
-    assert row.expiry_disabled_at == reclaimed_at
-    assert row.paused_by_channel_leave
+    for source in (SwitchOffSource.EXPIRY, SwitchOffSource.CHANNEL, SwitchOffSource.BLACKLIST):
+        await subscription_repository.add_switch_off(subscription.id, source, now=datetime_now())
 
-    await subscription_repository.set_expiry_disabled_at(subscription.id, None)
-    await subscription_repository.set_paused_by_channel_leave(subscription.id, False)
-    assert (await subscription_repository.get_by_id(subscription.id)).switch_offs == []
+    deleted = await subscription_repository.mark_deleted(subscription.id)
+
+    assert deleted.switch_offs == []
+    lifted_by = await session.scalars(
+        select(SubscriptionSwitchOff.lifted_by).where(
+            SubscriptionSwitchOff.subscription_id == subscription.id
+        )
+    )
+    assert set(lifted_by.all()) == {"SUPERSEDED"}
 
 
 async def test_check_constraint_reason_only_for_admin(

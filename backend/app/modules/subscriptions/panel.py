@@ -32,6 +32,7 @@ from app.modules.subscriptions.dto import (
     PurchaseSubscriptionDto,
     SubscriptionDto,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserDto
@@ -257,7 +258,7 @@ async def restore_expiry_switch_off(
         if current.status is SubscriptionStatus.DELETED:
             return
         # the reason first: the row reaching DISABLED without one reads as the panel's
-        await repository.set_expiry_disabled_at(subscription.id, datetime_now())
+        await repository.add_switch_off(subscription.id, SwitchOffSource.EXPIRY, now=datetime_now())
         # turning it on for the payment may have synced it out of DISABLED already
         await lifecycle.sync_status(subscription.id, SubscriptionStatus.DISABLED)
 

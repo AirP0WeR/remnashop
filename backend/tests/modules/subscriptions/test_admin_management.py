@@ -85,6 +85,7 @@ from app.modules.subscriptions.usecases import (
     DeleteUserSubscriptionsUseCase,
     GetSubscriptionUseCase,
     GrantSubscriptionUseCase,
+    LiftBlacklistSwitchOffsUseCase,
     ListOwnSubscriptionsUseCase,
     ListSubscriptionsUseCase,
     PurchaseSubscriptionUseCase,
@@ -103,6 +104,7 @@ from tests.modules.subscriptions.factories import (
     make_eligibility,
     make_place_hold,
     make_set_enabled,
+    make_switch_offs,
 )
 
 OWNER = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
@@ -1220,6 +1222,7 @@ def _membership_use_case(
         event_publisher,
         uow,
         _trial_revocation(subscription_repository, remnawave_sdk, event_publisher, uow),
+        make_switch_offs(session, remnawave_sdk, uow),
     )
 
 
@@ -1290,6 +1293,42 @@ async def test_channel_rejoin_keeps_an_admin_disabled_trial_disabled(
     assert (await subscription_repository.get_by_id(trial.id)).status is (
         SubscriptionStatus.DISABLED
     )
+
+
+async def test_channel_rejoin_keeps_admin_hold(
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    session: AsyncSession,
+    uow: UnitOfWork,
+) -> None:
+    trial = await _channel_guarded_trial(
+        grant_use_case, user_repository, plan_repository, session, uow, 9706
+    )
+    use_case = _membership_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)
+    leave = ChannelMembershipDto(telegram_id=9706, chat_id=-100, joined=False)
+    await use_case.system(leave)
+    await make_place_hold(session, remnawave_sdk, uow, event_publisher)(
+        OWNER,
+        PlaceSubscriptionHoldDto(
+            subscription_id=trial.id,
+            until=None,
+            reason=HoldReason.TORRENT,
+            comment=None,
+            notify_customer=False,
+        ),
+    )
+
+    assert await use_case.system(replace(leave, joined=True)) is None
+
+    kept = await subscription_repository.get_by_id(trial.id)
+    assert [off.source for off in kept.switch_offs] == [SwitchOffSource.ADMIN]
+    assert kept.status is SubscriptionStatus.DISABLED
+    assert remnawave_store[trial.remnawave_user_id]["status"] == "DISABLED"
 
 
 async def test_admin_toggle_after_a_channel_pause_outlasts_the_rejoin(
@@ -1539,7 +1578,10 @@ def _blacklist_action(
         BlacklistRepository(session),
         UserRepository(session),
         subscription_repository,
-        _set_enabled(subscription_repository, remnawave_sdk, event_publisher, uow),
+        make_switch_offs(session, remnawave_sdk, uow),
+        remnawave_sdk,
+        SubscriptionLifecycleService(subscription_repository, CreditSegmentRepository(session)),
+        event_publisher,
         _delete_all(subscription_repository, remnawave_sdk, event_publisher, uow),
         uow,
     )
@@ -1596,18 +1638,21 @@ async def test_blacklist_action_applies_to_a_blocked_customers_subscriptions(
     row = await subscription_repository.get_by_id(granted.id)
     assert row.status is status
     assert (granted.remnawave_user_id in remnawave_store) is in_panel
+    if action is BlacklistSubscriptionAction.DISABLE:
+        assert [off.source for off in row.switch_offs] == [SwitchOffSource.BLACKLIST]
     # a retry finds nothing left to do
     await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id]))
     assert (await subscription_repository.get_by_id(granted.id)).status is status
 
 
-async def test_blacklist_disable_supersedes_hold(
+async def test_blacklist_adds_reason_on_held(
     session: AsyncSession,
     grant_use_case: GrantSubscriptionUseCase,
     user_repository: UserRepository,
     plan_repository: PlanRepository,
     subscription_repository: SubscriptionRepository,
     remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
     event_publisher: EventPublisher,
     uow: UnitOfWork,
 ) -> None:
@@ -1624,12 +1669,13 @@ async def test_blacklist_disable_supersedes_hold(
         .where(Subscription.id == granted.id)
         .values(status=SubscriptionStatus.DISABLED)
     )
-    await subscription_repository.set_hold(
+    remnawave_store[granted.remnawave_user_id]["status"] = "DISABLED"
+    held = await subscription_repository.add_switch_off(
         granted.id,
-        held_at=datetime_now() - timedelta(hours=2),
+        SwitchOffSource.ADMIN,
+        now=datetime_now() - timedelta(hours=2),
         until=datetime_now() - timedelta(hours=1),
         reason=HoldReason.TORRENT,
-        comment=None,
     )
 
     await _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow).system(
@@ -1638,8 +1684,137 @@ async def test_blacklist_disable_supersedes_hold(
 
     row = await subscription_repository.get_by_id(granted.id)
     assert row.status is SubscriptionStatus.DISABLED
-    assert row.hold_until is None
-    assert await subscription_repository.list_due_admin_holds(datetime_now(), 10) == []
+    assert sorted(off.source for off in row.switch_offs) == [
+        SwitchOffSource.ADMIN,
+        SwitchOffSource.BLACKLIST,
+    ]
+    # the admin's hold keeps its own terms
+    assert row.admin_hold == held.admin_hold
+    assert "droppedConnections" not in remnawave_store[granted.remnawave_user_id]
+
+
+async def _blocked_with(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+    telegram_id: int,
+    *,
+    held: bool,
+) -> SubscriptionDto:
+    granted = await _blacklisted(
+        session,
+        grant_use_case,
+        user_repository,
+        plan_repository,
+        telegram_id,
+        action=BlacklistSubscriptionAction.DISABLE,
+    )
+    await _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow).system(
+        ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id])
+    )
+    if held:
+        await subscription_repository.add_switch_off(
+            granted.id, SwitchOffSource.ADMIN, now=datetime_now(), reason=HoldReason.TORRENT
+        )
+    await session.execute(update(User).where(User.id == granted.user_id).values(is_blocked=False))
+    return granted
+
+
+def _lift_blacklist(
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> LiftBlacklistSwitchOffsUseCase:
+    session = subscription_repository.session
+    return LiftBlacklistSwitchOffsUseCase(
+        subscription_repository,
+        UserRepository(session),
+        make_switch_offs(session, remnawave_sdk, uow),
+        event_publisher,
+        uow,
+    )
+
+
+@pytest.mark.parametrize("held", [True, False])
+async def test_unblock_lifts_blacklist_only(
+    held: bool,
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    granted = await _blocked_with(
+        session,
+        grant_use_case,
+        user_repository,
+        plan_repository,
+        subscription_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        9956 if held else 9957,
+        held=held,
+    )
+    assert remnawave_store[granted.remnawave_user_id]["status"] == "DISABLED"
+
+    await _lift_blacklist(subscription_repository, remnawave_sdk, event_publisher, uow).system(
+        granted.user_id
+    )
+
+    row = await subscription_repository.get_by_id(granted.id)
+    if held:
+        assert [off.source for off in row.switch_offs] == [SwitchOffSource.ADMIN]
+        assert row.status is SubscriptionStatus.DISABLED
+        assert remnawave_store[granted.remnawave_user_id]["status"] == "DISABLED"
+        return
+    assert row.switch_offs == []
+    assert row.status is SubscriptionStatus.ACTIVE
+    assert remnawave_store[granted.remnawave_user_id]["status"] == "ACTIVE"
+
+
+async def test_unblock_lift_skips_a_customer_blocked_again(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    granted = await _blocked_with(
+        session,
+        grant_use_case,
+        user_repository,
+        plan_repository,
+        subscription_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        9958,
+        held=False,
+    )
+    await session.execute(update(User).where(User.id == granted.user_id).values(is_blocked=True))
+
+    await _lift_blacklist(subscription_repository, remnawave_sdk, event_publisher, uow).system(
+        granted.user_id
+    )
+
+    row = await subscription_repository.get_by_id(granted.id)
+    assert [off.source for off in row.switch_offs] == [SwitchOffSource.BLACKLIST]
+    assert remnawave_store[granted.remnawave_user_id]["status"] == "DISABLED"
 
 
 async def test_blacklist_action_spares_a_customer_unblocked_since(

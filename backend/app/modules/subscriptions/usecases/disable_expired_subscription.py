@@ -1,4 +1,4 @@
-from datetime import datetime
+from typing import Optional
 
 from loguru import logger
 from remnapy import RemnawaveSDK
@@ -10,11 +10,13 @@ from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.settings import SettingsRepository
-from app.modules.subscriptions.events import SubscriptionExpiryDisabledEvent
+from app.modules.subscriptions.dto import SwitchOffDto
+from app.modules.subscriptions.events import SubscriptionExpiryDisabledEvent, SwitchOffSource
 from app.modules.subscriptions.expiry_disable import disable_due
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import drop_connections, panel_refused, panel_user_gone
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import SwitchOffService
 
 
 class DisableExpiredSubscriptionUseCase(UseCase[int, None]):
@@ -28,6 +30,7 @@ class DisableExpiredSubscriptionUseCase(UseCase[int, None]):
         subscription_repository: SubscriptionRepository,
         settings_repository: SettingsRepository,
         lifecycle_service: SubscriptionLifecycleService,
+        switch_offs: SwitchOffService,
         remnawave_sdk: RemnawaveSDK,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
@@ -35,6 +38,7 @@ class DisableExpiredSubscriptionUseCase(UseCase[int, None]):
         self._subscription_repository = subscription_repository
         self._settings_repository = settings_repository
         self._lifecycle_service = lifecycle_service
+        self._switch_offs = switch_offs
         self._remnawave_sdk = remnawave_sdk
         self._uow = uow
         self._event_publisher = event_publisher
@@ -51,7 +55,9 @@ class DisableExpiredSubscriptionUseCase(UseCase[int, None]):
             # echo synced first, or this run dying after the call). An admin's switch-off
             # meanwhile clears the second; a claim left half done is taken again later
             await self._subscription_repository.set_expiry_disable_handled_at(data, claimed_at)
-            await self._subscription_repository.set_expiry_disabled_at(data, claimed_at)
+            claimed = (await self._switch_offs.claim(data, SwitchOffSource.EXPIRY)).switch_off(
+                SwitchOffSource.EXPIRY
+            )
 
         try:
             panel_user = await self._remnawave_sdk.users.disable_user(
@@ -61,14 +67,14 @@ class DisableExpiredSubscriptionUseCase(UseCase[int, None]):
             # anything else leaves the claim, taken again once stale
             if not (panel_user_gone(error) or panel_refused(error)):
                 raise
-            await self._give_up(data, claimed_at)
+            await self._give_up(data, claimed)
             return
         await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
 
         async with self._uow:
             current = await self._subscription_repository.get_by_id_for_update(data)
             if (
-                current.expiry_disabled_at == claimed_at
+                current.switch_off(SwitchOffSource.EXPIRY) == claimed
                 and current.status in (SubscriptionStatus.EXPIRED, SubscriptionStatus.DISABLED)
                 and current.expire_at == subscription.expire_at
                 and current.grace_until is None
@@ -100,11 +106,11 @@ class DisableExpiredSubscriptionUseCase(UseCase[int, None]):
             return
         logger.info(f"Subscription '{data}' moved on while being disabled, enabled it back")
 
-    async def _give_up(self, subscription_id: int, claimed_at: datetime) -> None:
+    async def _give_up(self, subscription_id: int, claimed: Optional[SwitchOffDto]) -> None:
         # the rule is done with this expiry (a refusal retried on every run would hold up
         # the queue), but nothing it switched off
         logger.warning(f"Panel refused to disable expired subscription '{subscription_id}'")
         async with self._uow:
             current = await self._subscription_repository.get_by_id_for_update(subscription_id)
-            if current.expiry_disabled_at == claimed_at:
-                await self._subscription_repository.set_expiry_disabled_at(subscription_id, None)
+            if current.switch_off(SwitchOffSource.EXPIRY) == claimed:
+                await self._switch_offs.abandon(subscription_id, SwitchOffSource.EXPIRY)

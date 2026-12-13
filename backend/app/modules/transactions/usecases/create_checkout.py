@@ -618,7 +618,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 )
             # a held one is renewable, not changeable: the hold ends on its own terms
             if not target.renewal_allowed or (
-                target.is_held and data.purchase_type is not PurchaseType.RENEW
+                target.admin_hold is not None and data.purchase_type is not PurchaseType.RENEW
             ):
                 raise ValidationError(
                     f"Cannot {data.purchase_type.value.lower()} a disabled subscription",

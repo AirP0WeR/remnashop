@@ -48,6 +48,9 @@ from app.modules.subscriptions.usecases.grant_subscription import GrantSubscript
 from app.modules.subscriptions.usecases.handle_remnawave_webhook import (
     HandleRemnawaveWebhookUseCase,
 )
+from app.modules.subscriptions.usecases.lift_blacklist_switch_offs import (
+    LiftBlacklistSwitchOffsUseCase,
+)
 from app.modules.subscriptions.usecases.lift_subscription_hold import LiftSubscriptionHoldUseCase
 from app.modules.subscriptions.usecases.link_panel_user import LinkPanelUserUseCase
 from app.modules.subscriptions.usecases.list_active_plans import ListActivePlansUseCase
@@ -137,6 +140,7 @@ __all__ = [
     "GrantAddOnUseCase",
     "GrantSubscriptionUseCase",
     "HandleRemnawaveWebhookUseCase",
+    "LiftBlacklistSwitchOffsUseCase",
     "LiftSubscriptionHoldUseCase",
     "LinkPanelUserUseCase",
     "ListActivePlansUseCase",

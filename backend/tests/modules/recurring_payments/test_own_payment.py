@@ -25,6 +25,7 @@ from app.modules.recurring_payments.usecases import (
     GetOwnRecurringPaymentUseCase,
 )
 from app.modules.subscriptions.dto import HoldReason
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.users.dto import CreateUserDto
 from tests.fakes.recurring import ShippedRecurringTermsTexts
 from tests.modules.recurring_payments.harness import (
@@ -134,9 +135,10 @@ async def _hold(case, session, subscription_repository, uow) -> None:
             .where(Subscription.id == case.subscription.id)
             .values(status=SubscriptionStatus.DISABLED)
         )
-        await subscription_repository.set_hold(
+        await subscription_repository.add_switch_off(
             case.subscription.id,
-            held_at=datetime_now(),
+            SwitchOffSource.ADMIN,
+            now=datetime_now(),
             until=datetime_now() + timedelta(days=2),
             reason=HoldReason.TORRENT,
             comment=None,

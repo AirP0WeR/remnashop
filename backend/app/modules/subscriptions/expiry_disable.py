@@ -4,6 +4,7 @@ from typing import Final
 from app.core.enums import SubscriptionStatus
 from app.modules.settings import GraceSettingsDto
 from app.modules.subscriptions.dto import SubscriptionDto
+from app.modules.subscriptions.events import SwitchOffSource
 
 # a run that claimed and never finished (a crash, a panel that didn't answer): taken again
 CLAIM_STALE_AFTER: Final[timedelta] = timedelta(minutes=10)
@@ -22,7 +23,10 @@ def handled(subscription: SubscriptionDto, now: datetime) -> bool:
     marked = subscription.expiry_disable_handled_at
     if marked is None or marked < lapsed_at(subscription):
         return False
-    stale_claim = subscription.expiry_disabled_at is not None and marked < now - CLAIM_STALE_AFTER
+    stale_claim = (
+        subscription.switch_off(SwitchOffSource.EXPIRY) is not None
+        and marked < now - CLAIM_STALE_AFTER
+    )
     return not stale_claim
 
 

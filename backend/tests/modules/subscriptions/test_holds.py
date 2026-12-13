@@ -34,7 +34,7 @@ from app.modules.subscriptions.dto import (
     SetSubscriptionEnabledDto,
     SubscriptionDto,
 )
-from app.modules.subscriptions.events import SwitchOffSource
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
@@ -81,9 +81,10 @@ async def _held(
         status=status,
     )
     now = datetime_now()
-    return await subscription_repository.set_hold(
+    return await subscription_repository.add_switch_off(
         created.id,
-        held_at=now - timedelta(hours=1),
+        SwitchOffSource.ADMIN,
+        now=now - timedelta(hours=1),
         until=None if until_delta is None else now + until_delta,
         reason=HoldReason.TORRENT,
         comment="note",
@@ -99,7 +100,9 @@ async def test_set_and_clear_hold_round_trip(
     assert held.hold_reason is HoldReason.TORRENT
     assert held.hold_comment == "note"
 
-    cleared = await subscription_repository.clear_hold(held.id)
+    cleared = await subscription_repository.lift_switch_off(
+        held.id, SwitchOffSource.ADMIN, lifted_by=SwitchOffLiftedBy.ADMIN, now=datetime_now()
+    )
     assert not cleared.is_held
     assert cleared.held_at is None and cleared.hold_until is None
     assert cleared.hold_reason is None and cleared.hold_comment is None
@@ -1109,9 +1112,10 @@ async def test_renew_held_adds_days_and_stays_disabled(
     payload = _user_payload(user_id=7_201, username="rs_7201", expire_at=expire_at)
     payload["status"] = "DISABLED"
     remnawave_store[7_201] = payload
-    held = await subscription_repository.set_hold(
+    held = await subscription_repository.add_switch_off(
         target.id,
-        held_at=datetime_now(),
+        SwitchOffSource.ADMIN,
+        now=datetime_now(),
         until=datetime_now() + timedelta(days=2),
         reason=HoldReason.TORRENT,
         comment=None,
@@ -1195,9 +1199,10 @@ async def test_change_fulfilled_after_hold_carries_it_only_onto_disabled_row(
     payload["status"] = panel_status
     remnawave_store[7_202] = payload
     # placed after checkout, before the paid order is fulfilled
-    held = await subscription_repository.set_hold(
+    held = await subscription_repository.add_switch_off(
         target.id,
-        held_at=truncate_to_ms(datetime_now() - timedelta(hours=1)),
+        SwitchOffSource.ADMIN,
+        now=truncate_to_ms(datetime_now() - timedelta(hours=1)),
         until=truncate_to_ms(datetime_now() + timedelta(hours=2)),
         reason=HoldReason.TORRENT,
         comment="torrent seen",

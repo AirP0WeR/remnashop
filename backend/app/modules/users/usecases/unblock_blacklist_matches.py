@@ -38,11 +38,16 @@ class UnblockBlacklistMatchesUseCase(UseCase[UnblockBlacklistMatchesDto, int]):
                 )
             for email in manual_emails:
                 await self._blacklist_repository.remove_entry(BlacklistKind.EMAIL, email)
-            count = await self._user_blacklist.unblock_matching(
+            unblocked = await self._user_blacklist.unblock_matching(
                 *identities_of(origins), roles=BLACKLIST_MATCH_ROLES
             )
             await self._event_publisher.publish(
-                UsersBulkUnblockedEvent(actor=actor, count=count, ip_address=data.client_ip)
+                UsersBulkUnblockedEvent(
+                    actor=actor,
+                    count=len(unblocked),
+                    user_ids=unblocked,
+                    ip_address=data.client_ip,
+                )
             )
 
-        return count
+        return len(unblocked)

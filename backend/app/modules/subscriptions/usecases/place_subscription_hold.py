@@ -89,7 +89,7 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
         try:
             disabled = await self._remnawave_sdk.users.disable_user(subscription.remnawave_user_id)
         except Exception:
-            if not subscription.is_held:
+            if subscription.admin_hold is None:
                 with suppress(Exception):
                     async with self._uow:
                         await self._switch_offs.abandon(subscription.id, SwitchOffSource.ADMIN)
@@ -132,7 +132,7 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
             SubscriptionSwitchOffEvent(
                 actor=actor,
                 target=owner,
-                action="update" if subscription.is_held else "add",
+                action="update" if subscription.admin_hold is not None else "add",
                 source=SwitchOffSource.ADMIN,
                 subscription_id=subscription.id,
                 until=data.until.isoformat() if data.until is not None else None,

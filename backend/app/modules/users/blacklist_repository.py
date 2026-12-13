@@ -1,7 +1,7 @@
 from collections.abc import Sequence
-from typing import Optional, cast
+from typing import Optional
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_PAGE_SIZE
@@ -80,9 +80,9 @@ class UserBlacklistRepository:
 
     async def unblock_matching(
         self, telegram_ids: set[int], emails: set[str], *, roles: Sequence[Role]
-    ) -> int:
+    ) -> list[int]:
         if not telegram_ids and not emails:
-            return 0
+            return []
         stmt = (
             update(User)
             .where(
@@ -91,9 +91,9 @@ class UserBlacklistRepository:
                 identity_filter(telegram_ids, emails),
             )
             .values(is_blocked=False)
+            .returning(User.id)
         )
-        result = await self.session.execute(stmt)
-        return cast(CursorResult, result).rowcount
+        return list((await self.session.scalars(stmt)).all())
 
     async def matching_identities(
         self, telegram_ids: set[int], emails: set[str], *, roles: Sequence[Role]

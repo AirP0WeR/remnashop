@@ -561,7 +561,9 @@ class SubscriptionRepository:
         row.grace_ended_at = state.grace_ended_at
         row.grace_started_at = None
         await self.session.flush()
-        return await self.clear_hold(subscription_id)
+        return await self.lift_all_switch_offs(
+            subscription_id, lifted_by=SwitchOffLiftedBy.SUPERSEDED, now=datetime_now()
+        )
 
     async def _find_active_switch_off(
         self, subscription_id: int, source: SwitchOffSource
@@ -656,32 +658,6 @@ class SubscriptionRepository:
             order=until,
         )
 
-    async def set_hold(
-        self,
-        subscription_id: int,
-        *,
-        held_at: datetime,
-        until: Optional[datetime],
-        reason: HoldReason,
-        comment: Optional[str],
-    ) -> SubscriptionDto:
-        return await self.add_switch_off(
-            subscription_id,
-            SwitchOffSource.ADMIN,
-            now=held_at,
-            until=until,
-            reason=reason,
-            comment=comment,
-        )
-
-    async def clear_hold(self, subscription_id: int) -> SubscriptionDto:
-        return await self.lift_switch_off(
-            subscription_id,
-            SwitchOffSource.ADMIN,
-            lifted_by=SwitchOffLiftedBy.ADMIN,
-            now=datetime_now(),
-        )
-
     async def _flushed_dto(self, row: Subscription) -> SubscriptionDto:
         await self.session.flush()
         await self.session.refresh(row)
@@ -694,17 +670,6 @@ class SubscriptionRepository:
         row = await self._get_or_raise(subscription_id)
         setattr(row, column, value)
         await self.session.flush()
-
-    async def set_paused_by_channel_leave(self, subscription_id: int, paused: bool) -> None:
-        if paused:
-            await self.add_switch_off(subscription_id, SwitchOffSource.CHANNEL, now=datetime_now())
-        else:
-            await self.lift_switch_off(
-                subscription_id,
-                SwitchOffSource.CHANNEL,
-                lifted_by=SwitchOffLiftedBy.CHANNEL,
-                now=datetime_now(),
-            )
 
     async def set_url(self, subscription_id: int, url: str) -> SubscriptionDto:
         row = await self._get_or_raise(subscription_id)
@@ -884,23 +849,6 @@ class SubscriptionRepository:
             limit=limit,
             order=Subscription.expire_at,
         )
-
-    async def set_expiry_disabled_at(self, subscription_id: int, at: Optional[datetime]) -> None:
-        if at is None:
-            await self.lift_switch_off(
-                subscription_id,
-                SwitchOffSource.EXPIRY,
-                lifted_by=SwitchOffLiftedBy.ADMIN,
-                now=datetime_now(),
-            )
-            return
-        active = await self._find_active_switch_off(subscription_id, SwitchOffSource.EXPIRY)
-        if active is None:
-            await self.add_switch_off(subscription_id, SwitchOffSource.EXPIRY, now=at)
-            return
-        # a claim taken again: the run compares its own claim time with this one
-        active.created_at = at
-        await self._flushed_dto(await self._get_or_raise(subscription_id))
 
     async def set_expiry_disable_handled_at(
         self, subscription_id: int, at: Optional[datetime]

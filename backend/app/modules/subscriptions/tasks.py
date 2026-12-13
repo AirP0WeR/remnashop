@@ -24,6 +24,7 @@ from app.modules.subscriptions.usecases import (
     ApplyBlacklistSubscriptionActionUseCase,
     FulfillPurchaseUseCase,
     GrantAddOnUseCase,
+    LiftBlacklistSwitchOffsUseCase,
     ProcessRemnawaveWebhookUseCase,
     PruneIdempotencyKeysUseCase,
     RestoreDuePanelConfigsUseCase,
@@ -104,6 +105,14 @@ async def apply_blacklist_subscription_action_task(
     user_ids: list[int], use_case: FromDishka[ApplyBlacklistSubscriptionActionUseCase]
 ) -> None:
     await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=user_ids))
+
+
+@broker.task(retry_on_error=True, max_retries=3)
+@inject(patch_module=True)
+async def lift_blacklist_switch_offs_task(
+    user_id: int, use_case: FromDishka[LiftBlacklistSwitchOffsUseCase]
+) -> None:
+    await use_case.system(user_id)
 
 
 @broker.task

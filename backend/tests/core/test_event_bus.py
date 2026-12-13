@@ -81,7 +81,12 @@ from app.modules.transactions.events import (
 )
 from app.modules.transactions.tasks import notify_payment_waitlist_task
 from app.modules.users.dto import CabinetSignInMethod, UserDto
-from app.modules.users.events import CabinetUserRegisteredEvent, TelegramUserRegisteredEvent
+from app.modules.users.events import (
+    CabinetUserRegisteredEvent,
+    TelegramUserRegisteredEvent,
+    UserBlockChangedEvent,
+    UsersBulkUnblockedEvent,
+)
 from app.worker.subscribers import register_all_subscribers
 
 _USER = UserDto(id=1, login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
@@ -200,6 +205,8 @@ _REGISTERED_EVENTS: dict[str, BaseEvent] = {
         ReferralAttachedEvent(user=_USER, referrer_id=2, rewarded=True),
         AccessSettingsChangedEvent(actor=_USER, payments_reenabled=True),
         BlacklistReconciledEvent(blocked_user_ids=[1]),
+        UserBlockChangedEvent(actor=_USER, target=_TARGET, action="unblock"),
+        UsersBulkUnblockedEvent(actor=_USER, count=1, user_ids=[1]),
         AccountsMergedEvent(actor=_USER, target=_TARGET, source=_USER, choices={"name": "target"}),
         PromocodeDiscountExpiringEvent(
             user=_USER, promocode_id=1, code="SALE", percent=10, hours=24
