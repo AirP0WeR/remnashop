@@ -169,8 +169,6 @@ async def referrals_getter(
                 runner,
                 "frg-referral-one-time-link",
                 expires_at=format_datetime(links[-1].expires_at),
-                live=len(links),
-                max=max_links,
             )
         )
         if links

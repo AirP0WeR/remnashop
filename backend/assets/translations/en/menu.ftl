@@ -227,7 +227,7 @@ msg-referrals =
     • <b>Bonus days</b>: { $bonus_days }
     </blockquote>
 
-frg-referral-one-time-link = 🔗 This link is one-time: it brings one friend and works until { $expires_at }. Active links: { $live } of { $max }.
+frg-referral-one-time-link = 🔗 This link is one-time: it brings one friend and works until { $expires_at }.
 
 btn-subscriptions =
     .purchase = Buy a subscription
