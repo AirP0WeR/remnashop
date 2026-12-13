@@ -559,10 +559,7 @@ export function ReferralSettingsPage() {
             )}
             <div className={INNER_CARD_CLASS}>
               <div className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-                  <Gift className="size-4 text-primary" />
-                  {t("referrals.settings.invitee.title")}
-                </span>
+                <span className="text-sm font-medium text-foreground">{t("referrals.settings.invitee.title")}</span>
                 <Switch
                   checked={inviteeEnabled}
                   onChange={(next) => {
@@ -582,11 +579,23 @@ export function ReferralSettingsPage() {
                     name={(value) => t(`referrals.settings.rewardType.${value}`)}
                     describe={(value) => t(`referrals.settings.invitee.description.${value}`)}
                   />
-                  <div className="flex items-center justify-between gap-3">
-                    <label htmlFor="referrals-invitee" className={SWITCH_LABEL_CLASS}>
-                      {t("referrals.settings.invitee.amountLabel")}
-                      <FieldHint text={t("referrals.settings.invitee.hint")} />
-                    </label>
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-accent text-primary">
+                      <Gift className="size-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor="referrals-invitee" className={SWITCH_LABEL_CLASS}>
+                        {t("referrals.settings.invitee.amountLabel")}
+                        <FieldHint text={t("referrals.settings.invitee.hint")} />
+                      </label>
+                      <span className="block text-xs text-muted-foreground">
+                        {t("referrals.settings.levelGets")}{" "}
+                        <span className="font-medium text-primary">
+                          +{Number(inviteeRewardAmount) || 0}{" "}
+                          {t(`referrals.units.${inviteeRewardType}`, { count: Number(inviteeRewardAmount) || 0 })}
+                        </span>
+                      </span>
+                    </div>
                     <Input
                       className="w-28 shrink-0"
                       id="referrals-invitee"
