@@ -922,3 +922,121 @@ async def test_renew_held_adds_days_and_stays_disabled(
     assert renewed.is_held
     assert remnawave_store[7_201]["status"] == "DISABLED"
     assert "enable_user" not in panel.calls
+
+
+async def test_change_fulfilled_after_hold_keeps_it_on_new_row(
+    session: AsyncSession,
+    remnawave_sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plan = await plan_repository.create(
+        CreatePlanDto(
+            public_code="holdchange",
+            name="holdchange",
+            type=PlanType.BOTH,
+            traffic_limit=100,
+            device_limit=3,
+        )
+    )
+    expire_at = truncate_to_ms(datetime_now() + timedelta(days=5))
+    target = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=7_202,
+        remnawave_user_id=7_202,
+        status=SubscriptionStatus.DISABLED,
+        expire_at=expire_at,
+    )
+    payload = _user_payload(user_id=7_202, username="rs_7202", expire_at=expire_at)
+    payload["status"] = "DISABLED"
+    remnawave_store[7_202] = payload
+    # placed after checkout, before the paid order is fulfilled
+    held = await subscription_repository.set_hold(
+        target.id,
+        held_at=truncate_to_ms(datetime_now() - timedelta(hours=1)),
+        until=truncate_to_ms(datetime_now() + timedelta(hours=2)),
+        reason=HoldReason.TORRENT,
+        comment="torrent seen",
+    )
+    panel = _Panel(remnawave_sdk, monkeypatch)
+    lifecycle = SubscriptionLifecycleService(
+        subscription_repository, CreditSegmentRepository(session)
+    )
+    purchase = PurchaseSubscriptionUseCase(
+        subscription_repository,
+        make_eligibility(session),
+        remnawave_sdk,
+        uow,
+        event_publisher,
+        lifecycle,
+        PricingRepository(session),
+        PurchaseIdempotencyRepository(session),
+        user_repository,
+        AppConfig.get(),
+        SettingsRepository(session),
+        recurring_closer=make_recurring_lifecycle(session),
+    )
+    buyer = await user_repository.find_by_id(held.user_id)
+    assert buyer is not None
+
+    changed = await purchase(
+        buyer,
+        PurchaseSubscriptionDto(
+            user_id=held.user_id,
+            plan_snapshot=snapshot_from_plan(plan, price_paid=Decimal("299.00"), duration_days=30),
+            duration_days=30,
+            price_paid=Decimal("299.00"),
+            currency=Currency.RUB,
+            purchase_type=PurchaseType.CHANGE,
+            target_subscription_id=held.id,
+            idempotency_key=uuid4().hex,
+        ),
+    )
+
+    assert changed.id != held.id
+    assert changed.status is SubscriptionStatus.DISABLED
+    assert changed.held_at == held.held_at
+    assert changed.hold_until == held.hold_until
+    assert changed.hold_reason is HoldReason.TORRENT
+    assert changed.hold_comment == "torrent seen"
+    assert remnawave_store[7_202]["status"] == "DISABLED"
+    assert "enable_user" not in panel.calls
+    assert held.hold_until is not None
+    due = await subscription_repository.list_due_holds(held.hold_until, 10)
+    assert [s.id for s in due] == [changed.id]
+
+
+async def test_lift_in_grace_is_not_reported_as_expired(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_132,
+        status=SubscriptionStatus.EXPIRED,
+    )
+    await session.execute(
+        update(Subscription)
+        .where(Subscription.id == target.id)
+        .values(
+            expire_at=datetime_now() - timedelta(days=1),
+            grace_until=truncate_to_ms(datetime_now() + timedelta(days=2)),
+        )
+    )
+    await holds.place(OWNER, _hold(target.id))
+
+    await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    events = await _hold_events(session, target.id)
+    assert [e["expired"] for e in events] == [False, False]

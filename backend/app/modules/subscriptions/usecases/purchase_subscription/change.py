@@ -170,6 +170,7 @@ class ChangePurchase:
                         replaced_paid=old_paid,
                     )
                 )
+                updated = await self._carry_hold(locked_old, updated)
                 await self._record_credit(old, updated, data, term)
                 if data.idempotency_key is not None:
                     await self._idempotency.link(data.idempotency_key, updated.id, data.claim_token)
@@ -208,6 +209,18 @@ class ChangePurchase:
             f"({credit_days}d credit applied)"
         )
         return updated
+
+    async def _carry_hold(self, old: SubscriptionDto, new: SubscriptionDto) -> SubscriptionDto:
+        # a hold placed after checkout stays on: mark_deleted dropped it from old
+        if old.held_at is None or old.hold_reason is None:
+            return new
+        return await self._subscription_repository.set_hold(
+            new.id,
+            held_at=old.held_at,
+            until=old.hold_until,
+            reason=old.hold_reason,
+            comment=old.hold_comment,
+        )
 
     async def _past_switch_off(
         self, old: SubscriptionDto, locked_old: SubscriptionDto, panel_user: UpdateUserResponseDto
