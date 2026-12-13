@@ -569,7 +569,7 @@
       "arppu": "Per payer",
       "newPayers": "New payers",
       "conversion": "Paid within {{days}} days",
-      "conversionHint": "Share of users who registered {{days}}+ days before the period’s end and paid within {{days}} days of registering.",
+      "conversionHint": "Share of users who paid within {{days}} days of registering. Counts those registered in the same period shifted {{days}} days back, so each has the full {{days}} days.",
       "conversionCaption": "Of registered up to {{date}}",
       "churn": "Paid churn",
       "churnHint": "Share of paid subscribers active at the start of the period who did not renew by its end.",
@@ -1838,7 +1838,8 @@
         "CLOUDPAYMENTS": "Defaults to RUB.",
         "PAYPALYCH": "Must match the shop currency. Defaults to RUB.",
         "CISPAY": "USD means crypto (USDT) only. Defaults to RUB: the customer picks SBP, card or crypto on the cisPay page.",
-        "PAY_2328": "Defaults to RUB."
+        "PAY_2328": "Defaults to RUB.",
+        "PAYPEAR": "Defaults to RUB."
       },
       "apiUrlHints": {
         "HELEKET": "Defaults to https://api.heleket.com. If it is unreachable, enter https://api.heleket.hk."
@@ -2457,11 +2458,11 @@
         },
         "money": {
           "title": "Transactions",
-          "description": "Purchases, renewals, plan changes, refunds, manual issues and unissued orders"
+          "description": "Purchases, renewals, plan changes, refunds, manual issues, unissued orders and auto-renewal failures"
         },
         "infrastructure": {
           "title": "Infrastructure",
-          "description": "Node, panel and bot uptime, node traffic and hosting payments"
+          "description": "Node, panel and bot uptime, node traffic, hosting payments, server health, panel version and backup restores"
         },
         "customers": {
           "title": "Customers",
@@ -2857,7 +2858,7 @@
     },
     "rates": {
       "title": "Currency rates",
-      "description": "Conversion rates, rounding and minimum amounts per currency",
+      "description": "Conversion rates and price rounding per currency",
       "rateLabel": "Rate",
       "rateInvalid": "The rate must be greater than 0.",
       "roundingModeLabel": "Rounding",
@@ -3982,8 +3983,8 @@
       "availabilitySection": "Access",
       "availabilityHint": {
         "ALL": "Any user",
-        "NEW": "Never bought a paid subscription",
-        "EXISTING": "Bought a subscription before",
+        "NEW": "No subscription besides a trial",
+        "EXISTING": "Has at least one subscription besides a trial",
         "INVITED": "Came via a referral link",
         "ALLOWED": "Telegram IDs and emails from the list below",
         "LINK": "Hidden from the catalog, bought via a direct link"
@@ -4006,7 +4007,7 @@
       "limitLabel": "Discounted purchases per customer",
       "limitPlaceholder": "Unlimited",
       "limitHint": "Paid purchases of this plan since the start date, or ever without one; refunds don’t count",
-      "stackingHint": "Applies to every duration of the plan. A user’s own discount comes off after it: 1000 − 20% = 800, then 800 − 10% = 720.",
+      "stackingHint": "Applies to every duration of the plan. The customer’s discount — personal, promocode or loyalty, whichever is largest — comes off after it: 1000 − 20% = 800, then 800 − 10% = 720.",
       "saved": "Discount saved.",
       "error": "Failed to save the discount.",
       "badge": "−{{percent}}%",

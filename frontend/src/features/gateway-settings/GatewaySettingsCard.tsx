@@ -59,6 +59,7 @@ const CURRENCY_HINT_GATEWAYS = new Set([
   "PAYPALYCH",
   "CISPAY",
   "PAY_2328",
+  "PAYPEAR",
 ]);
 
 const API_URL_HINT_GATEWAYS = new Set(["HELEKET"]);
