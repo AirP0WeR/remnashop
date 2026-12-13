@@ -1,5 +1,6 @@
 import importlib
 from datetime import timedelta
+from decimal import Decimal
 from itertools import count
 from types import ModuleType
 from typing import Any, Final, Iterator, Optional
@@ -689,3 +690,92 @@ async def test_release_all_lifts_every_reason_and_turns_on(
 
     assert on.status is SubscriptionStatus.ACTIVE
     assert await _lifted_by(session, subscription.id) == {"CHANNEL": "ADMIN", "PANEL": "ADMIN"}
+
+
+@pytest.mark.parametrize(
+    ("source", "renewable"),
+    [
+        (SwitchOffSource.ADMIN, False),
+        (SwitchOffSource.BLACKLIST, False),
+        (SwitchOffSource.PANEL, False),
+        (SwitchOffSource.EXPIRY, True),
+    ],
+)
+async def test_refund_into_the_past_keeps_the_switch_off(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    source: SwitchOffSource,
+    renewable: bool,
+) -> None:
+    subscription = await _subscription(subscription_repository, user_repository)
+    await subscription_repository.add_switch_off(
+        subscription.id,
+        source,
+        now=datetime_now(),
+        reason=HoldReason.OTHER if source is SwitchOffSource.ADMIN else None,
+    )
+    days = (subscription.expire_at - datetime_now()).days + 2
+
+    async with uow:
+        refunded = await _lifecycle(subscription_repository).shorten_after_refund(
+            subscription.id,
+            days=days,
+            payment_key=None,
+            paid=Decimal(0),
+            unlimited=False,
+            now=datetime_now(),
+        )
+
+    assert refunded.status is SubscriptionStatus.DISABLED
+    assert _sources(refunded) == [source]
+    assert refunded.renewal_allowed is renewable
+    if source is SwitchOffSource.EXPIRY:
+        assert refunded.customer_status is SubscriptionStatus.EXPIRED
+
+
+async def test_release_keeps_a_hold_placed_again_meanwhile(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    subscription = await _on_panel(
+        subscription_repository, user_repository, remnawave_store, SubscriptionStatus.DISABLED
+    )
+    now = datetime_now()
+    await subscription_repository.add_switch_off(
+        subscription.id,
+        SwitchOffSource.ADMIN,
+        now=now,
+        until=now - timedelta(minutes=1),
+        reason=HoldReason.OTHER,
+    )
+    extended = now + timedelta(days=3)
+    enable_user = remnawave_sdk.users.enable_user
+
+    async def extended_meanwhile(user_id: int) -> Any:
+        response = await enable_user(user_id)
+        async with uow:
+            await subscription_repository.add_switch_off(
+                subscription.id,
+                SwitchOffSource.ADMIN,
+                now=datetime_now(),
+                until=extended,
+                reason=HoldReason.TORRENT,
+            )
+        return response
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", extended_meanwhile)
+
+    kept = await _switch_offs(subscription_repository, remnawave_sdk, uow).release(
+        subscription.id, SwitchOffSource.ADMIN, SwitchOffLiftedBy.TIMER
+    )
+
+    assert kept.status is SubscriptionStatus.DISABLED
+    hold = kept.admin_hold
+    assert hold is not None and hold.until == extended
+    assert remnawave_store[subscription.remnawave_user_id]["status"] == "DISABLED"
+    assert remnawave_store[subscription.remnawave_user_id]["droppedConnections"] == 1

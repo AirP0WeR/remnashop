@@ -159,7 +159,7 @@ async def test_sync_status_to_disabled_keeps_hold(
     assert result.is_held is True
 
 
-async def test_refund_ending_a_held_term_clears_hold(
+async def test_refund_ending_a_held_term_keeps_hold(
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     uow: UnitOfWork,
@@ -179,8 +179,8 @@ async def test_refund_ending_a_held_term_clears_hold(
             now=datetime_now(),
         )
 
-    assert result.status is SubscriptionStatus.EXPIRED
-    assert result.is_held is False
+    assert result.status is SubscriptionStatus.DISABLED
+    assert result.is_held is True
 
 
 async def test_mark_deleted_clears_hold(

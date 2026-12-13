@@ -10,6 +10,7 @@ from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.dto import (
     HoldReason,
     SubscriptionDto,
+    SwitchOffDto,
     SwitchOffLiftedBy,
     SwitchOffSource,
 )
@@ -91,17 +92,14 @@ class SwitchOffService:
     ) -> SubscriptionDto:
         async with self._uow:
             current = await self._subscription_repository.get_by_id_for_update(subscription_id)
-            lifting = {
-                off.source
-                for off in current.switch_offs
-                if sources is None or off.source in sources
-            }
-            if not lifting:
+            seen = [off for off in current.switch_offs if sources is None or off.source in sources]
+            if not seen:
                 return current
-            others = [off for off in current.switch_offs if off.source not in lifting]
-            if others or current.status is not SubscriptionStatus.DISABLED:
+            if len(seen) < len(current.switch_offs) or (
+                current.status is not SubscriptionStatus.DISABLED
+            ):
                 # nothing to turn on: another reason keeps it off, or the panel never was
-                return await self._lift(subscription_id, lifting, lifted_by)
+                return await self._lift(subscription_id, seen, lifted_by)
             grace = await self._settings_repository.get_grace_settings()
 
         # a refusal here leaves every reason in place
@@ -111,7 +109,11 @@ class SwitchOffService:
             locked = await self._subscription_repository.get_by_id_for_update(subscription_id)
             if locked.status is SubscriptionStatus.DELETED:
                 return locked
-            lifted = await self._lift(subscription_id, lifting, lifted_by)
+            # a reason put again meanwhile (new terms, new claim) is a new one: it stays
+            unchanged = [off for off in locked.switch_offs if off in seen]
+            lifted = (
+                await self._lift(subscription_id, unchanged, lifted_by) if unchanged else locked
+            )
             if not lifted.is_switched_off:
                 return await self._lifecycle_service.sync_status(
                     subscription_id, panel_status, lifted_by=lifted_by
@@ -123,11 +125,11 @@ class SwitchOffService:
         return lifted
 
     async def _lift(
-        self, subscription_id: int, sources: set[SwitchOffSource], lifted_by: SwitchOffLiftedBy
+        self, subscription_id: int, offs: list[SwitchOffDto], lifted_by: SwitchOffLiftedBy
     ) -> SubscriptionDto:
         now = datetime_now()
-        for source in sources:
+        for off in offs:
             lifted = await self._subscription_repository.lift_switch_off(
-                subscription_id, source, lifted_by=lifted_by, now=now
+                subscription_id, off.source, lifted_by=lifted_by, now=now
             )
         return lifted
