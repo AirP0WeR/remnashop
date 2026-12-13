@@ -618,7 +618,7 @@ ntf-referrals =
     .invalid-days = ❌ Send a whole number of days from 1 to { $max_days }.
     .code-reset = ✅ Your referral link has been updated. The old one will no longer work.
     .reset-cooldown = ⏳ You can update your referral link again in { $wait }.
-    .link-added = ✅ A new link is ready.
+    .link-added = ✅ Your referral link has been updated.
     .link-limit = ❌ You can’t have more active links. A new one appears once one of them is used or expires.
     .link-invalid = ⚠️ This invitation link is no longer valid: it was already used or has expired.
 
