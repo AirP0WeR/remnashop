@@ -33,24 +33,20 @@ from app.modules.subscriptions.dto import (
     PurchaseSubscriptionDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
-    SwitchOffSource,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import (
     EndGraceUseCase,
     EnterGraceUseCase,
-    LiftSubscriptionHoldUseCase,
-    PlaceSubscriptionHoldUseCase,
     ProcessRemnawaveWebhookUseCase,
     PublishPanelEventUseCase,
     PurchaseSubscriptionUseCase,
-    SetSubscriptionEnabledUseCase,
     SweepSubscriptionHoldsUseCase,
     SyncSubscriptionStatusUseCase,
     place_subscription_hold,
-    set_subscription_enabled,
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -60,6 +56,9 @@ from tests.fakes.remnawave_webhook import user_event_payload
 from tests.modules.subscriptions.factories import (
     create_subscription,
     make_eligibility,
+    make_lift_hold,
+    make_place_hold,
+    make_set_enabled,
     snapshot_from_plan,
 )
 
@@ -117,7 +116,7 @@ async def test_list_due_holds_skips_open_ended_future_and_deleted(
         text("UPDATE subscriptions SET status = 'DELETED' WHERE id = :id"), {"id": deleted.id}
     )
 
-    result = await subscription_repository.list_due_holds(datetime_now(), 10)
+    result = await subscription_repository.list_due_admin_holds(datetime_now(), 10)
 
     assert [s.id for s in result] == [due.id]
 
@@ -221,18 +220,9 @@ class _Holds:
         self.lifecycle = SubscriptionLifecycleService(
             subscriptions, CreditSegmentRepository(session)
         )
-        args = (
-            subscriptions,
-            UserRepository(session),
-            SettingsRepository(session),
-            sdk,
-            self.lifecycle,
-            publisher,
-            uow,
-        )
-        self.place = PlaceSubscriptionHoldUseCase(*args)
-        self.set_enabled = SetSubscriptionEnabledUseCase(*args)
-        self.lift = LiftSubscriptionHoldUseCase(*args)
+        self.place = make_place_hold(session, sdk, uow, publisher)
+        self.set_enabled = make_set_enabled(session, sdk, uow, publisher)
+        self.lift = make_lift_hold(session, sdk, uow, publisher)
         self.sweep = SweepSubscriptionHoldsUseCase(subscriptions, uow, self.lift)
 
 
@@ -289,12 +279,16 @@ def _hold(
     )
 
 
+def _sources(subscription: SubscriptionDto) -> list[SwitchOffSource]:
+    return sorted(off.source for off in subscription.switch_offs)
+
+
 async def _hold_events(session: AsyncSession, subscription_id: int) -> list[dict[str, Any]]:
     result = await session.scalars(
         select(EventOutboxEntry.payload)
         .where(
             EventOutboxEntry.payload["subscription_id"].as_integer() == subscription_id,
-            EventOutboxEntry.event_type == "SubscriptionHoldEvent",
+            EventOutboxEntry.event_type == "SubscriptionSwitchOffEvent",
         )
         .order_by(EventOutboxEntry.id)
     )
@@ -321,7 +315,7 @@ async def test_place_hold_disables_drops_connections_and_records(
     assert held.hold_reason is HoldReason.TORRENT
     assert held.hold_comment == "torrent seen"
     events = await _hold_events(session, target.id)
-    assert [e["action"] for e in events] == ["place"]
+    assert [e["action"] for e in events] == ["add"]
     assert events[0]["reason"] == "TORRENT"
 
 
@@ -348,11 +342,12 @@ async def test_place_hold_again_replaces_terms_without_panel_call(
     assert again.hold_until is None
     assert again.hold_reason is HoldReason.SHARING
     assert again.hold_comment is None
-    assert [e["action"] for e in await _hold_events(session, target.id)] == ["place", "update"]
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
 
 
-async def test_place_hold_refuses_disabled(
+async def test_place_hold_on_expiry_disabled_adds_reason_without_panel_call(
     holds: _Holds,
+    session: AsyncSession,
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     remnawave_sdk: RemnawaveSDK,
@@ -366,13 +361,17 @@ async def test_place_hold_refuses_disabled(
         7_103,
         status=SubscriptionStatus.DISABLED,
     )
+    await subscription_repository.add_switch_off(
+        target.id, SwitchOffSource.EXPIRY, now=datetime_now()
+    )
     panel = _Panel(remnawave_sdk, monkeypatch)
 
-    with pytest.raises(ValidationError) as error:
-        await holds.place(OWNER, _hold(target.id))
+    held = await holds.place(OWNER, _hold(target.id))
 
-    assert error.value.code is ErrorCode.SUBSCRIPTION_HOLD_NOT_ALLOWED
     assert panel.calls == []
+    assert held.status is SubscriptionStatus.DISABLED
+    assert _sources(held) == [SwitchOffSource.ADMIN, SwitchOffSource.EXPIRY]
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["add"]
 
 
 async def test_place_hold_on_limited(
@@ -439,8 +438,10 @@ async def test_place_hold_on_expired_in_grace(
     assert held.grace_until == grace_until
 
 
-async def test_place_hold_failure_after_panel_turns_panel_back_on(
+async def test_place_hold_claim_before_panel(
     holds: _Holds,
+    uow: UnitOfWork,
+    session: AsyncSession,
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     remnawave_sdk: RemnawaveSDK,
@@ -448,19 +449,57 @@ async def test_place_hold_failure_after_panel_turns_panel_back_on(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_106)
-    panel = _Panel(remnawave_sdk, monkeypatch)
+    disable_user = remnawave_sdk.users.disable_user
+    seen: list[list[str]] = []
 
-    async def broken(*args: Any, **kwargs: Any) -> SubscriptionDto:
-        raise RuntimeError("db down")
+    async def checks_the_claim(*args: Any) -> Any:
+        # the test session can't see another one's commits: no open transaction stands in
+        assert uow._depth == 0
+        rows = await session.scalars(
+            select(SubscriptionSwitchOff.source).where(
+                SubscriptionSwitchOff.subscription_id == target.id,
+                SubscriptionSwitchOff.lifted_at.is_(None),
+            )
+        )
+        seen.append(list(rows.all()))
+        return await disable_user(*args)
 
-    monkeypatch.setattr(subscription_repository.__class__, "set_hold", broken)
+    monkeypatch.setattr(remnawave_sdk.users, "disable_user", checks_the_claim)
+
+    await holds.place(OWNER, _hold(target.id))
+
+    assert seen == [["ADMIN"]]
+
+
+async def test_place_hold_panel_refusal_abandons_claim(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_123)
+
+    async def refused(*args: Any) -> Any:
+        raise RuntimeError("panel down")
+
+    monkeypatch.setattr(remnawave_sdk.users, "disable_user", refused)
 
     with pytest.raises(RuntimeError):
         await holds.place(OWNER, _hold(target.id))
 
-    assert panel.calls == ["disable_user", "enable_user"]
-    assert remnawave_store[7_106]["status"] == "ACTIVE"
-    assert not (await subscription_repository.get_by_id(target.id)).is_held
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.status is SubscriptionStatus.ACTIVE
+    assert after.switch_offs == []
+    lifted_by = await session.scalars(
+        select(SubscriptionSwitchOff.lifted_by).where(
+            SubscriptionSwitchOff.subscription_id == target.id
+        )
+    )
+    assert lifted_by.all() == ["SUPERSEDED"]
+    assert await _hold_events(session, target.id) == []
 
 
 async def test_place_hold_failure_leaves_panel_off_for_a_row_deleted_meanwhile(
@@ -540,33 +579,15 @@ async def test_stale_enabled_webhook_keeps_hold(
     assert after.is_held
 
 
-async def test_disable_on_held_clears_hold_without_panel_call(
+@pytest.mark.parametrize("held", [False, True])
+async def test_disable_route_places_silent_indefinite_hold(
     holds: _Holds,
+    session: AsyncSession,
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     remnawave_sdk: RemnawaveSDK,
     remnawave_store: FakeUserStore,
     monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_108)
-    await holds.place(OWNER, _hold(target.id))
-    panel = _Panel(remnawave_sdk, monkeypatch)
-
-    disabled = await holds.set_enabled(
-        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=False)
-    )
-
-    assert panel.calls == []
-    assert disabled.status is SubscriptionStatus.DISABLED
-    assert disabled.is_held is False
-
-
-@pytest.mark.parametrize("held", [False, True])
-async def test_disable_keeps_exactly_one_reason(
-    holds: _Holds,
-    subscription_repository: SubscriptionRepository,
-    user_repository: UserRepository,
-    remnawave_store: FakeUserStore,
     held: bool,
 ) -> None:
     target = await _on_panel(
@@ -574,13 +595,26 @@ async def test_disable_keeps_exactly_one_reason(
     )
     if held:
         await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
 
     disabled = await holds.set_enabled(
         OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=False)
     )
 
+    # already off for the first hold: only its terms change
+    assert panel.calls == ([] if held else ["disable_user"])
+    assert remnawave_store[7_120 + int(held)]["status"] == "DISABLED"
     assert disabled.status is SubscriptionStatus.DISABLED
-    assert [off.source for off in disabled.switch_offs] == [SwitchOffSource.PANEL]
+    [hold] = disabled.switch_offs
+    assert (hold.source, hold.until, hold.reason, hold.notify_customer) == (
+        SwitchOffSource.ADMIN,
+        None,
+        HoldReason.OTHER,
+        False,
+    )
+    events = await _hold_events(session, target.id)
+    assert events[-1]["action"] == ("update" if held else "add")
+    assert events[-1]["notify_customer"] is False
 
 
 async def test_place_hold_keeps_exactly_one_reason(
@@ -595,35 +629,6 @@ async def test_place_hold_keeps_exactly_one_reason(
 
     assert held.status is SubscriptionStatus.DISABLED
     assert [off.source for off in held.switch_offs] == [SwitchOffSource.ADMIN]
-
-
-async def test_disable_on_held_after_concurrent_lift_switches_panel_off(
-    holds: _Holds,
-    subscription_repository: SubscriptionRepository,
-    user_repository: UserRepository,
-    remnawave_sdk: RemnawaveSDK,
-    remnawave_store: FakeUserStore,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_110)
-    await holds.place(OWNER, _hold(target.id))
-    lock = set_subscription_enabled.lock_live_subscription
-
-    async def lifted_meanwhile(repository: SubscriptionRepository, subscription_id: int) -> Any:
-        monkeypatch.setattr(set_subscription_enabled, "lock_live_subscription", lock)
-        await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=subscription_id))
-        return await lock(repository, subscription_id)
-
-    monkeypatch.setattr(set_subscription_enabled, "lock_live_subscription", lifted_meanwhile)
-
-    disabled = await holds.set_enabled(
-        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=False)
-    )
-
-    assert disabled.status is SubscriptionStatus.DISABLED
-    assert disabled.is_held is False
-    assert remnawave_store[7_110]["status"] == "DISABLED"
-    assert remnawave_store[7_110]["droppedConnections"] == 2
 
 
 async def test_admin_lift_turns_on_and_clears(
@@ -646,7 +651,7 @@ async def test_admin_lift_turns_on_and_clears(
     assert lifted.status is SubscriptionStatus.ACTIVE
     assert lifted.is_held is False
     events = await _hold_events(session, target.id)
-    assert [e["action"] for e in events] == ["place", "lift"]
+    assert [e["action"] for e in events] == ["add", "lift"]
     assert events[1]["restored"] is True
     assert events[1]["expired"] is False
     assert events[1]["reason"] == "TORRENT"
@@ -711,7 +716,7 @@ async def test_timer_lift_skips_hold_not_due(
 
     assert panel.calls == []
     assert result.is_held
-    assert [e["action"] for e in await _hold_events(session, target.id)] == ["place"]
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["add"]
 
 
 async def _due(holds: _Holds, session: AsyncSession, subscription_id: int) -> None:
@@ -758,7 +763,7 @@ async def test_timer_lift_keeps_a_hold_extended_meanwhile(
     assert result.status is SubscriptionStatus.DISABLED
     assert result.is_held
     assert result.hold_until == extended.until
-    assert [e["action"] for e in await _hold_events(session, target.id)] == ["place", "update"]
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
 
 
 async def test_lift_for_blocked_customer_keeps_disabled(
@@ -782,8 +787,115 @@ async def test_lift_for_blocked_customer_keeps_disabled(
     assert lifted.status is SubscriptionStatus.DISABLED
     assert lifted.is_held is False
     events = await _hold_events(session, target.id)
-    assert [e["action"] for e in events] == ["place", "lift"]
+    assert [e["action"] for e in events] == ["add", "lift"]
     assert events[1]["restored"] is False
+
+
+async def test_lift_hold_keeps_panel_off_while_expiry_remains(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_124,
+        status=SubscriptionStatus.DISABLED,
+    )
+    await subscription_repository.add_switch_off(
+        target.id, SwitchOffSource.EXPIRY, now=datetime_now()
+    )
+    await holds.place(OWNER, _hold(target.id))
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert panel.calls == []
+    assert remnawave_store[7_124]["status"] == "DISABLED"
+    assert lifted.status is SubscriptionStatus.DISABLED
+    assert _sources(lifted) == [SwitchOffSource.EXPIRY]
+    events = await _hold_events(session, target.id)
+    assert [e["action"] for e in events] == ["add", "lift"]
+    assert events[1]["restored"] is False
+
+
+async def test_enable_lifts_every_reason(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_125,
+        status=SubscriptionStatus.DISABLED,
+    )
+    now = datetime_now()
+    await subscription_repository.add_switch_off(target.id, SwitchOffSource.EXPIRY, now=now)
+    await subscription_repository.add_switch_off(target.id, SwitchOffSource.PANEL, now=now)
+    await holds.place(OWNER, _hold(target.id))
+
+    enabled = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
+    )
+
+    assert remnawave_store[7_125]["status"] == "ACTIVE"
+    assert enabled.status is SubscriptionStatus.ACTIVE
+    assert enabled.switch_offs == []
+    assert enabled.expiry_disable_handled_at is not None
+
+
+async def test_enable_turns_on_a_disabled_row_without_reasons(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(
+        subscription_repository,
+        user_repository,
+        remnawave_store,
+        7_126,
+        status=SubscriptionStatus.DISABLED,
+    )
+
+    enabled = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
+    )
+
+    assert remnawave_store[7_126]["status"] == "ACTIVE"
+    assert enabled.status is SubscriptionStatus.ACTIVE
+    assert enabled.expiry_disable_handled_at is None
+
+
+async def test_enable_for_blocked_customer_keeps_disabled(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_127)
+    await holds.place(OWNER, _hold(target.id))
+    await user_repository.set_blocked(target.user_id, True)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    enabled = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
+    )
+
+    assert panel.calls == []
+    assert remnawave_store[7_127]["status"] == "DISABLED"
+    assert enabled.status is SubscriptionStatus.DISABLED
+    assert enabled.switch_offs == []
 
 
 async def test_lift_in_grace_restores_grace_config(
@@ -1034,7 +1146,7 @@ async def test_change_fulfilled_after_hold_carries_it_only_onto_disabled_row(
 
     assert changed.id != held.id
     assert held.hold_until is not None
-    due = await subscription_repository.list_due_holds(held.hold_until, 10)
+    due = await subscription_repository.list_due_admin_holds(held.hold_until, 10)
     if panel_status == "ACTIVE":
         assert changed.status is SubscriptionStatus.ACTIVE
         assert changed.is_held is False

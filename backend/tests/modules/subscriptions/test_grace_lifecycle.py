@@ -44,7 +44,6 @@ from app.modules.subscriptions.usecases import (
     ProcessRemnawaveWebhookUseCase,
     PublishPanelEventUseCase,
     RestoreDuePanelConfigsUseCase,
-    SetSubscriptionEnabledUseCase,
     SweepGraceUseCase,
     SyncSubscriptionStatusUseCase,
 )
@@ -52,7 +51,7 @@ from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.remnawave import FakeUserStore, _user_payload
 from tests.fakes.remnawave_webhook import sign_webhook, user_event_payload
-from tests.modules.subscriptions.factories import create_subscription
+from tests.modules.subscriptions.factories import create_subscription, make_set_enabled
 
 OWNER: Final[UserDto] = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 _GRACE_SQUAD: Final[UUID] = uuid4()
@@ -717,15 +716,7 @@ async def test_enable_in_grace_keeps_the_row_expired_on_the_grace_config(
     plan = await _paid_plan(plan_repository)
     before = await _expired(subscription_repository, user_repository, plan, remnawave_store, 94_101)
     assert await grace.enter.system(before.id)
-    toggle = SetSubscriptionEnabledUseCase(
-        subscription_repository,
-        user_repository,
-        settings_repository,
-        remnawave_sdk,
-        SubscriptionLifecycleService(subscription_repository, CreditSegmentRepository(session)),
-        event_publisher,
-        uow,
-    )
+    toggle = make_set_enabled(session, remnawave_sdk, uow, event_publisher)
 
     disabled = await toggle(
         OWNER, SetSubscriptionEnabledDto(subscription_id=before.id, enabled=False)

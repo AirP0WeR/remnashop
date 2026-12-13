@@ -37,6 +37,25 @@ class PanelSyncDirection(UpperStrEnum):
 StatusSyncSource: TypeAlias = Literal["admin_pull", "panel_sync", "webhook", "grace_sweep"]
 
 
+class SwitchOffSource(UpperStrEnum):
+    ADMIN = auto()
+    EXPIRY = auto()
+    CHANNEL = auto()
+    BLACKLIST = auto()
+    PANEL = auto()
+
+
+class SwitchOffLiftedBy(UpperStrEnum):
+    TIMER = auto()
+    ADMIN = auto()
+    PAYMENT = auto()
+    CHANNEL = auto()
+    UNBLOCK = auto()
+    PANEL = auto()
+    # the switch-off it stood for never reached the panel
+    SUPERSEDED = auto()
+
+
 @dataclass(frozen=True, kw_only=True)
 class SubscriptionPurchasedEvent(UserEvent):
     category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
@@ -297,14 +316,17 @@ class SubscriptionEditedEvent(ActorTargetEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SubscriptionHoldEvent(ActorTargetEvent):
+class SubscriptionSwitchOffEvent(ActorTargetEvent):
     category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
-    action: Literal["place", "update", "lift"]
+    action: Literal["add", "update", "lift"]
+    source: SwitchOffSource
     subscription_id: int
-    until: Optional[str]
-    reason: Optional[str]
-    comment: Optional[str]
-    # False: lifted without switching the panel back on (blocked customer)
+    until: Optional[str] = None
+    reason: Optional[str] = None
+    comment: Optional[str] = None
+    notify_customer: bool = True
+    lifted_by: Optional[SwitchOffLiftedBy] = None
+    # False: lifted with the panel left off (another reason, a blocked customer)
     restored: bool = True
     # lifted with the term already over: nothing to connect to until a renewal
     expired: bool = False

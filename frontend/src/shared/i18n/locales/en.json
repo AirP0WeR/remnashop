@@ -890,7 +890,7 @@
       "ReferralSettingsChangedEvent": "Referral settings changed",
       "SubscriptionEditedEvent": "Subscription edited by admin",
       "SubscriptionGrantedEvent": "Subscription granted",
-      "SubscriptionHoldEvent": "Subscription paused",
+      "SubscriptionSwitchOffEvent": "Subscription switched off",
       "SubscriptionExpiringEvent": "Subscription expiring",
       "SubscriptionExpiredEvent": "Subscription expired",
       "SubscriptionGraceStartedEvent": "Grace period started",
@@ -1139,10 +1139,10 @@
         "push_to_panel": "Subscription pushed to panel",
         "refund_rollback": "Subscription rolled back after refund"
       },
-      "SubscriptionHoldEvent": {
-        "place": "Subscription paused",
-        "update": "Subscription pause changed",
-        "lift": "Subscription pause lifted"
+      "SubscriptionSwitchOffEvent": {
+        "add": "Subscription switched off",
+        "update": "Subscription switch-off changed",
+        "lift": "Subscription switch-off lifted"
       },
       "TranslationChangedEvent": {
         "update": "Translations changed",
@@ -5367,7 +5367,6 @@
     "SUBSCRIPTION_DELETED": "The subscription has been deleted.",
     "SUBSCRIPTION_DISABLED": "This subscription is disabled.",
     "SUBSCRIPTION_EXPIRE_AT_IN_PAST": "The expiry date must be in the future.",
-    "SUBSCRIPTION_HOLD_NOT_ALLOWED": "This subscription can't be paused in its current state.",
     "SUBSCRIPTION_HOLD_UNTIL_INVALID": "Pick a pause end in the future, no more than a year ahead.",
     "TRIAL_NOT_RENEWABLE": "A trial can’t be renewed or changed. Buy a subscription instead.",
     "SUBSCRIPTION_LIMIT_REACHED": "The subscription limit is reached.",

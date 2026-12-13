@@ -7,7 +7,7 @@ from app.core.constants import TIME_1D, ZERO_AMOUNT
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, PurchaseType
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import NotFoundError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
@@ -50,11 +50,6 @@ class ChangeSubscriptionPlanUseCase(UseCase[ChangeSubscriptionPlanDto, Subscript
             old = await get_manageable_subscription(
                 self._subscription_repository, self._user_repository, actor, data.subscription_id
             )
-            # the new row would be off with no hold to lift it: lift or disable first
-            if old.is_held:
-                raise ValidationError(
-                    f"Subscription '{old.id}' is on hold", code=ErrorCode.SUBSCRIPTION_DISABLED
-                )
             owner = await self._user_repository.find_by_id(old.user_id)
             if owner is None:
                 raise NotFoundError(

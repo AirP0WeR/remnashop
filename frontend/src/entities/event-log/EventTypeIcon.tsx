@@ -141,7 +141,7 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   ReferralRewardReversedEvent: Undo2,
   SubscriptionAddOnGrantedEvent: PackagePlus,
   SubscriptionChangedEvent: ArrowLeftRight,
-  SubscriptionHoldEvent: Pause,
+  SubscriptionSwitchOffEvent: Pause,
   SubscriptionPurchasedEvent: ShoppingCart,
   SubscriptionRenewedEvent: CalendarClock,
   SubscriptionStatusSyncedEvent: RefreshCcw,

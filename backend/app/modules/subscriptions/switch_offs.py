@@ -7,13 +7,8 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.utils.time import datetime_now
 from app.modules.settings import SettingsRepository
-from app.modules.subscriptions.dto import (
-    HoldReason,
-    SubscriptionDto,
-    SwitchOffDto,
-    SwitchOffLiftedBy,
-    SwitchOffSource,
-)
+from app.modules.subscriptions.dto import HoldReason, SubscriptionDto, SwitchOffDto
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import drop_connections, turn_on
 from app.modules.subscriptions.repository import SubscriptionRepository
@@ -75,30 +70,40 @@ class SwitchOffService:
             )
 
     async def release(
-        self, subscription_id: int, source: SwitchOffSource, lifted_by: SwitchOffLiftedBy
+        self,
+        subscription_id: int,
+        source: SwitchOffSource,
+        lifted_by: SwitchOffLiftedBy,
+        *,
+        keep_panel_off: bool = False,
     ) -> SubscriptionDto:
-        return await self._release(subscription_id, {source}, lifted_by)
+        return await self._release(subscription_id, {source}, lifted_by, keep_panel_off)
 
     async def release_all(
-        self, subscription_id: int, lifted_by: SwitchOffLiftedBy
+        self, subscription_id: int, lifted_by: SwitchOffLiftedBy, *, keep_panel_off: bool = False
     ) -> SubscriptionDto:
-        return await self._release(subscription_id, None, lifted_by)
+        """Also turns on a DISABLED row left without a reason."""
+        return await self._release(subscription_id, None, lifted_by, keep_panel_off)
 
     async def _release(
         self,
         subscription_id: int,
         sources: Optional[set[SwitchOffSource]],
         lifted_by: SwitchOffLiftedBy,
+        keep_panel_off: bool,
     ) -> SubscriptionDto:
         async with self._uow:
             current = await self._subscription_repository.get_by_id_for_update(subscription_id)
             seen = [off for off in current.switch_offs if sources is None or off.source in sources]
-            if not seen:
+            bare = sources is None and current.status is SubscriptionStatus.DISABLED
+            if not seen and (not bare or keep_panel_off):
                 return current
-            if len(seen) < len(current.switch_offs) or (
-                current.status is not SubscriptionStatus.DISABLED
+            if (
+                keep_panel_off
+                or len(seen) < len(current.switch_offs)
+                or current.status is not SubscriptionStatus.DISABLED
             ):
-                # nothing to turn on: another reason keeps it off, or the panel never was
+                # nothing to turn on: another reason or the caller keeps it off, or it never was
                 return await self._lift(subscription_id, seen, lifted_by)
             grace = await self._settings_repository.get_grace_settings()
 

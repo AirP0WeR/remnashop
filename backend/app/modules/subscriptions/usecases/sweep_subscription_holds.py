@@ -29,7 +29,7 @@ class SweepSubscriptionHoldsUseCase(UseCase[None, None]):
 
     async def _execute(self, actor: Actor, data: None) -> None:
         async with self._uow:
-            due = await self._subscription_repository.list_due_holds(datetime_now(), _BATCH)
+            due = await self._subscription_repository.list_due_admin_holds(datetime_now(), _BATCH)
 
         for subscription in due:
             try:

@@ -154,6 +154,7 @@ class PlaceSubscriptionHoldRequest(BaseModel):
     until: Optional[AwareDatetime] = None
     reason: HoldReason
     comment: Optional[str] = Field(None, max_length=500)
+    notify_customer: bool = True
 
 
 class ChangeSubscriptionPlanRequest(BaseModel):

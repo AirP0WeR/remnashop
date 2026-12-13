@@ -9,13 +9,8 @@ from app.core.utils.time import datetime_now
 from app.modules.subscriptions.credit import traffic_pace
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.domain import SubscriptionState
-from app.modules.subscriptions.dto import (
-    CreateCreditSegmentDto,
-    CreditSegmentDto,
-    SubscriptionDto,
-    SwitchOffLiftedBy,
-    SwitchOffSource,
-)
+from app.modules.subscriptions.dto import CreateCreditSegmentDto, CreditSegmentDto, SubscriptionDto
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.unlimited import is_unlimited_expiry
 

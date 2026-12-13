@@ -41,8 +41,8 @@ from app.modules.subscriptions.dto import (
     HoldReason,
     PurchaseSubscriptionDto,
     SubscriptionDto,
-    SwitchOffSource,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import PurchaseSubscriptionUseCase

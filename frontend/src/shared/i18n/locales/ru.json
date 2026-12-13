@@ -966,7 +966,7 @@
       "ReferralSettingsChangedEvent": "Настройки рефералов изменены",
       "SubscriptionEditedEvent": "Подписка изменена администратором",
       "SubscriptionGrantedEvent": "Подписка выдана",
-      "SubscriptionHoldEvent": "Подписка приостановлена",
+      "SubscriptionSwitchOffEvent": "Подписка выключена",
       "SubscriptionExpiringEvent": "Подписка скоро истечёт",
       "SubscriptionExpiredEvent": "Подписка истекла",
       "SubscriptionGraceStartedEvent": "Начался грейс-период",
@@ -1217,10 +1217,10 @@
         "push_to_panel": "Подписка отправлена в панель",
         "refund_rollback": "Подписка откачена после возврата"
       },
-      "SubscriptionHoldEvent": {
-        "place": "Подписка приостановлена",
-        "update": "Пауза подписки изменена",
-        "lift": "Пауза подписки снята"
+      "SubscriptionSwitchOffEvent": {
+        "add": "Подписка выключена",
+        "update": "Выключение подписки изменено",
+        "lift": "Выключение подписки снято"
       },
       "TranslationChangedEvent": {
         "update": "Переводы изменены",
@@ -5501,7 +5501,6 @@
     "SUBSCRIPTION_DELETED": "Подписка удалена.",
     "SUBSCRIPTION_DISABLED": "Подписка отключена.",
     "SUBSCRIPTION_EXPIRE_AT_IN_PAST": "Дата окончания должна быть в будущем.",
-    "SUBSCRIPTION_HOLD_NOT_ALLOWED": "Эту подписку сейчас нельзя приостановить.",
     "SUBSCRIPTION_HOLD_UNTIL_INVALID": "Выберите конец паузы в будущем, не дальше чем через год.",
     "TRIAL_NOT_RENEWABLE": "Пробный период нельзя продлить или сменить тариф. Купите подписку.",
     "SUBSCRIPTION_LIMIT_REACHED": "Достигнут лимит подписок.",

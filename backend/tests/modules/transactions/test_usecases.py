@@ -84,7 +84,8 @@ from app.modules.settings.dto import (
 )
 from app.modules.settings.repository import SettingsRepository
 from app.modules.subscriptions import SubscriptionRepository
-from app.modules.subscriptions.dto import CreateSubscriptionDto, HoldReason, SwitchOffSource
+from app.modules.subscriptions.dto import CreateSubscriptionDto, HoldReason
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.trial_captcha import TrialCaptcha
 from app.modules.subscriptions.usecases.purchase_subscription import STALE_CLAIM_AFTER

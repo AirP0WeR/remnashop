@@ -43,11 +43,10 @@ from app.modules.subscriptions.dto import (
     SubscriptionDto,
     SubscriptionSort,
     SwitchOffDto,
-    SwitchOffLiftedBy,
-    SwitchOffSource,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.paid import is_paid_subscription
 
 # pg_advisory_xact_lock namespace key, paired with a user_id (keys in
@@ -682,9 +681,6 @@ class SubscriptionRepository:
             lifted_by=SwitchOffLiftedBy.ADMIN,
             now=datetime_now(),
         )
-
-    async def list_due_holds(self, now: datetime, limit: int) -> list[SubscriptionDto]:
-        return await self.list_due_admin_holds(now, limit)
 
     async def _flushed_dto(self, row: Subscription) -> SubscriptionDto:
         await self.session.flush()

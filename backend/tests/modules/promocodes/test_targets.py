@@ -20,12 +20,8 @@ from app.modules.promocodes.targets import PromocodeTargets, reward_takes_effect
 from app.modules.promocodes.usecases import ListPromocodeTargetsUseCase
 from app.modules.referrals import ReferralRepository
 from app.modules.subscriptions import PanelTrafficUsage
-from app.modules.subscriptions.dto import (
-    CreateSubscriptionDto,
-    SubscriptionDto,
-    SwitchOffDto,
-    SwitchOffSource,
-)
+from app.modules.subscriptions.dto import CreateSubscriptionDto, SubscriptionDto, SwitchOffDto
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto

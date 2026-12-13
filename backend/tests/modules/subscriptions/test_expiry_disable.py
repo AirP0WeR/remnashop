@@ -34,8 +34,8 @@ from app.modules.subscriptions.dto import (
     SetSubscriptionEnabledDto,
     SubscriptionDto,
     SwitchOffDto,
-    SwitchOffSource,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.expiry_disable import (
     CLAIM_STALE_AFTER,
     disable_due,
@@ -50,7 +50,6 @@ from app.modules.subscriptions.usecases import (
     DisableExpiredSubscriptionUseCase,
     PurchaseSubscriptionUseCase,
     RestoreDuePanelConfigsUseCase,
-    SetSubscriptionEnabledUseCase,
     SweepExpiryDisableUseCase,
     WarnOfExpiryDisableUseCase,
 )
@@ -62,6 +61,7 @@ from tests.modules.subscriptions.factories import (
     create_subscription,
     make_eligibility,
     make_plan_snapshot,
+    make_set_enabled,
     snapshot_from_plan,
 )
 
@@ -214,15 +214,7 @@ class _Rule:
             settings,
             recurring_closer=make_recurring_lifecycle(session),
         )
-        self.set_enabled = SetSubscriptionEnabledUseCase(
-            subscriptions,
-            UserRepository(session),
-            settings,
-            sdk,
-            self.lifecycle,
-            publisher,
-            uow,
-        )
+        self.set_enabled = make_set_enabled(session, sdk, uow, publisher)
 
 
 @pytest.fixture

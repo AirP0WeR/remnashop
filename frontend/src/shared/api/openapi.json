@@ -8279,7 +8279,6 @@
           "SUBSCRIPTION_DELETED",
           "SUBSCRIPTION_DISABLED",
           "SUBSCRIPTION_EXPIRE_AT_IN_PAST",
-          "SUBSCRIPTION_HOLD_NOT_ALLOWED",
           "SUBSCRIPTION_HOLD_UNTIL_INVALID",
           "SUBSCRIPTION_LIMIT_REACHED",
           "SUBSCRIPTION_MISSING_IN_PANEL",
@@ -13518,6 +13517,11 @@
               }
             ],
             "title": "Comment"
+          },
+          "notify_customer": {
+            "default": true,
+            "title": "Notify Customer",
+            "type": "boolean"
           },
           "reason": {
             "$ref": "#/components/schemas/HoldReason"

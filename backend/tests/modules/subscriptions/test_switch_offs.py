@@ -19,13 +19,8 @@ from app.core.enums import SubscriptionStatus
 from app.core.utils.time import datetime_now
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
-from app.modules.subscriptions.dto import (
-    HoldReason,
-    SubscriptionDto,
-    SwitchOffDto,
-    SwitchOffLiftedBy,
-    SwitchOffSource,
-)
+from app.modules.subscriptions.dto import HoldReason, SubscriptionDto, SwitchOffDto
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.switch_offs import SwitchOffService

@@ -25,7 +25,11 @@ from app.core.enums import (
 )
 from app.core.utils.time import datetime_now
 from app.modules.plans import PlanDto
-from app.modules.subscriptions.events import PanelSyncDirection, StatusSyncSource
+from app.modules.subscriptions.events import (
+    PanelSyncDirection,
+    StatusSyncSource,
+    SwitchOffSource,
+)
 from app.modules.subscriptions.unlimited import is_unlimited_expiry
 from app.modules.users import UserDto
 
@@ -203,25 +207,6 @@ class HoldReason(UpperStrEnum):
     ABUSE = auto()
     PAYMENT_REVIEW = auto()
     OTHER = auto()
-
-
-class SwitchOffSource(UpperStrEnum):
-    ADMIN = auto()
-    EXPIRY = auto()
-    CHANNEL = auto()
-    BLACKLIST = auto()
-    PANEL = auto()
-
-
-class SwitchOffLiftedBy(UpperStrEnum):
-    TIMER = auto()
-    ADMIN = auto()
-    PAYMENT = auto()
-    CHANNEL = auto()
-    UNBLOCK = auto()
-    PANEL = auto()
-    # the switch-off it stood for never reached the panel
-    SUPERSEDED = auto()
 
 
 class SwitchOffDto(BaseDto):
@@ -860,6 +845,7 @@ class PlaceSubscriptionHoldDto:
     until: Optional[datetime]
     reason: HoldReason
     comment: Optional[str]
+    notify_customer: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)

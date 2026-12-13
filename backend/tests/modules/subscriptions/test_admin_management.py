@@ -58,13 +58,14 @@ from app.modules.subscriptions.dto import (
     GrantSubscriptionDto,
     HoldReason,
     ListSubscriptionsDto,
+    PlaceSubscriptionHoldDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
     SubscriptionSquadsDto,
-    SwitchOffSource,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
@@ -97,7 +98,12 @@ from app.modules.users.repository import UserRepository
 from tests.fakes.recurring import make_recurring_lifecycle
 from tests.fakes.remnawave import FakeHwidStore, FakeUserStore
 from tests.modules.settings.factories import SHOP_SETTINGS_FIELDS
-from tests.modules.subscriptions.factories import add_paid_term, make_eligibility
+from tests.modules.subscriptions.factories import (
+    add_paid_term,
+    make_eligibility,
+    make_place_hold,
+    make_set_enabled,
+)
 
 OWNER = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
@@ -302,42 +308,35 @@ async def test_change_plan_keeping_expiry(
     assert "SubscriptionChangedEvent" not in events
 
 
-async def test_change_plan_refuses_held_subscription(
+async def test_change_plan_carries_hold(
     session: AsyncSession,
     grant_use_case: GrantSubscriptionUseCase,
     change_plan_use_case: ChangeSubscriptionPlanUseCase,
     user_repository: UserRepository,
     plan_repository: PlanRepository,
-    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
     remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
     uow: UnitOfWork,
 ) -> None:
     old = await _granted(grant_use_case, user_repository, plan_repository, 9402, "held-a")
     new_plan = await _plan(plan_repository, "held-b")
-    async with uow:
-        await session.execute(
-            update(Subscription)
-            .where(Subscription.id == old.id)
-            .values(status=SubscriptionStatus.DISABLED)
-        )
-        await subscription_repository.set_hold(
-            old.id, held_at=datetime_now(), until=None, reason=HoldReason.TORRENT, comment=None
-        )
-    panel_before = dict(remnawave_store[old.remnawave_user_id])
+    await make_place_hold(session, remnawave_sdk, uow, event_publisher)(
+        OWNER,
+        PlaceSubscriptionHoldDto(
+            subscription_id=old.id, until=None, reason=HoldReason.TORRENT, comment=None
+        ),
+    )
 
-    with pytest.raises(ValidationError) as error:
-        await change_plan_use_case(
-            OWNER,
-            ChangeSubscriptionPlanDto(
-                subscription_id=old.id, plan_id=new_plan.id, duration_days=None
-            ),
-        )
+    changed = await change_plan_use_case(
+        OWNER,
+        ChangeSubscriptionPlanDto(subscription_id=old.id, plan_id=new_plan.id, duration_days=None),
+    )
 
-    assert error.value.code is ErrorCode.SUBSCRIPTION_DISABLED
-    row = await subscription_repository.get_by_id(old.id)
-    assert row.status is SubscriptionStatus.DISABLED
-    assert row.is_held
-    assert remnawave_store[old.remnawave_user_id] == panel_before
+    assert changed.id != old.id
+    assert changed.status is SubscriptionStatus.DISABLED
+    assert changed.hold_reason is HoldReason.TORRENT
+    assert remnawave_store[old.remnawave_user_id]["status"] == "DISABLED"
 
 
 async def test_admin_change_keeping_unlimited_expiry_snapshots_zero_days(
@@ -449,17 +448,7 @@ def _set_enabled(
     event_publisher: EventPublisher,
     uow: UnitOfWork,
 ) -> SetSubscriptionEnabledUseCase:
-    return SetSubscriptionEnabledUseCase(
-        subscription_repository,
-        UserRepository(subscription_repository.session),
-        SettingsRepository(subscription_repository.session),
-        remnawave_sdk,
-        SubscriptionLifecycleService(
-            subscription_repository, CreditSegmentRepository(subscription_repository.session)
-        ),
-        event_publisher,
-        uow,
-    )
+    return make_set_enabled(subscription_repository.session, remnawave_sdk, uow, event_publisher)
 
 
 async def test_disable_then_enable(
@@ -1649,8 +1638,8 @@ async def test_blacklist_disable_supersedes_hold(
 
     row = await subscription_repository.get_by_id(granted.id)
     assert row.status is SubscriptionStatus.DISABLED
-    assert not row.is_held
-    assert await subscription_repository.list_due_holds(datetime_now(), 10) == []
+    assert row.hold_until is None
+    assert await subscription_repository.list_due_admin_holds(datetime_now(), 10) == []
 
 
 async def test_blacklist_action_spares_a_customer_unblocked_since(

@@ -61,12 +61,14 @@ from app.modules.subscriptions.events import (
     SubscriptionExpiryDisableWarningEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
-    SubscriptionHoldEvent,
     SubscriptionNotConnectedEvent,
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
+    SwitchOffLiftedBy,
+    SwitchOffSource,
     TorrentBlockerReportEvent,
 )
 from app.modules.subscriptions.tasks import apply_blacklist_subscription_action_task
@@ -179,14 +181,17 @@ _REGISTERED_EVENTS: dict[str, BaseEvent] = {
         SubscriptionGrantedEvent(
             actor=_USER, target=_TARGET, subscription_id=1, plan_id=1, duration_days=30
         ),
-        SubscriptionHoldEvent(
+        SubscriptionSwitchOffEvent(
             actor=_USER,
             target=_TARGET,
-            action="place",
+            action="lift",
+            source=SwitchOffSource.ADMIN,
             subscription_id=1,
             until=None,
             reason="TORRENT",
             comment=None,
+            notify_customer=False,
+            lifted_by=SwitchOffLiftedBy.TIMER,
         ),
         ReferralRewardIssuedEvent(
             user=_USER, level=1, reward_type=ReferralRewardType.EXTRA_DAYS, amount="7"

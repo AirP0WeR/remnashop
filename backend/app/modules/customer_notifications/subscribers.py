@@ -36,12 +36,13 @@ from app.modules.subscriptions import (
     SubscriptionExpiryDisableWarningEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
-    SubscriptionHoldEvent,
     SubscriptionNotConnectedEvent,
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
+    SwitchOffSource,
     TorrentBlockerReportEvent,
     is_unlimited_expiry,
 )
@@ -233,8 +234,11 @@ def _torrent_cooldown_until(event: TorrentBlockerReportEvent, now: datetime) -> 
     return event.blocked_until
 
 
-async def _on_hold(event: SubscriptionHoldEvent, entry: StoredEvent) -> None:
-    # lifted on a blocked customer: nothing was switched back on
+async def _on_switch_off(event: SubscriptionSwitchOffEvent, entry: StoredEvent) -> None:
+    # the other sources tell the customer through their own events
+    if event.source is not SwitchOffSource.ADMIN or not event.notify_customer:
+        return
+    # lifted with the panel left off: nothing came back on
     if event.action == "lift" and not event.restored:
         return
     await _notify(
@@ -346,7 +350,7 @@ def register_subscribers(bus: EventBus) -> None:
     bus.subscribe(SubscriptionNotConnectedEvent, _on_hours)
     bus.subscribe(SubscriptionExpiredAgoEvent, _on_hours)
     bus.subscribe(TorrentBlockerReportEvent, _on_torrent)
-    bus.subscribe(SubscriptionHoldEvent, _on_hold)
+    bus.subscribe(SubscriptionSwitchOffEvent, _on_switch_off)
     bus.subscribe(CabinetNewDeviceSignInEvent, _on_new_device)
     bus.subscribe(AccountsMergedEvent, _on_accounts_merged)
     bus.subscribe(ReferralRewardIssuedEvent, _on_reward)

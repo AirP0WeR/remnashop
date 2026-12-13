@@ -40,6 +40,8 @@ _COMPANIONS = frozenset(
         "PreviewBroadcastAudienceUseCase",
         "PreviewBroadcastEmailUseCase",
         "PreviewPricingChangeUseCase",
+        # the disable route's indefinite hold
+        "PlaceSilentHoldUseCase",
     }
 )
 

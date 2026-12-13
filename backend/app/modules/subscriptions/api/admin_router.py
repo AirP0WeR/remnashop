@@ -462,6 +462,7 @@ async def hold_subscription(
             until=payload.until,
             reason=payload.reason,
             comment=payload.comment,
+            notify_customer=payload.notify_customer,
         ),
     )
     return SubscriptionResponse.model_validate(subscription, from_attributes=True)
