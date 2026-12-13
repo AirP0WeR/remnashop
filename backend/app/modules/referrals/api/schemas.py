@@ -7,6 +7,7 @@ from pydantic import AliasPath, BaseModel, Field
 from app.core.dto import ResponseModel
 from app.core.enums import (
     Currency,
+    InviteeRewardTrigger,
     ReferralAccrualStrategy,
     ReferralLinkMode,
     ReferralRewardStrategy,
@@ -35,6 +36,7 @@ class ReferralSettingsResponse(ResponseModel):
     unlimited_reward_days: int
     invitee_reward_type: ReferralRewardType
     invitee_reward_amount: int
+    invitee_reward_trigger: InviteeRewardTrigger
     link_mode: ReferralLinkMode
     invite_ttl_hours: int
     invite_max_active: int
@@ -52,6 +54,7 @@ class UpdateReferralSettingsRequest(BaseModel):
     unlimited_reward_days: Optional[int] = Field(default=None, ge=1, le=MAX_BONUS_DAYS)
     invitee_reward_type: Optional[ReferralRewardType] = None
     invitee_reward_amount: Optional[int] = Field(default=None, ge=0, le=MAX_BONUS_DAYS)
+    invitee_reward_trigger: Optional[InviteeRewardTrigger] = None
     link_mode: Optional[ReferralLinkMode] = None
     invite_ttl_hours: Optional[int] = Field(default=None, ge=1, le=MAX_INVITE_TTL_HOURS)
     invite_max_active: Optional[int] = Field(default=None, ge=1, le=MAX_INVITE_MAX_ACTIVE)
@@ -107,6 +110,7 @@ class ReferralProgramResponse(ResponseModel):
     reward_amounts: dict[int, Decimal]
     invitee_reward_type: ReferralRewardType
     invitee_reward_amount: int
+    invitee_reward_trigger: InviteeRewardTrigger
     accrual_strategy: ReferralAccrualStrategy
     max_level: int
 

@@ -2977,6 +2977,11 @@ export interface components {
             user: components["schemas"]["ReferralUserResponse"] | null;
             via: components["schemas"]["ReferralUserResponse"] | null;
         };
+        /**
+         * InviteeRewardTrigger
+         * @enum {string}
+         */
+        InviteeRewardTrigger: "REGISTRATION" | "FIRST_PURCHASE";
         /** LegalAcceptanceResponse */
         LegalAcceptanceResponse: {
             /**
@@ -5087,6 +5092,7 @@ export interface components {
             invite_max_active: number;
             /** Invitee Reward Amount */
             invitee_reward_amount: number;
+            invitee_reward_trigger: components["schemas"]["InviteeRewardTrigger"];
             invitee_reward_type: components["schemas"]["ReferralRewardType"];
             link_mode: components["schemas"]["ReferralLinkMode"];
             /** Max Level */
@@ -5151,6 +5157,7 @@ export interface components {
             invite_ttl_hours: number;
             /** Invitee Reward Amount */
             invitee_reward_amount: number;
+            invitee_reward_trigger: components["schemas"]["InviteeRewardTrigger"];
             invitee_reward_type: components["schemas"]["ReferralRewardType"];
             link_mode: components["schemas"]["ReferralLinkMode"];
             /** Max Level */
@@ -6880,6 +6887,7 @@ export interface components {
             invite_ttl_hours?: number | null;
             /** Invitee Reward Amount */
             invitee_reward_amount?: number | null;
+            invitee_reward_trigger?: components["schemas"]["InviteeRewardTrigger"] | null;
             invitee_reward_type?: components["schemas"]["ReferralRewardType"] | null;
             link_mode?: components["schemas"]["ReferralLinkMode"] | null;
             /** Max Level */

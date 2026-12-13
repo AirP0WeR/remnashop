@@ -259,7 +259,10 @@ msg-referrals-about =
     <blockquote>
     { $invitee_reward_amount ->
         [0] И закрепляется за вами.
-       *[other] И сразу получает +{ $invitee_reward_amount } { $invitee_reward_type ->
+       *[other] { $invitee_reward_trigger ->
+            [FIRST_PURCHASE] И после первой покупки получает
+           *[REGISTRATION] И сразу получает
+        } +{ $invitee_reward_amount } { $invitee_reward_type ->
             [POINTS] { $invitee_reward_amount ->
                 [one] балл
                 [few] балла

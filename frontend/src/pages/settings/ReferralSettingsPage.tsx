@@ -10,7 +10,9 @@ import {
   Percent,
   Repeat,
   Share2,
+  ShoppingBag,
   Ticket,
+  UserPlus,
 } from "lucide-react";
 import { useState, type ComponentType, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +22,7 @@ import {
   resetReferralSettings,
   type ReferralAccrualStrategy,
   type ReferralLevel,
+  type InviteeRewardTrigger,
   type ReferralLinkMode,
   type ReferralRewardAmounts,
   type ReferralRewardStrategy,
@@ -70,6 +73,10 @@ const ACCRUAL_OPTIONS: { value: ReferralAccrualStrategy; icon: IconType }[] = [
 const REWARD_TYPE_OPTIONS: { value: ReferralRewardType; icon: IconType }[] = [
   { value: "EXTRA_DAYS", icon: CalendarDays },
   { value: "POINTS", icon: Coins },
+];
+const INVITEE_TRIGGER_OPTIONS: { value: InviteeRewardTrigger; icon: IconType }[] = [
+  { value: "REGISTRATION", icon: UserPlus },
+  { value: "FIRST_PURCHASE", icon: ShoppingBag },
 ];
 const LINK_MODE_OPTIONS: { value: ReferralLinkMode; icon: IconType }[] = [
   { value: "PERMANENT", icon: Link2 },
@@ -141,6 +148,7 @@ export function ReferralSettingsPage() {
   const [daysRequirePaid, setDaysRequirePaid] = useState(true);
   const [unlimitedRewardDays, setUnlimitedRewardDays] = useState("365");
   const [inviteeRewardType, setInviteeRewardType] = useState<ReferralRewardType>("EXTRA_DAYS");
+  const [inviteeRewardTrigger, setInviteeRewardTrigger] = useState<InviteeRewardTrigger>("REGISTRATION");
   const [inviteeRewardAmount, setInviteeRewardAmount] = useState("0");
   const [inviteeEnabled, setInviteeEnabled] = useState(false);
   const [linkMode, setLinkMode] = useState<ReferralLinkMode>("PERMANENT");
@@ -167,6 +175,7 @@ export function ReferralSettingsPage() {
     setDaysRequirePaid(settings.days_require_paid_subscription);
     setUnlimitedRewardDays(String(settings.unlimited_reward_days));
     setInviteeRewardType(settings.invitee_reward_type);
+    setInviteeRewardTrigger(settings.invitee_reward_trigger);
     setInviteeRewardAmount(String(settings.invitee_reward_amount));
     setInviteeEnabled(settings.invitee_reward_amount > 0);
     setLinkMode(settings.link_mode);
@@ -191,6 +200,7 @@ export function ReferralSettingsPage() {
         days_require_paid_subscription: daysRequirePaid,
         unlimited_reward_days: Number(unlimitedRewardDays),
         invitee_reward_type: inviteeRewardType,
+        invitee_reward_trigger: inviteeRewardTrigger,
         invitee_reward_amount: inviteeEnabled ? Number(inviteeRewardAmount) || 0 : 0,
         link_mode: linkMode,
         // a field hidden with the PERMANENT mode can't be fixed, so it stays as stored
@@ -284,7 +294,9 @@ export function ReferralSettingsPage() {
         (inviteTtlHours !== String(saved.invite_ttl_hours) || inviteMaxActive !== String(saved.invite_max_active))) ||
       inviteeEnabled !== savedInviteeAmount > 0 ||
       (inviteeEnabled &&
-        (inviteeRewardType !== saved.invitee_reward_type || inviteeRewardAmount !== String(savedInviteeAmount))));
+        (inviteeRewardType !== saved.invitee_reward_type ||
+          inviteeRewardTrigger !== saved.invitee_reward_trigger ||
+          inviteeRewardAmount !== String(savedInviteeAmount))));
   const resetButton = canReset && (
     <Button variant="glassDanger" isLoading={isResetting} onClick={() => setIsResetConfirmOpen(true)}>
       {t("common.reset")}
@@ -550,9 +562,11 @@ export function ReferralSettingsPage() {
             </div>
 
             {maxLevel < LEVELS.length && (
-              <div className="flex gap-2.5 rounded-2xl border border-dashed border-white/[0.12] p-3.5">
-                <Info className="mt-px size-4 shrink-0 text-muted-foreground" />
-                <p className="text-xs leading-relaxed text-muted-foreground">
+              <div className="flex items-center gap-3 rounded-2xl border border-dashed border-white/[0.12] p-3.5">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-white/[0.16] text-muted-foreground">
+                  <Info className="size-4" />
+                </div>
+                <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
                   {t("referrals.settings.levelsUnusedNote", { count: maxLevel })}
                 </p>
               </div>
@@ -579,13 +593,21 @@ export function ReferralSettingsPage() {
                     name={(value) => t(`referrals.settings.rewardType.${value}`)}
                     describe={(value) => t(`referrals.settings.invitee.description.${value}`)}
                   />
+                  <OptionGroup
+                    value={inviteeRewardTrigger}
+                    options={INVITEE_TRIGGER_OPTIONS}
+                    onChange={setInviteeRewardTrigger}
+                    disabled={areSettingsLocked}
+                    name={(value) => t(`referrals.settings.invitee.trigger.${value}`)}
+                    describe={(value) => t(`referrals.settings.invitee.triggerDescription.${value}`)}
+                  />
                   <div className="flex items-center gap-3">
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-accent text-primary">
                       <Gift className="size-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <label htmlFor="referrals-invitee" className={SWITCH_LABEL_CLASS}>
-                        {t("referrals.settings.invitee.amountLabel")}
+                        {t(`referrals.settings.invitee.trigger.${inviteeRewardTrigger}`)}
                       </label>
                       <span className="block text-xs text-muted-foreground">
                         {t("referrals.settings.levelGets")}{" "}
@@ -610,9 +632,6 @@ export function ReferralSettingsPage() {
                       suffix={t(`referrals.units.${inviteeRewardType}`, { count: Number(inviteeRewardAmount) || 0 })}
                     />
                   </div>
-                  {inviteeRewardType === "POINTS" && (
-                    <p className="text-xs text-warning">{t("referrals.settings.invitee.pointsWarning")}</p>
-                  )}
                 </>
               ) : (
                 <p className="text-xs text-muted-foreground">{t("referrals.settings.invitee.off")}</p>

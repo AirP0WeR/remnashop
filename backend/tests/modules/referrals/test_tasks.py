@@ -11,6 +11,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import (
     Currency,
     DiscountSource,
+    InviteeRewardTrigger,
     PaymentGatewayType,
     PurchaseChannel,
     PurchaseType,
@@ -1476,3 +1477,160 @@ async def test_a_referrer_attached_again_is_not_paid_twice_for_one_payment(
     await assign_rewards.system(data)
 
     assert (await user_repository.find_by_id(referrer_id)).points == Decimal("10")
+
+
+async def _invitee_reward_on_purchase(
+    referral_repository: ReferralRepository, amount: int = 5
+) -> None:
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(
+            enabled=True,
+            invitee_reward_type=ReferralRewardType.EXTRA_DAYS,
+            invitee_reward_amount=amount,
+            invitee_reward_trigger=InviteeRewardTrigger.FIRST_PURCHASE,
+        )
+    )
+
+
+async def _first_purchase(
+    referral_repository: ReferralRepository,
+    subscription_repository: SubscriptionRepository,
+    assign_rewards: AssignReferralRewardsUseCase,
+    buyer_id: int,
+    panel_id: int,
+    key: str,
+) -> int:
+    subscription_id = await _create_active_subscription(subscription_repository, buyer_id, panel_id)
+    await _paid_order(referral_repository.session, buyer_id, key)
+    await assign_rewards.system(
+        AssignReferralRewardsDto(
+            user_id=buyer_id, subscription_id=subscription_id, is_new_purchase=True, payment_key=key
+        )
+    )
+    return subscription_id
+
+
+async def test_invitee_reward_on_purchase_waits_past_registration(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    attach_on_registration: AttachReferralOnRegistrationUseCase,
+) -> None:
+    await _invitee_reward_on_purchase(referral_repository)
+    referrer = await _create_user(user_repository, 4601)
+    newcomer = await _create_user(user_repository, 4602)
+
+    await _register(
+        attach_on_registration, newcomer, await _referral_code(user_repository, referrer)
+    )
+
+    assert (await user_repository.find_by_id(newcomer)).bonus_days == 0
+    edge = await referral_repository.find_by_referred_id(newcomer)
+    assert edge is not None and edge.invitee_reward_due
+
+
+async def test_invitee_reward_on_purchase_is_paid_once_on_the_first_purchase(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    attach_on_registration: AttachReferralOnRegistrationUseCase,
+    assign_rewards: AssignReferralRewardsUseCase,
+) -> None:
+    await _invitee_reward_on_purchase(referral_repository)
+    referrer = await _create_user(user_repository, 4611)
+    newcomer = await _create_user(user_repository, 4612)
+    await _register(
+        attach_on_registration, newcomer, await _referral_code(user_repository, referrer)
+    )
+
+    subscription_id = await _first_purchase(
+        referral_repository, subscription_repository, assign_rewards, newcomer, 4612, "irw-1"
+    )
+    # a redelivered task for the same payment
+    await assign_rewards.system(
+        AssignReferralRewardsDto(
+            user_id=newcomer,
+            subscription_id=subscription_id,
+            is_new_purchase=True,
+            payment_key="irw-1",
+        )
+    )
+
+    assert (await user_repository.find_by_id(newcomer)).bonus_days == 5
+    edge = await referral_repository.find_by_referred_id(newcomer)
+    assert edge is not None and not edge.invitee_reward_due
+
+
+async def test_invitee_reward_on_purchase_skips_a_purchase_that_is_not_the_first(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    attach_on_registration: AttachReferralOnRegistrationUseCase,
+    assign_rewards: AssignReferralRewardsUseCase,
+) -> None:
+    await _invitee_reward_on_purchase(referral_repository)
+    referrer = await _create_user(user_repository, 4621)
+    newcomer = await _create_user(user_repository, 4622)
+    await _register(
+        attach_on_registration, newcomer, await _referral_code(user_repository, referrer)
+    )
+    await _create_active_subscription(subscription_repository, newcomer, 4622)
+
+    await _first_purchase(
+        referral_repository, subscription_repository, assign_rewards, newcomer, 4623, "irw-2"
+    )
+
+    assert (await user_repository.find_by_id(newcomer)).bonus_days == 0
+
+
+async def test_invitee_reward_at_registration_is_not_paid_again_on_purchase(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    attach_on_registration: AttachReferralOnRegistrationUseCase,
+    assign_rewards: AssignReferralRewardsUseCase,
+) -> None:
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(
+            enabled=True,
+            invitee_reward_type=ReferralRewardType.EXTRA_DAYS,
+            invitee_reward_amount=5,
+        )
+    )
+    referrer = await _create_user(user_repository, 4631)
+    newcomer = await _create_user(user_repository, 4632)
+    await _register(
+        attach_on_registration, newcomer, await _referral_code(user_repository, referrer)
+    )
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(invitee_reward_trigger=InviteeRewardTrigger.FIRST_PURCHASE)
+    )
+
+    await _first_purchase(
+        referral_repository, subscription_repository, assign_rewards, newcomer, 4632, "irw-3"
+    )
+
+    assert (await user_repository.find_by_id(newcomer)).bonus_days == 5
+
+
+async def test_invitee_reward_waiting_a_purchase_is_dropped_by_a_switch_to_registration(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    attach_on_registration: AttachReferralOnRegistrationUseCase,
+    assign_rewards: AssignReferralRewardsUseCase,
+) -> None:
+    await _invitee_reward_on_purchase(referral_repository)
+    referrer = await _create_user(user_repository, 4641)
+    newcomer = await _create_user(user_repository, 4642)
+    await _register(
+        attach_on_registration, newcomer, await _referral_code(user_repository, referrer)
+    )
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(invitee_reward_trigger=InviteeRewardTrigger.REGISTRATION)
+    )
+
+    await _first_purchase(
+        referral_repository, subscription_repository, assign_rewards, newcomer, 4642, "irw-4"
+    )
+
+    assert (await user_repository.find_by_id(newcomer)).bonus_days == 0

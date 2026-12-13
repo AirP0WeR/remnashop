@@ -12,6 +12,7 @@ from app.core.constants import (
 from app.core.db.base import BaseSql
 from app.core.db.timestamp import TimestampMixin
 from app.core.enums import (
+    InviteeRewardTrigger,
     ReferralAccrualStrategy,
     ReferralLinkMode,
     ReferralRewardStrategy,
@@ -46,6 +47,9 @@ class ReferralSettings(BaseSql, TimestampMixin):
         default=ReferralRewardType.EXTRA_DAYS
     )
     invitee_reward_amount: Mapped[int] = mapped_column(default=0, server_default="0")
+    invitee_reward_trigger: Mapped[InviteeRewardTrigger] = mapped_column(
+        default=InviteeRewardTrigger.REGISTRATION, server_default="REGISTRATION"
+    )
     link_mode: Mapped[ReferralLinkMode] = mapped_column(
         default=ReferralLinkMode.PERMANENT, server_default="PERMANENT"
     )

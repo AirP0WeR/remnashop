@@ -2,6 +2,7 @@ from loguru import logger
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
+from app.core.enums import InviteeRewardTrigger
 from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
@@ -47,8 +48,12 @@ class AttachReferralOnRegistrationUseCase(UseCase[AttachReferralOnRegistrationDt
 
         try:
             async with self._uow:
+                on_purchase = settings.invitee_reward_trigger is InviteeRewardTrigger.FIRST_PURCHASE
                 await self._referral_repository.create_referral(
-                    referrer_id=referrer.id, referred_id=user.id, level=level
+                    referrer_id=referrer.id,
+                    referred_id=user.id,
+                    level=level,
+                    invitee_reward_due=on_purchase,
                 )
                 await self._event_publisher.publish(
                     ReferralAttachedEvent(
@@ -58,7 +63,10 @@ class AttachReferralOnRegistrationUseCase(UseCase[AttachReferralOnRegistrationDt
                         and any(amount > 0 for amount in settings.reward_amounts.values()),
                     )
                 )
-                await reward_invitee(self._user_repository, self._event_publisher, user, settings)
+                if not on_purchase:
+                    await reward_invitee(
+                        self._user_repository, self._event_publisher, user, settings
+                    )
         except ConflictError:
             # a redelivered task: the edge, and its reward, already exist
             logger.info(f"{user.log} Already attached to a referrer, skipping")

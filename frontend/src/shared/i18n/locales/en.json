@@ -3648,8 +3648,14 @@
           "EXTRA_DAYS": "The customer adds them to a subscription",
           "POINTS": "The customer withdraws them on request"
         },
-        "amountLabel": "Right at sign-up",
-        "pointsWarning": "Points are credited without a payment and can be farmed with fake accounts."
+        "trigger": {
+          "REGISTRATION": "Right at sign-up",
+          "FIRST_PURCHASE": "After the first purchase"
+        },
+        "triggerDescription": {
+          "REGISTRATION": "As soon as the friend signs up through the link",
+          "FIRST_PURCHASE": "Once the friend first pays for a subscription"
+        }
       },
       "status": {
         "enabled": "Enabled",

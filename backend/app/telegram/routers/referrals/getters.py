@@ -267,6 +267,7 @@ def reward_about_values(runner: TranslatorRunner, settings: ReferralSettingsDto)
     return {
         "invitee_reward_amount": settings.invitee_reward_amount,
         "invitee_reward_type": settings.invitee_reward_type.value,
+        "invitee_reward_trigger": settings.invitee_reward_trigger.value,
         "reward_terms": terms(1),
         "accrual_strategy": settings.accrual_strategy.value,
         "reward_levels": levels,
