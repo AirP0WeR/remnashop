@@ -566,12 +566,9 @@ export function ReferralSettingsPage() {
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-white/[0.16] text-muted-foreground">
                   <Info className="size-4" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-muted-foreground">
-                    {t("referrals.settings.levelsUnusedTitle", { count: maxLevel })}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">{t("referrals.settings.levelsUnusedHint")}</span>
-                </div>
+                <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
+                  {t("referrals.settings.levelsUnusedNote", { count: maxLevel })}
+                </p>
               </div>
             )}
             <div className={INNER_CARD_CLASS}>
