@@ -19,6 +19,8 @@ class Announcement(BaseSql, TimestampMixin):
     auto_open: Mapped[bool]
     # icon, severity, title, text, url, slides: an external format passed through, never queried
     content: Mapped[dict[str, Any]]
+    # web push sent; set once by sync, kept across resyncs
+    pushed_at: Mapped[Optional[datetime]]
 
 
 class AnnouncementView(BaseSql):

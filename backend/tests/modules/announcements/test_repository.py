@@ -129,3 +129,48 @@ async def test_url_label_round_trips(
     [row] = await announcement_repository.list_for_user(admin.id, notify_from=LONG_AGO, now=NOW)
     assert row.url_label == {"en": "Join"}
     assert row.slides[0].url_label == {"en": "Go"}
+
+
+async def test_claim_due_pushes_takes_due_once(
+    announcement_repository: AnnouncementRepository,
+) -> None:
+    await announcement_repository.replace_all(
+        _items(
+            {"id": "due", "notify_at": (NOW - timedelta(hours=1)).isoformat()},
+            {"id": "future", "notify_at": (NOW + timedelta(hours=1)).isoformat()},
+            {"id": "old", "notify_at": (NOW - timedelta(hours=25)).isoformat()},
+        )
+    )
+    since = NOW - timedelta(hours=24)
+    assert await announcement_repository.claim_due_pushes(now=NOW, since=since) == ["due"]
+    assert await announcement_repository.claim_due_pushes(now=NOW, since=since) == []
+
+
+async def test_claim_survives_resync(announcement_repository: AnnouncementRepository) -> None:
+    await announcement_repository.replace_all(_items({"id": "due"}))
+    since = NOW - timedelta(hours=24)
+    assert await announcement_repository.claim_due_pushes(now=NOW, since=since) == ["due"]
+    await announcement_repository.replace_all(_items({"id": "due", "icon": "gift"}))
+    assert await announcement_repository.claim_due_pushes(now=NOW, since=since) == []
+
+
+async def test_future_item_is_claimed_once_due(
+    announcement_repository: AnnouncementRepository,
+) -> None:
+    await announcement_repository.replace_all(
+        _items({"id": "future", "notify_at": (NOW + timedelta(hours=1)).isoformat()})
+    )
+    assert await announcement_repository.claim_due_pushes(
+        now=NOW, since=NOW - timedelta(hours=24)
+    ) == []
+    later = NOW + timedelta(hours=2)
+    assert await announcement_repository.claim_due_pushes(
+        now=later, since=later - timedelta(hours=24)
+    ) == ["future"]
+
+
+async def test_find_by_id(announcement_repository: AnnouncementRepository) -> None:
+    await announcement_repository.replace_all(_items({"id": "a"}))
+    found = await announcement_repository.find_by_id("a")
+    assert found is not None and found.id == "a" and found.seen_at is None
+    assert await announcement_repository.find_by_id("missing") is None

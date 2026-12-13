@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Final, Optional
 
-from sqlalchemy import and_, delete, select
+from sqlalchemy import and_, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,6 +72,23 @@ class AnnouncementRepository:
                     index_elements=["id"], set_={**values, "updated_at": NOW_FUNC}
                 )
             )
+
+    async def claim_due_pushes(self, *, now: datetime, since: datetime) -> list[str]:
+        ids = await self.session.scalars(
+            update(Announcement)
+            .where(
+                Announcement.pushed_at.is_(None),
+                Announcement.notify_at <= now,
+                Announcement.notify_at >= since,
+            )
+            .values(pushed_at=now)
+            .returning(Announcement.id)
+        )
+        return sorted(ids.all())
+
+    async def find_by_id(self, announcement_id: str) -> Optional[AnnouncementDto]:
+        row = await self.session.get(Announcement, announcement_id)
+        return None if row is None else self._to_dto(row, None, None)
 
     async def list_for_user(
         self, user_id: int, *, notify_from: datetime, now: datetime
