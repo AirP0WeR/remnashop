@@ -619,7 +619,7 @@ ntf-referrals =
     .code-reset = ✅ Your referral link has been updated. The old one will no longer work.
     .reset-cooldown = ⏳ You can update your referral link again in { $wait }.
     .link-added = ✅ Your referral link has been updated.
-    .link-limit = ❌ You can’t have more active links. A new one appears once one of them is used or expires.
+    .link-limit = ❌ You can’t have more active links. You can create a new one once one of the current links is used or expires.
     .link-invalid = ⚠️ This invitation link is no longer valid: it was already used or has expired.
 
 ntf-promocode =
