@@ -1,6 +1,6 @@
 import json
 from datetime import timedelta
-from typing import Any, Union
+from typing import Any, Optional, Union
 
 import httpx
 import pytest
@@ -42,8 +42,19 @@ async def admin(user_repository: UserRepository, uow: UnitOfWork) -> UserDto:
         return await user_repository.create(CreateUserDto(login="adm", name="adm", role=Role.ADMIN))
 
 
-async def _sync(repo: AnnouncementRepository, uow: UnitOfWork) -> None:
-    await SyncAnnouncementsUseCase(repo, uow).system()
+class FakeDispatch:
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    async def kiq(self, *, announcement_id: str) -> object:
+        self.sent.append(announcement_id)
+        return None
+
+
+async def _sync(
+    repo: AnnouncementRepository, uow: UnitOfWork, dispatch: Optional[FakeDispatch] = None
+) -> None:
+    await SyncAnnouncementsUseCase(repo, uow, dispatch or FakeDispatch()).system()
 
 
 async def _all_ids(repo: AnnouncementRepository, user: UserDto) -> list[str]:
@@ -110,3 +121,27 @@ async def test_list_applies_visibility_and_mark_hides_after_a_day(
         lambda: datetime_now() + timedelta(days=2),
     )
     assert await ListAnnouncementsUseCase(announcement_repository, uow, config)(admin) == []
+
+
+async def test_sync_queues_a_push_per_due_item(
+    monkeypatch: pytest.MonkeyPatch,
+    announcement_repository: AnnouncementRepository,
+    uow: UnitOfWork,
+) -> None:
+    due = (datetime_now() - timedelta(minutes=1)).isoformat()
+    _serve(monkeypatch, _feed({"id": "a", "notify_at": due}, {"id": "later"}))
+    dispatch = FakeDispatch()
+    await _sync(announcement_repository, uow, dispatch)
+    await _sync(announcement_repository, uow, dispatch)
+    assert dispatch.sent == ["a"]
+
+
+async def test_failed_sync_queues_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    announcement_repository: AnnouncementRepository,
+    uow: UnitOfWork,
+) -> None:
+    _serve(monkeypatch, httpx.ConnectError("down"))
+    dispatch = FakeDispatch()
+    await _sync(announcement_repository, uow, dispatch)
+    assert dispatch.sent == []

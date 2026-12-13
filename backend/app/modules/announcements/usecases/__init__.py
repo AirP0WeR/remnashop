@@ -3,11 +3,13 @@ from app.modules.announcements.usecases.list_announcements import ListAnnounceme
 from app.modules.announcements.usecases.mark_announcements_seen import (
     MarkAnnouncementsSeenUseCase,
 )
+from app.modules.announcements.usecases.push_announcement import PushAnnouncementUseCase
 from app.modules.announcements.usecases.sync_announcements import SyncAnnouncementsUseCase
 
 __all__ = [
     "DismissAnnouncementsUseCase",
     "ListAnnouncementsUseCase",
     "MarkAnnouncementsSeenUseCase",
+    "PushAnnouncementUseCase",
     "SyncAnnouncementsUseCase",
 ]
