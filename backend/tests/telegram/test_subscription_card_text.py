@@ -137,13 +137,14 @@ def test_card_hold_line_only_when_held() -> None:
     hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
     runner = hub.get_translator_by_locale(Locale.EN.value)
     held = SimpleNamespace(
-        is_held=True,
-        hold_until=datetime(2026, 12, 5, 10, 30, tzinfo=timezone.utc),
-        hold_reason=HoldReason.TORRENT,
-        hold_comment="<b>call us</b>",
+        admin_hold=SimpleNamespace(
+            until=datetime(2026, 12, 5, 10, 30, tzinfo=timezone.utc),
+            reason=HoldReason.TORRENT,
+            comment="<b>call us</b>",
+        )
     )
 
-    assert card_hold(runner, SimpleNamespace(is_held=False)) == ""  # type: ignore[arg-type]
+    assert card_hold(runner, SimpleNamespace(admin_hold=None)) == ""  # type: ignore[arg-type]
     line = card_hold(runner, held)  # type: ignore[arg-type]
     assert isinstance(line, TrustedHtml)
     plain = line.replace("\u2068", "").replace("\u2069", "")
@@ -160,7 +161,7 @@ def test_card_hold_without_end_or_comment_says_until_lifted() -> None:
     hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
     runner = hub.get_translator_by_locale(Locale.EN.value)
     held = SimpleNamespace(
-        is_held=True, hold_until=None, hold_reason=HoldReason.OTHER, hold_comment=None
+        admin_hold=SimpleNamespace(until=None, reason=HoldReason.OTHER, comment=None)
     )
 
     plain = card_hold(runner, held).replace("\u2068", "").replace("\u2069", "")  # type: ignore[arg-type]

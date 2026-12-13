@@ -12041,17 +12041,9 @@
             ],
             "title": "Grace Until"
           },
-          "held_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Held At"
+          "held": {
+            "title": "Held",
+            "type": "boolean"
           },
           "hold_comment": {
             "anyOf": [
@@ -12183,7 +12175,7 @@
           "is_trial",
           "expire_at",
           "grace_until",
-          "held_at",
+          "held",
           "hold_until",
           "hold_reason",
           "hold_comment",
@@ -19475,51 +19467,6 @@
             ],
             "title": "Grace Until"
           },
-          "held_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Held At"
-          },
-          "hold_comment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hold Comment"
-          },
-          "hold_reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HoldReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "hold_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hold Until"
-          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -19597,6 +19544,13 @@
             ],
             "title": "Sub Last User Agent"
           },
+          "switch_offs": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchOffResponse"
+            },
+            "title": "Switch Offs",
+            "type": "array"
+          },
           "tag": {
             "anyOf": [
               {
@@ -19652,10 +19606,7 @@
           "expire_at",
           "grace_until",
           "expiry_disabled_at",
-          "held_at",
-          "hold_until",
-          "hold_reason",
-          "hold_comment",
+          "switch_offs",
           "is_unlimited",
           "created_at",
           "first_connected_at",
@@ -19784,51 +19735,6 @@
             ],
             "title": "Grace Until"
           },
-          "held_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Held At"
-          },
-          "hold_comment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hold Comment"
-          },
-          "hold_reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HoldReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "hold_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hold Until"
-          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -19870,6 +19776,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/SubscriptionStatus"
+          },
+          "switch_offs": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchOffResponse"
+            },
+            "title": "Switch Offs",
+            "type": "array"
           },
           "tag": {
             "anyOf": [
@@ -19926,10 +19839,7 @@
           "expire_at",
           "grace_until",
           "expiry_disabled_at",
-          "held_at",
-          "hold_until",
-          "hold_reason",
-          "hold_comment",
+          "switch_offs",
           "is_unlimited",
           "created_at",
           "first_connected_at",
@@ -20157,51 +20067,6 @@
             ],
             "title": "Grace Until"
           },
-          "held_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Held At"
-          },
-          "hold_comment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hold Comment"
-          },
-          "hold_reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HoldReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "hold_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hold Until"
-          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -20243,6 +20108,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/SubscriptionStatus"
+          },
+          "switch_offs": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchOffResponse"
+            },
+            "title": "Switch Offs",
+            "type": "array"
           },
           "tag": {
             "anyOf": [
@@ -20288,10 +20160,7 @@
           "expire_at",
           "grace_until",
           "expiry_disabled_at",
-          "held_at",
-          "hold_until",
-          "hold_reason",
-          "hold_comment",
+          "switch_offs",
           "is_unlimited",
           "created_at",
           "first_connected_at",
@@ -20361,6 +20230,88 @@
         ],
         "title": "SwitchAnchorRequest",
         "type": "object"
+      },
+      "SwitchOffResponse": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "notify_customer": {
+            "title": "Notify Customer",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SwitchOffSource"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "source",
+          "until",
+          "reason",
+          "comment",
+          "notify_customer",
+          "actor_id",
+          "created_at"
+        ],
+        "title": "SwitchOffResponse",
+        "type": "object"
+      },
+      "SwitchOffSource": {
+        "enum": [
+          "ADMIN",
+          "EXPIRY",
+          "CHANNEL",
+          "BLACKLIST",
+          "PANEL"
+        ],
+        "title": "SwitchOffSource",
+        "type": "string"
       },
       "SystemMetadataResponse": {
         "properties": {

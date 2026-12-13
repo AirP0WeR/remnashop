@@ -39,7 +39,7 @@ export function useSubscriptionActions(
 
   const items: ActionMenuItem[] = [];
   if (subscription.status !== "DELETED") {
-    const isHeld = subscription.held_at !== null;
+    const isHeld = subscription.switch_offs.some((off) => off.source === "ADMIN");
     if (isHeld && permissions.includes("SUBSCRIPTIONS_HOLD_LIFT")) {
       items.push({
         label: t("subscriptions.actions.lift"),

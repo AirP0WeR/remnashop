@@ -23,6 +23,7 @@ from app.modules.subscriptions.dto import (
     CreateSubscriptionDto,
     PlanSnapshot,
     SubscriptionDto,
+    SwitchOffDto,
 )
 from app.modules.subscriptions.eligibility import PurchaseEligibility
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
@@ -256,3 +257,8 @@ def make_set_enabled(
         publisher,
         uow,
     )
+
+
+def admin_hold(subscription: SubscriptionDto) -> SwitchOffDto:
+    assert subscription.admin_hold is not None
+    return subscription.admin_hold

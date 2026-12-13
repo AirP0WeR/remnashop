@@ -3708,8 +3708,8 @@ export interface components {
             external_squad: string | null;
             /** Grace Until */
             grace_until: string | null;
-            /** Held At */
-            held_at: string | null;
+            /** Held */
+            held: boolean;
             /** Hold Comment */
             hold_comment: string | null;
             hold_reason: components["schemas"]["HoldReason"] | null;
@@ -5970,13 +5970,6 @@ export interface components {
             first_connected_at: string | null;
             /** Grace Until */
             grace_until: string | null;
-            /** Held At */
-            held_at: string | null;
-            /** Hold Comment */
-            hold_comment: string | null;
-            hold_reason: components["schemas"]["HoldReason"] | null;
-            /** Hold Until */
-            hold_until: string | null;
             /** Id */
             id: number;
             /** Internal Squads */
@@ -5997,6 +5990,8 @@ export interface components {
             sub_last_opened_at: string | null;
             /** Sub Last User Agent */
             sub_last_user_agent: string | null;
+            /** Switch Offs */
+            switch_offs: components["schemas"]["SwitchOffResponse"][];
             /** Tag */
             tag: string | null;
             /** Traffic Limit */
@@ -6038,13 +6033,6 @@ export interface components {
             first_connected_at: string | null;
             /** Grace Until */
             grace_until: string | null;
-            /** Held At */
-            held_at: string | null;
-            /** Hold Comment */
-            hold_comment: string | null;
-            hold_reason: components["schemas"]["HoldReason"] | null;
-            /** Hold Until */
-            hold_until: string | null;
             /** Id */
             id: number;
             /** Internal Squads */
@@ -6059,6 +6047,8 @@ export interface components {
             /** Remnawave User Id */
             remnawave_user_id: number;
             status: components["schemas"]["SubscriptionStatus"];
+            /** Switch Offs */
+            switch_offs: components["schemas"]["SwitchOffResponse"][];
             /** Tag */
             tag: string | null;
             /** Traffic Limit */
@@ -6137,13 +6127,6 @@ export interface components {
             first_connected_at: string | null;
             /** Grace Until */
             grace_until: string | null;
-            /** Held At */
-            held_at: string | null;
-            /** Hold Comment */
-            hold_comment: string | null;
-            hold_reason: components["schemas"]["HoldReason"] | null;
-            /** Hold Until */
-            hold_until: string | null;
             /** Id */
             id: number;
             /** Internal Squads */
@@ -6158,6 +6141,8 @@ export interface components {
             /** Remnawave User Id */
             remnawave_user_id: number;
             status: components["schemas"]["SubscriptionStatus"];
+            /** Switch Offs */
+            switch_offs: components["schemas"]["SwitchOffResponse"][];
             /** Tag */
             tag: string | null;
             /** Traffic Limit */
@@ -6189,6 +6174,29 @@ export interface components {
         SwitchAnchorRequest: {
             new_anchor: components["schemas"]["Currency"];
         };
+        /** SwitchOffResponse */
+        SwitchOffResponse: {
+            /** Actor Id */
+            actor_id: number | null;
+            /** Comment */
+            comment: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Notify Customer */
+            notify_customer: boolean;
+            reason: components["schemas"]["HoldReason"] | null;
+            source: components["schemas"]["SwitchOffSource"];
+            /** Until */
+            until: string | null;
+        };
+        /**
+         * SwitchOffSource
+         * @enum {string}
+         */
+        SwitchOffSource: "ADMIN" | "EXPIRY" | "CHANNEL" | "BLACKLIST" | "PANEL";
         /** SystemMetadataResponse */
         SystemMetadataResponse: {
             cabinet: components["schemas"]["CabinetBuildResponse"] | null;

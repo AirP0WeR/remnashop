@@ -206,7 +206,7 @@ async def test_bonus_days_allowed_for_timed_hold(
 
     expected = subscription.expire_at + timedelta(days=3)
     assert abs(result.expire_at - expected) < timedelta(milliseconds=1)
-    assert (await subscription_repository.get_by_id(subscription.id)).is_held
+    assert (await subscription_repository.get_by_id(subscription.id)).admin_hold
 
 
 @pytest.mark.parametrize(

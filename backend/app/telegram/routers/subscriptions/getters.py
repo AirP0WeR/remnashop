@@ -75,17 +75,18 @@ def card_grace(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
 
 def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
     """The hold block set off from the limits by an empty line; empty without a hold."""
-    if not subscription.is_held:
+    hold = subscription.admin_hold
+    if hold is None:
         return ""
     return TrustedHtml(
         "\n"
         + render_window_text(
             runner,
             "frg-subscription-card-hold",
-            until=format_datetime(subscription.hold_until),
-            has_until="yes" if subscription.hold_until else "no",
-            reason=subscription.hold_reason.value if subscription.hold_reason else "",
-            comment=subscription.hold_comment or "",
+            until=format_datetime(hold.until),
+            has_until="yes" if hold.until else "no",
+            reason=hold.reason.value if hold.reason else "",
+            comment=hold.comment or "",
         )
     )
 

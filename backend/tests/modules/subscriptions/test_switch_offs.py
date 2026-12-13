@@ -26,7 +26,7 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.switch_offs import SwitchOffService
 from app.modules.users.repository import UserRepository
 from tests.fakes.remnawave import FakeUserStore, _user_payload
-from tests.modules.subscriptions.factories import create_subscription
+from tests.modules.subscriptions.factories import admin_hold, create_subscription
 
 _MIGRATION: Final[ModuleType] = importlib.import_module(
     "app.core.db.migrations.versions.1070_subscription_switch_offs"
@@ -294,7 +294,7 @@ async def test_compat_properties(
     plain = await subscription_repository.get_by_id(subscription.id)
     assert not plain.paused_by_channel_leave
     assert plain.expiry_disabled_at is None
-    assert not plain.is_held and plain.held_at is None
+    assert plain.admin_hold is None
 
     await subscription_repository.add_switch_off(
         subscription.id, SwitchOffSource.EXPIRY, now=expired_at
@@ -319,8 +319,8 @@ async def test_compat_properties(
     assert both.paused_by_channel_leave
     assert not both.disabled_by_expiry
     assert both.customer_status is SubscriptionStatus.DISABLED
-    assert both.is_held
-    assert (both.held_at, both.hold_until, both.hold_reason, both.hold_comment) == (
+    hold = admin_hold(both)
+    assert (hold.created_at, hold.until, hold.reason, hold.comment) == (
         held_at,
         until,
         HoldReason.SHARING,

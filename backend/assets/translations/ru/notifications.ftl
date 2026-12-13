@@ -729,7 +729,7 @@ recurring-terms-text =
     - После отказа банка: повторы через { $retry_hours } ч. от первого отказа
     - При сбое кассы: повторы каждые { $retry_minutes } мин., не позднее { $overdue_hours } ч. после окончания подписки
     - Сохранённый способ оплаты удаляется через { $retention_days } дн. после отказа от автопродления
-ntf-customer-subscription-hold = { $action ->
+ntf-customer-subscription-switch-off = { $action ->
         [lift] { $expired ->
             [yes] Пауза снята. Срок подписки закончился — продлите её, чтобы снова подключиться.
            *[no] Пауза снята, подписка снова работает.

@@ -60,11 +60,12 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
   const { t } = useTranslation();
   const close = useModalClose();
   const permissions = usePermissions();
-  const isHeld = subscription.held_at !== null;
-  const [preset, setPreset] = useState<Preset>(isHeld ? (subscription.hold_until ? "custom" : "forever") : "h24");
-  const [custom, setCustom] = useState(subscription.hold_until ? toLocalInput(subscription.hold_until) : "");
-  const [reason, setReason] = useState<HoldReason>(subscription.hold_reason ?? "OTHER");
-  const [comment, setComment] = useState(subscription.hold_comment ?? "");
+  const hold = subscription.switch_offs.find((off) => off.source === "ADMIN");
+  const isHeld = hold !== undefined;
+  const [preset, setPreset] = useState<Preset>(isHeld ? (hold?.until ? "custom" : "forever") : "h24");
+  const [custom, setCustom] = useState(hold?.until ? toLocalInput(hold.until) : "");
+  const [reason, setReason] = useState<HoldReason>(hold?.reason ?? "OTHER");
+  const [comment, setComment] = useState(hold?.comment ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const canSeeReports = permissions.includes("EVENT_LOG_VIEW");

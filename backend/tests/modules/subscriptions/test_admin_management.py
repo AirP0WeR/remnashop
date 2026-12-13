@@ -337,7 +337,7 @@ async def test_change_plan_carries_hold(
 
     assert changed.id != old.id
     assert changed.status is SubscriptionStatus.DISABLED
-    assert changed.hold_reason is HoldReason.TORRENT
+    assert changed.admin_hold and changed.admin_hold.reason is HoldReason.TORRENT
     assert remnawave_store[old.remnawave_user_id]["status"] == "DISABLED"
 
 

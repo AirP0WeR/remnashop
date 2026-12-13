@@ -27,7 +27,7 @@ from app.modules.subscriptions.dto import (
     PlanSnapshot,
     SubscriptionDto,
 )
-from app.modules.subscriptions.events import PanelSyncDirection
+from app.modules.subscriptions.events import PanelSyncDirection, SwitchOffSource
 from app.modules.subscriptions.plan_snapshot_response import PlanSnapshotResponse
 
 
@@ -37,6 +37,17 @@ class AddOnEntitlementResponse(ResponseModel):
     type: AddOnType
     amount: int
     granted_at: datetime
+
+
+class SwitchOffResponse(ResponseModel):
+    source: SwitchOffSource
+    # ADMIN only; none = until lifted by hand
+    until: Optional[datetime] = None
+    reason: Optional[HoldReason] = None
+    comment: Optional[str] = None
+    notify_customer: bool
+    actor_id: Optional[int] = None
+    created_at: datetime
 
 
 class SubscriptionResponse(ResponseModel):
@@ -57,11 +68,7 @@ class SubscriptionResponse(ResponseModel):
     grace_until: Optional[datetime] = None
     # set while DISABLED by the expiry rule rather than by an admin
     expiry_disabled_at: Optional[datetime] = None
-    held_at: Optional[datetime] = None
-    # none while held: until lifted by hand
-    hold_until: Optional[datetime] = None
-    hold_reason: Optional[HoldReason] = None
-    hold_comment: Optional[str] = None
+    switch_offs: list[SwitchOffResponse]
     is_unlimited: bool
     created_at: Optional[datetime] = None
     first_connected_at: Optional[datetime] = None
@@ -238,7 +245,8 @@ class OwnSubscriptionResponse(ResponseModel):
     is_trial: bool
     expire_at: datetime
     grace_until: Optional[datetime] = None
-    held_at: Optional[datetime] = None
+    # an admin's pause only; the system reasons reach the customer as status
+    held: bool
     # none while held: until lifted by hand
     hold_until: Optional[datetime] = None
     hold_reason: Optional[HoldReason] = None
@@ -273,6 +281,7 @@ class OwnSubscriptionResponse(ResponseModel):
         locale: Locale,
         used_traffic: Optional[int] = None,
     ) -> "OwnSubscriptionResponse":
+        hold = subscription.admin_hold
         return cls.model_validate(
             {
                 **subscription.model_dump(),
@@ -288,10 +297,10 @@ class OwnSubscriptionResponse(ResponseModel):
                 "plan_traffic_limit_strategy": subscription.plan_snapshot.traffic_limit_strategy,
                 "used_traffic": used_traffic,
                 "paused_by_channel_leave": subscription.paused_by_channel_leave,
-                "held_at": subscription.held_at,
-                "hold_until": subscription.hold_until,
-                "hold_reason": subscription.hold_reason,
-                "hold_comment": subscription.hold_comment,
+                "held": hold is not None,
+                "hold_until": hold.until if hold else None,
+                "hold_reason": hold.reason if hold else None,
+                "hold_comment": hold.comment if hold else None,
                 "connect_signature": sign_subscription_url(subscription.url, secret),
             }
         )

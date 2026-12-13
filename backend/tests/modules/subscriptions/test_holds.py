@@ -54,6 +54,7 @@ from tests.fakes.recurring import make_recurring_lifecycle
 from tests.fakes.remnawave import FakeUserStore, _user_payload, make_fake_remnawave_transport
 from tests.fakes.remnawave_webhook import user_event_payload
 from tests.modules.subscriptions.factories import (
+    admin_hold,
     create_subscription,
     make_eligibility,
     make_lift_hold,
@@ -95,17 +96,15 @@ async def test_set_and_clear_hold_round_trip(
     subscription_repository: SubscriptionRepository, user_repository: UserRepository
 ) -> None:
     held = await _held(subscription_repository, user_repository, 1)
-    assert held.is_held
-    assert held.held_at is not None and held.hold_until is not None
-    assert held.hold_reason is HoldReason.TORRENT
-    assert held.hold_comment == "note"
+    assert held.admin_hold is not None
+    assert admin_hold(held).created_at is not None and admin_hold(held).until is not None
+    assert admin_hold(held).reason is HoldReason.TORRENT
+    assert admin_hold(held).comment == "note"
 
     cleared = await subscription_repository.lift_switch_off(
         held.id, SwitchOffSource.ADMIN, lifted_by=SwitchOffLiftedBy.ADMIN, now=datetime_now()
     )
-    assert not cleared.is_held
-    assert cleared.held_at is None and cleared.hold_until is None
-    assert cleared.hold_reason is None and cleared.hold_comment is None
+    assert cleared.admin_hold is None
 
 
 async def test_list_due_holds_skips_open_ended_future_and_deleted(
@@ -142,7 +141,7 @@ async def test_sync_status_out_of_disabled_clears_hold(
             held.id, SubscriptionStatus.ACTIVE
         )
 
-    assert result.is_held is False
+    assert result.admin_hold is None
 
 
 async def test_sync_status_to_disabled_keeps_hold(
@@ -158,7 +157,7 @@ async def test_sync_status_to_disabled_keeps_hold(
         )
 
     assert result.status is SubscriptionStatus.DISABLED
-    assert result.is_held is True
+    assert result.admin_hold is not None
 
 
 async def test_refund_ending_a_held_term_keeps_hold(
@@ -182,7 +181,7 @@ async def test_refund_ending_a_held_term_keeps_hold(
         )
 
     assert result.status is SubscriptionStatus.DISABLED
-    assert result.is_held is True
+    assert result.admin_hold is not None
 
 
 async def test_mark_deleted_clears_hold(
@@ -192,8 +191,7 @@ async def test_mark_deleted_clears_hold(
 
     deleted = await subscription_repository.mark_deleted(held.id)
 
-    assert deleted.is_held is False
-    assert deleted.hold_reason is None and deleted.hold_comment is None
+    assert deleted.admin_hold is None
 
 
 class _Panel:
@@ -313,10 +311,10 @@ async def test_place_hold_disables_drops_connections_and_records(
     assert remnawave_store[7_101]["status"] == "DISABLED"
     assert remnawave_store[7_101]["droppedConnections"] == 1
     assert held.status is SubscriptionStatus.DISABLED
-    assert held.is_held
-    assert held.hold_until == data.until
-    assert held.hold_reason is HoldReason.TORRENT
-    assert held.hold_comment == "torrent seen"
+    assert held.admin_hold is not None
+    assert admin_hold(held).until == data.until
+    assert admin_hold(held).reason is HoldReason.TORRENT
+    assert admin_hold(held).comment == "torrent seen"
     events = await _hold_events(session, target.id)
     assert [e["action"] for e in events] == ["add"]
     assert events[0]["reason"] == "TORRENT"
@@ -341,10 +339,10 @@ async def test_place_hold_again_replaces_terms_without_panel_call(
 
     assert panel.calls == []
     assert remnawave_store[7_102]["droppedConnections"] == 1
-    assert again.held_at == first.held_at
-    assert again.hold_until is None
-    assert again.hold_reason is HoldReason.SHARING
-    assert again.hold_comment is None
+    assert admin_hold(again).created_at == admin_hold(first).created_at
+    assert admin_hold(again).until is None
+    assert admin_hold(again).reason is HoldReason.SHARING
+    assert admin_hold(again).comment is None
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
 
 
@@ -395,7 +393,7 @@ async def test_place_hold_on_limited(
 
     assert remnawave_store[7_130]["status"] == "DISABLED"
     assert held.status is SubscriptionStatus.DISABLED
-    assert held.is_held
+    assert held.admin_hold is not None
 
 
 @pytest.mark.parametrize("until", [timedelta(minutes=-1), timedelta(days=366)])
@@ -437,7 +435,7 @@ async def test_place_hold_on_expired_in_grace(
     held = await holds.place(OWNER, _hold(target.id))
 
     assert held.status is SubscriptionStatus.DISABLED
-    assert held.is_held
+    assert held.admin_hold is not None
     assert held.grace_until == grace_until
 
 
@@ -581,7 +579,7 @@ async def test_stale_enabled_webhook_keeps_hold(
 
     after = await subscription_repository.get_by_id(target.id)
     assert after.status is SubscriptionStatus.DISABLED
-    assert after.is_held
+    assert after.admin_hold is not None
 
 
 @pytest.mark.parametrize("held", [False, True])
@@ -654,7 +652,7 @@ async def test_admin_lift_turns_on_and_clears(
     assert panel.calls == ["enable_user"]
     assert remnawave_store[7_111]["status"] == "ACTIVE"
     assert lifted.status is SubscriptionStatus.ACTIVE
-    assert lifted.is_held is False
+    assert lifted.admin_hold is None
     events = await _hold_events(session, target.id)
     assert [e["action"] for e in events] == ["add", "lift"]
     assert events[1]["restored"] is True
@@ -720,7 +718,7 @@ async def test_timer_lift_skips_hold_not_due(
     )
 
     assert panel.calls == []
-    assert result.is_held
+    assert result.admin_hold is not None
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add"]
 
 
@@ -766,8 +764,8 @@ async def test_timer_lift_keeps_a_hold_extended_meanwhile(
     assert remnawave_store[7_114]["status"] == "DISABLED"
     assert remnawave_store[7_114]["droppedConnections"] == 2
     assert result.status is SubscriptionStatus.DISABLED
-    assert result.is_held
-    assert result.hold_until == extended.until
+    assert result.admin_hold is not None
+    assert admin_hold(result).until == extended.until
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
 
 
@@ -858,7 +856,7 @@ async def test_timer_leaves_a_hold_extended_before_the_lock(
 
     assert panel.calls == []
     assert kept.status is SubscriptionStatus.DISABLED
-    assert kept.hold_until == extended.until
+    assert admin_hold(kept).until == extended.until
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
 
 
@@ -881,7 +879,7 @@ async def test_lift_for_blocked_customer_keeps_disabled(
     assert panel.calls == []
     assert remnawave_store[7_115]["status"] == "DISABLED"
     assert lifted.status is SubscriptionStatus.DISABLED
-    assert lifted.is_held is False
+    assert lifted.admin_hold is None
     events = await _hold_events(session, target.id)
     assert [e["action"] for e in events] == ["add", "lift"]
     assert events[1]["restored"] is False
@@ -1022,7 +1020,7 @@ async def test_lift_in_grace_restores_grace_config(
 
     assert panel.calls == ["update_user"]
     assert lifted.status is SubscriptionStatus.EXPIRED
-    assert lifted.is_held is False
+    assert lifted.admin_hold is None
 
 
 async def test_lift_panel_failure_keeps_hold(
@@ -1045,7 +1043,7 @@ async def test_lift_panel_failure_keeps_hold(
         await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
 
     after = await subscription_repository.get_by_id(target.id)
-    assert after.is_held
+    assert after.admin_hold is not None
     assert after.status is SubscriptionStatus.DISABLED
 
 
@@ -1073,9 +1071,9 @@ async def test_sweep_lifts_due_and_survives_one_failure(
 
     await holds.sweep.system()
 
-    assert (await subscription_repository.get_by_id(first.id)).is_held
+    assert (await subscription_repository.get_by_id(first.id)).admin_hold is not None
     lifted = await subscription_repository.get_by_id(second.id)
-    assert lifted.is_held is False
+    assert lifted.admin_hold is None
     assert lifted.status is SubscriptionStatus.ACTIVE
 
 
@@ -1158,7 +1156,7 @@ async def test_renew_held_adds_days_and_stays_disabled(
 
     assert renewed.expire_at > expire_at
     assert renewed.status is SubscriptionStatus.DISABLED
-    assert renewed.is_held
+    assert renewed.admin_hold is not None
     assert remnawave_store[7_201]["status"] == "DISABLED"
     assert "enable_user" not in panel.calls
 
@@ -1243,18 +1241,18 @@ async def test_change_fulfilled_after_hold_carries_it_only_onto_disabled_row(
     )
 
     assert changed.id != held.id
-    assert held.hold_until is not None
-    due = await subscription_repository.list_due_admin_holds(held.hold_until, 10)
+    assert admin_hold(held).until is not None
+    due = await subscription_repository.list_due_admin_holds(admin_hold(held).until, 10)
     if panel_status == "ACTIVE":
         assert changed.status is SubscriptionStatus.ACTIVE
-        assert changed.is_held is False
+        assert changed.admin_hold is None
         assert due == []
         return
     assert changed.status is SubscriptionStatus.DISABLED
-    assert changed.held_at == held.held_at
-    assert changed.hold_until == held.hold_until
-    assert changed.hold_reason is HoldReason.TORRENT
-    assert changed.hold_comment == "torrent seen"
+    assert admin_hold(changed).created_at == admin_hold(held).created_at
+    assert admin_hold(changed).until == admin_hold(held).until
+    assert admin_hold(changed).reason is HoldReason.TORRENT
+    assert admin_hold(changed).comment == "torrent seen"
     assert remnawave_store[7_202]["status"] == "DISABLED"
     assert "enable_user" not in panel.calls
     assert [s.id for s in due] == [changed.id]

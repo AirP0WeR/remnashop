@@ -23,15 +23,7 @@ _NON_WORD: Final[re.Pattern[str]] = re.compile(r"\W")
 _ID_SUFFIX: Final[str] = "_id"
 
 
-# only the admin's pause reaches a customer, under the pause's own key
-_MESSAGE_IDS: Final[dict[str, str]] = {
-    "CustomerSubscriptionSwitchOffEvent": "ntf-customer-subscription-hold"
-}
-
-
 def message_id(event_type: str) -> str:
-    if event_type in _MESSAGE_IDS:
-        return _MESSAGE_IDS[event_type]
     # one word, not O + Auth
     name = event_type.removesuffix("Event").replace("OAuth", "Oauth")
     return "ntf-" + _CAMEL_BOUNDARY.sub("-", name).lower()

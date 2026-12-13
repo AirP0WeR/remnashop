@@ -303,30 +303,6 @@ class SubscriptionDto(BaseDto, TimestampMixin):
         return self.switch_off(SwitchOffSource.CHANNEL) is not None
 
     @property
-    def is_held(self) -> bool:
-        return self.admin_hold is not None
-
-    @property
-    def held_at(self) -> Optional[datetime]:
-        hold = self.admin_hold
-        return hold.created_at if hold else None
-
-    @property
-    def hold_until(self) -> Optional[datetime]:
-        hold = self.admin_hold
-        return hold.until if hold else None
-
-    @property
-    def hold_reason(self) -> Optional[HoldReason]:
-        hold = self.admin_hold
-        return hold.reason if hold else None
-
-    @property
-    def hold_comment(self) -> Optional[str]:
-        hold = self.admin_hold
-        return hold.comment if hold else None
-
-    @property
     def customer_status(self) -> SubscriptionStatus:
         """The status as the customer sees it: what the bot and the cabinet show, and checks
         made on their behalf (connect button, rewards, promocodes, notifications). `status` is

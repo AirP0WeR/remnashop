@@ -340,6 +340,7 @@ function SubscriptionEditDialogBody({
 }
 
 function SubscriptionParamsView({ subscription }: { subscription: SubscriptionListItem }) {
+  const hold = subscription.switch_offs.find((off) => off.source === "ADMIN");
   const { t, i18n } = useTranslation();
   const permissions = usePermissions();
   const canViewSummary = permissions.includes("TRANSACTIONS_VIEW");
@@ -387,25 +388,25 @@ function SubscriptionParamsView({ subscription }: { subscription: SubscriptionLi
             mono
           />
         )}
-        {subscription.held_at && (
+        {hold && (
           <>
             <SubscriptionField
               icon={Pause}
               label={t("subscriptions.hold.statusLabel")}
               value={
-                subscription.hold_until
-                  ? t("subscriptions.hold.pausedUntil", { date: dateTime(subscription.hold_until) })
+                hold.until
+                  ? t("subscriptions.hold.pausedUntil", { date: dateTime(hold.until) })
                   : t("subscriptions.hold.pausedIndefinitely")
               }
             />
-            {subscription.hold_reason && (
+            {hold.reason && (
               <SubscriptionField
                 icon={Pause}
                 label={t("subscriptions.hold.reason")}
-                value={t(`subscriptions.hold.reasons.${subscription.hold_reason}`)}
+                value={t(`subscriptions.hold.reasons.${hold.reason}`)}
               />
             )}
-            <SubscriptionField icon={Pause} label={t("subscriptions.hold.commentLabel")} value={subscription.hold_comment} />
+            <SubscriptionField icon={Pause} label={t("subscriptions.hold.commentLabel")} value={hold.comment} />
           </>
         )}
         <SubscriptionField
