@@ -164,6 +164,9 @@ async def update_referral_settings(
             unlimited_reward_days=payload.unlimited_reward_days,
             invitee_reward_type=payload.invitee_reward_type,
             invitee_reward_amount=payload.invitee_reward_amount,
+            link_mode=payload.link_mode,
+            invite_ttl_hours=payload.invite_ttl_hours,
+            invite_max_active=payload.invite_max_active,
         ),
     )
     return _settings_to_response(updated)

@@ -16,6 +16,7 @@ import type { Broadcast, BroadcastChannel } from "@entities/broadcasts/api";
 import { BROADCAST_STATUS_TONE, broadcastTitle, isEditable } from "@entities/broadcasts/display";
 import { listPlans } from "@entities/plans/api";
 import { listPromocodes } from "@entities/promocodes/api";
+import { getReferralSettings } from "@entities/referrals/api";
 import { getBotRequirements } from "@entities/settings/api";
 import { listActiveLocales } from "@entities/translations/api";
 import { usePermissions } from "@entities/user/use-current-user";
@@ -145,6 +146,11 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
   const plans = plansState.kind === "ready" ? plansState.data : [];
   const adLinks = adLinksState.kind === "ready" ? adLinksState.data.items : [];
   const promocodes = promocodesState.kind === "ready" ? promocodesState.data.items : [];
+  const [referralSettingsState] = useAsyncResource((signal) =>
+    can("REFERRALS_SETTINGS_VIEW") ? getReferralSettings(signal) : Promise.resolve(null),
+  );
+  const referralLinksOff =
+    referralSettingsState.kind === "ready" && referralSettingsState.data?.link_mode === "ONE_TIME";
   const requirements = requirementsState.kind === "ready" ? requirementsState.data : null;
   const channelMissing = requirements !== null && requirements.channel_id === null;
   const channelMatch = requirements?.channel_url ? CHANNEL_NAME_RE.exec(requirements.channel_url) : null;
@@ -395,6 +401,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
               activeLocale={activeLocale}
               promocodes={promocodes}
               disabled={!canEdit}
+              referralLinksOff={referralLinksOff}
             />
           </Collapse>
           {/* one preview card under the buttons, its own Telegram | email switch, apart from the content card's */}

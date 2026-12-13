@@ -8253,6 +8253,8 @@
           "PUSH_SUBSCRIPTION_NOT_FOUND",
           "RATE_LIMITED",
           "REFERRAL_CYCLE",
+          "REFERRAL_INVITE_LIMIT",
+          "REFERRAL_INVITES_DISABLED",
           "REFERRAL_NOT_FOUND",
           "REFERRAL_RESET_DISABLED",
           "REFERRAL_REWARD_ALREADY_GRANTED",
@@ -16383,6 +16385,67 @@
         "title": "ReferralCodeResponse",
         "type": "object"
       },
+      "ReferralInviteListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReferralInviteResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ReferralInviteListResponse",
+        "type": "object"
+      },
+      "ReferralInviteResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "ReferralInviteResponse",
+        "type": "object"
+      },
+      "ReferralLinkMode": {
+        "enum": [
+          "PERMANENT",
+          "ONE_TIME"
+        ],
+        "title": "ReferralLinkMode",
+        "type": "string"
+      },
+      "ReferralLinkStatusResponse": {
+        "properties": {
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "title": "ReferralLinkStatusResponse",
+        "type": "object"
+      },
       "ReferralListItemResponse": {
         "properties": {
           "created_at": {
@@ -16508,12 +16571,19 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "invite_max_active": {
+            "title": "Invite Max Active",
+            "type": "integer"
+          },
           "invitee_reward_amount": {
             "title": "Invitee Reward Amount",
             "type": "integer"
           },
           "invitee_reward_type": {
             "$ref": "#/components/schemas/ReferralRewardType"
+          },
+          "link_mode": {
+            "$ref": "#/components/schemas/ReferralLinkMode"
           },
           "max_level": {
             "title": "Max Level",
@@ -16535,6 +16605,8 @@
         },
         "required": [
           "enabled",
+          "link_mode",
+          "invite_max_active",
           "reward_type",
           "reward_strategy",
           "reward_amounts",
@@ -16674,12 +16746,23 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "invite_max_active": {
+            "title": "Invite Max Active",
+            "type": "integer"
+          },
+          "invite_ttl_hours": {
+            "title": "Invite Ttl Hours",
+            "type": "integer"
+          },
           "invitee_reward_amount": {
             "title": "Invitee Reward Amount",
             "type": "integer"
           },
           "invitee_reward_type": {
             "$ref": "#/components/schemas/ReferralRewardType"
+          },
+          "link_mode": {
+            "$ref": "#/components/schemas/ReferralLinkMode"
           },
           "max_level": {
             "title": "Max Level",
@@ -16714,6 +16797,9 @@
           "unlimited_reward_days",
           "invitee_reward_type",
           "invitee_reward_amount",
+          "link_mode",
+          "invite_ttl_hours",
+          "invite_max_active",
           "anchor_currency"
         ],
         "title": "ReferralSettingsResponse",
@@ -23122,6 +23208,32 @@
             ],
             "title": "Enabled"
           },
+          "invite_max_active": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Max Active"
+          },
+          "invite_ttl_hours": {
+            "anyOf": [
+              {
+                "maximum": 720.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Ttl Hours"
+          },
           "invitee_reward_amount": {
             "anyOf": [
               {
@@ -23139,6 +23251,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ReferralRewardType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralLinkMode"
               },
               {
                 "type": "null"

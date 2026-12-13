@@ -252,6 +252,9 @@ ICON_ID_KEY_SUFFIX: Final[str] = "-icon-id"
 
 # an unlimited purchase as days, for a percent-of-days referral reward
 DEFAULT_UNLIMITED_REWARD_DAYS: Final[int] = 365
+# one-time referral links: hours a link lives, links a customer may hold at once
+DEFAULT_REFERRAL_INVITE_TTL_HOURS: Final[int] = 24
+DEFAULT_REFERRAL_INVITE_MAX_ACTIVE: Final[int] = 3
 
 # an unlimited (0-day) order's paid coverage, long enough to outlast any report
 UNLIMITED_COVERAGE_DAYS: Final[int] = 36500

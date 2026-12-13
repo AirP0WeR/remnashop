@@ -50,6 +50,7 @@ const ROW_GRID_CLASSNAME =
   "grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_32px] items-center gap-3 sm:grid-cols-[32px_80px_minmax(0,1fr)_minmax(0,1.3fr)_32px]";
 
 const PROMOCODE_VARIABLE_RE = /\{\s*\$promocode\s*\}/;
+const REFERRAL_LINK_VARIABLE_RE = /\{\s*\$referral_link\s*\}/;
 
 const KIND_ICON: Record<BroadcastButtonKind, ComponentType<{ className?: string }>> = {
   URL: Link,
@@ -103,6 +104,8 @@ interface ButtonsEditorProps {
   promocodes: Promocode[];
   /** "−30% · until 31.10.2026 · up to 1000 activations" */
   disabled: boolean;
+  /** one-time referral links are on, so no referral link goes out in a broadcast */
+  referralLinksOff: boolean;
 }
 
 export function ButtonsEditor({
@@ -111,6 +114,7 @@ export function ButtonsEditor({
   activeLocale,
   promocodes,
   disabled,
+  referralLinksOff,
 }: ButtonsEditorProps) {
   const { t } = useTranslation();
   const labels = form.contents[activeLocale]?.button_labels ?? [];
@@ -121,6 +125,12 @@ export function ButtonsEditor({
     ...Object.values(form.contents).map((content) => content.text),
     ...Object.values(form.email_contents).flatMap((content) => [content.subject, content.html]),
   ].some((text) => PROMOCODE_VARIABLE_RE.test(text));
+  const usesReferralLink =
+    form.buttons.some((button) => button.kind === "SHARE_REFERRAL") ||
+    [
+      ...Object.values(form.contents).map((content) => content.text),
+      ...Object.values(form.email_contents).flatMap((content) => [content.subject, content.html]),
+    ].some((text) => REFERRAL_LINK_VARIABLE_RE.test(text));
   const promocodeSelect = (
     <SelectDropdown
       value={form.promocode_id === null ? "" : String(form.promocode_id)}
@@ -208,6 +218,9 @@ export function ButtonsEditor({
         )
       }
     >
+      {referralLinksOff && usesReferralLink && (
+        <p className="mt-4 text-xs text-warning">{t("broadcasts.editor.buttons.referralLinksOff")}</p>
+      )}
       {form.buttons.length === 0 ? (
         <div className="mt-4">
           <EmptyState icon={MousePointerClick} text={t("broadcasts.editor.buttons.empty")} />

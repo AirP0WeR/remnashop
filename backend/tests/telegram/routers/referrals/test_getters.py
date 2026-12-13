@@ -1,4 +1,5 @@
 import html
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Optional
 from unittest.mock import AsyncMock, MagicMock
@@ -9,11 +10,13 @@ from app.core.constants import USER_KEY
 from app.core.enums import (
     Locale,
     ReferralAccrualStrategy,
+    ReferralLinkMode,
     ReferralRewardStrategy,
     ReferralRewardType,
 )
 from app.core.error_codes import ErrorCode
 from app.core.utils.telegram_text import validate_telegram_html
+from app.core.utils.time import datetime_now
 from app.modules.dialogs import catalog, register_all_flow_metadata
 from app.modules.referrals import ReferralSettingsDto
 from app.telegram.dialogs.rendering import render_window_text
@@ -51,6 +54,9 @@ async def _render(
     i18n: Optional[object] = None,
     cabinet_url: str = "",
     browser_sign_in: bool = True,
+    mode: ReferralLinkMode = ReferralLinkMode.PERMANENT,
+    links: Optional[list[Any]] = None,
+    created: Optional[Any] = None,
 ) -> dict:
     user = MagicMock(
         id=1,
@@ -65,7 +71,11 @@ async def _render(
     manager = MagicMock()
     manager.middleware_data = {USER_KEY: user}
     stats = MagicMock(
-        referral_code=code, points=points, bonus_days=bonus_days, counts_by_level={1: 3}
+        referral_code=code,
+        points=points,
+        bonus_days=bonus_days,
+        counts_by_level={1: 3},
+        program=MagicMock(link_mode=mode),
     )
     if i18n is None:
         i18n = MagicMock()
@@ -88,8 +98,10 @@ async def _render(
             )
         ),
         get_shop_settings=_system(MagicMock(max_active_subscriptions=None)),
-        get_referral_settings=_system(MagicMock(enabled=True)),
+        get_referral_settings=_system(MagicMock(enabled=True, invite_max_active=3)),
         get_own_referral_stats=AsyncMock(return_value=stats),
+        list_own_referral_invites=AsyncMock(return_value=links or []),
+        create_own_referral_invite=AsyncMock(return_value=created),
         bot=bot,
         i18n=i18n,
         dialog_config_cache=cache,
@@ -204,3 +216,59 @@ async def test_a_fraction_of_a_point_is_neither_shown_nor_withdrawable() -> None
 
     assert data["can_withdraw_points"] is False
     assert "0.5" not in str(seen["points"])
+
+
+def _link(token: str, hours: int = 5) -> MagicMock:
+    return MagicMock(token=token, expires_at=datetime_now() + timedelta(hours=hours))
+
+
+async def test_one_time_mode_shares_the_newest_link_and_hides_the_reset() -> None:
+    data = await _render(
+        None,
+        Decimal("0"),
+        0,
+        cabinet_url="https://my.shop",
+        mode=ReferralLinkMode.ONE_TIME,
+        links=[_link("OLDTOKEN0001"), _link("NEWTOKEN0001")],
+    )
+
+    assert data["referral_url"] == "https://t.me/shop_bot?start=ref_NEWTOKEN0001"
+    assert data["cabinet_referral_url"] == "https://my.shop/?ref=NEWTOKEN0001"
+    assert data["referral_reset_enabled"] is False
+    assert data["can_add_referral_link"] is True
+    assert data["referral_link_note"] == "frg-referral-one-time-link"
+
+
+async def test_one_time_mode_makes_a_link_when_none_is_left_and_stops_at_the_limit() -> None:
+    made = await _render(
+        None, Decimal("0"), 0, mode=ReferralLinkMode.ONE_TIME, created=_link("FRESHTOKEN01")
+    )
+    full = await _render(
+        None,
+        Decimal("0"),
+        0,
+        mode=ReferralLinkMode.ONE_TIME,
+        links=[_link("A00000000001"), _link("A00000000002"), _link("A00000000003")],
+    )
+
+    assert made["referral_url"].endswith("ref_FRESHTOKEN01")
+    assert full["can_add_referral_link"] is False
+
+
+async def test_one_time_note_renders_in_the_window_text() -> None:
+    hub = build_translator_hub(
+        [Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN, "menu.ftl")}, Locale.EN
+    )
+
+    text = (
+        await _render(
+            None, Decimal("0"), 0, i18n=hub, mode=ReferralLinkMode.ONE_TIME, links=[_link("T1")]
+        )
+    )["window_text"]
+    permanent = (await _render("ABC", Decimal("0"), 0, i18n=hub))["window_text"]
+
+    assert "get rewards! This is a one-time link" in text
+    assert "Active links" not in text
+    assert "get rewards!\n" in permanent
+    assert "one-time" not in permanent
+    validate_telegram_html(text, code=ErrorCode.TRANSLATION_HTML_INVALID)

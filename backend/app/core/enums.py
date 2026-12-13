@@ -194,6 +194,12 @@ class ReferralRewardStrategy(UpperStrEnum):
     PERCENT = auto()
 
 
+class ReferralLinkMode(UpperStrEnum):
+    PERMANENT = auto()
+    # each link brings one new user and expires
+    ONE_TIME = auto()
+
+
 class RegistrationSource(UpperStrEnum):
     BOT = auto()
     CABINET_TELEGRAM = auto()

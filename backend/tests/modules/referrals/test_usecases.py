@@ -14,6 +14,7 @@ from app.core.enums import (
     PaymentGatewayType,
     PurchaseChannel,
     PurchaseType,
+    ReferralLinkMode,
     ReferralRewardStrategy,
     ReferralRewardType,
     Role,
@@ -565,12 +566,13 @@ async def test_get_user_referral_stats_hides_staff_from_an_admin(
 
 async def test_reset_referral_code_issues_a_new_code_and_logs_it(
     user_repository: UserRepository,
+    referral_repository: ReferralRepository,
     uow: UnitOfWork,
     event_publisher,
     session: AsyncSession,
 ) -> None:
     user = await _create_user(user_repository, 6101)
-    use_case = ResetReferralCodeUseCase(user_repository, uow, event_publisher)
+    use_case = ResetReferralCodeUseCase(user_repository, referral_repository, uow, event_publisher)
 
     updated = await use_case(OWNER, user.id)
 
@@ -587,10 +589,15 @@ async def test_reset_referral_code_issues_a_new_code_and_logs_it(
 
 
 async def test_reset_referral_code_unknown_user_raises(
-    user_repository: UserRepository, uow: UnitOfWork, event_publisher
+    user_repository: UserRepository,
+    referral_repository: ReferralRepository,
+    uow: UnitOfWork,
+    event_publisher,
 ) -> None:
     with pytest.raises(NotFoundError):
-        await ResetReferralCodeUseCase(user_repository, uow, event_publisher)(OWNER, 999_999)
+        await ResetReferralCodeUseCase(user_repository, referral_repository, uow, event_publisher)(
+            OWNER, 999_999
+        )
 
 
 async def test_reset_referral_settings_restores_defaults(
@@ -767,7 +774,9 @@ def _per_user_call(name, referral_repository, user_repository, uow, event_publis
             return AdjustUserBonusDaysUseCase(user_repository, uow, event_publisher)(
                 actor, AdjustUserBonusDaysDto(user_id=user_id, delta=1, client_ip="127.0.0.1")
             )
-        return ResetReferralCodeUseCase(user_repository, uow, event_publisher)(actor, user_id)
+        return ResetReferralCodeUseCase(user_repository, referral_repository, uow, event_publisher)(
+            actor, user_id
+        )
 
     return call
 
@@ -866,13 +875,14 @@ async def _set_referral_reset(
 async def test_own_referral_code_reset_waits_out_its_cooldown(
     user_repository: UserRepository,
     settings_repository: SettingsRepository,
+    referral_repository: ReferralRepository,
     uow: UnitOfWork,
     event_publisher,
 ) -> None:
     await _set_referral_reset(settings_repository, uow, enabled=True, hours=24)
     user = await _create_user(user_repository, 6201)
     use_case = ResetOwnReferralCodeUseCase(
-        user_repository, settings_repository, uow, event_publisher
+        user_repository, settings_repository, referral_repository, uow, event_publisher
     )
 
     updated = await use_case(user)
@@ -885,17 +895,56 @@ async def test_own_referral_code_reset_waits_out_its_cooldown(
 async def test_own_referral_code_reset_can_be_turned_off(
     user_repository: UserRepository,
     settings_repository: SettingsRepository,
+    referral_repository: ReferralRepository,
     uow: UnitOfWork,
     event_publisher,
 ) -> None:
     await _set_referral_reset(settings_repository, uow, enabled=False, hours=0)
     user = await _create_user(user_repository, 6202)
     use_case = ResetOwnReferralCodeUseCase(
-        user_repository, settings_repository, uow, event_publisher
+        user_repository, settings_repository, referral_repository, uow, event_publisher
     )
 
     with pytest.raises(ValidationError):
         await use_case(user)
+
+
+async def test_own_referral_code_reset_is_refused_with_one_time_links(
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    referral_repository: ReferralRepository,
+    uow: UnitOfWork,
+    event_publisher,
+) -> None:
+    await _set_referral_reset(settings_repository, uow, enabled=True, hours=0)
+    async with uow:
+        await referral_repository.update_settings(
+            UpdateReferralSettingsDto(link_mode=ReferralLinkMode.ONE_TIME)
+        )
+    user = await _create_user(user_repository, 6203)
+    use_case = ResetOwnReferralCodeUseCase(
+        user_repository, settings_repository, referral_repository, uow, event_publisher
+    )
+
+    with pytest.raises(ValidationError):
+        await use_case(user)
+
+
+async def test_admin_referral_code_reset_is_refused_with_one_time_links(
+    user_repository: UserRepository,
+    referral_repository: ReferralRepository,
+    uow: UnitOfWork,
+    event_publisher,
+) -> None:
+    async with uow:
+        await referral_repository.update_settings(
+            UpdateReferralSettingsDto(link_mode=ReferralLinkMode.ONE_TIME)
+        )
+    user = await _create_user(user_repository, 6204)
+    use_case = ResetReferralCodeUseCase(user_repository, referral_repository, uow, event_publisher)
+
+    with pytest.raises(ValidationError):
+        await use_case(OWNER, user.id)
 
 
 async def test_own_referral_counts_leave_out_staff_invitees(

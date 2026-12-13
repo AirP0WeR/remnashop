@@ -3360,6 +3360,7 @@
       "is_unlimited": "Unlimited (1/0)",
       "traffic_limit": "Traffic limit",
       "device_limit": "Device limit",
+      "referral_link_note": "Referral link line",
       "referrals_level_1": "Level 1 referrals",
       "referrals_level_2": "Level 2 referrals",
       "promocode": "Promocode",
@@ -3620,8 +3621,31 @@
       "daysRequirePaidHint": "Days aren’t credited to someone who has never paid for a subscription.",
       "unlimitedRewardDaysLabel": "Unlimited counts as",
       "unlimitedRewardDaysHint": "A percent of days needs a number of days: a purchase of an unlimited subscription counts as this many.",
+      "links": {
+        "label": "Referral links",
+        "description": "How customers invite friends",
+        "mode": {
+          "PERMANENT": "Permanent",
+          "ONE_TIME": "One-time"
+        },
+        "modeDescription": {
+          "PERMANENT": "One link per customer, brings any number of people",
+          "ONE_TIME": "Each one brings one new person and expires"
+        },
+        "ttlLabel": "Link lifetime",
+        "ttlHint": "An unused link stops working after this many hours.",
+        "hoursUnit": "h",
+        "maxActiveLabel": "Links per customer at once",
+        "maxActiveHint": "How many unused links a customer can hold at once. A new one can be created once one of them is used or expires.",
+        "switchWarning": {
+          "ONE_TIME": "Permanent links customers have already posted will stop bringing referrals.",
+          "PERMANENT": "Permanent links will work again, including ones posted publicly before. One-time links already given out keep working until they expire."
+        }
+      },
       "invitee": {
         "title": "Invited user reward",
+        "subtitle": "A bonus for signing up through a link",
+        "off": "New customers get nothing for signing up through a link.",
         "description": {
           "EXTRA_DAYS": "The customer adds them to a subscription",
           "POINTS": "The customer withdraws them on request"
@@ -5231,6 +5255,8 @@
     "PUSH_SUBSCRIPTION_NOT_FOUND": "Device not found.",
     "RATE_LIMITED": "Too many requests — try again later.",
     "REFERRAL_CYCLE": "The invitee is above this user in the referral chain.",
+    "REFERRAL_INVITE_LIMIT": "You can’t have more active links.",
+    "REFERRAL_INVITES_DISABLED": "One-time referral links are turned off.",
     "REFERRAL_NOT_FOUND": "This user isn’t one of their invitees.",
     "REFERRAL_REWARD_ALREADY_GRANTED": "This reward was already granted.",
     "REFERRAL_REWARD_NEGATIVE": "A reward can’t be negative.",
@@ -5500,6 +5526,7 @@
         "limit_other": "Up to {{count}} buttons",
         "label": "Button text",
         "section": "Bot section",
+        "referralLinksOff": "One-time referral links are on: the broadcast won’t include a referral link or the “Share” button. Add a “Referrals” button instead, where the bot gives the customer a fresh link.",
         "sectionShort": "Section",
         "target": {
           "CLOSE": "Deletes the message",

@@ -4,6 +4,8 @@ from dishka import Provider, Scope, alias, provide, provide_all
 
 from app.modules.referrals.bonus_targets import BonusDaysTargets
 from app.modules.referrals.dispatch import AssignReferralRewardsDispatch, BonusRenewalDispatch
+from app.modules.referrals.invitations import ReferralInvitations
+from app.modules.referrals.invite_repository import ReferralInviteRepository
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.referrals.tasks import assign_referral_rewards_task, resume_bonus_renewal_task
 from app.modules.referrals.usecases import (
@@ -12,19 +14,23 @@ from app.modules.referrals.usecases import (
     AssignReferralRewardsUseCase,
     AttachInvitedUserUseCase,
     AttachReferralOnRegistrationUseCase,
+    CreateOwnReferralInviteUseCase,
     DetachInvitedUserUseCase,
     GetOwnReferralStatsUseCase,
     GetReferralSettingsUseCase,
     GetReferralSummaryUseCase,
     GetUserReferralRevenueUseCase,
     GetUserReferralStatsUseCase,
+    IsDeadReferralLinkUseCase,
     ListBonusDaysTargetsUseCase,
     ListInvitedUsersUseCase,
     ListOwnInvitedUsersUseCase,
+    ListOwnReferralInvitesUseCase,
     ListReferralsUseCase,
     ListUserReferralRewardsUseCase,
     PreviewAttachInvitedUserUseCase,
     PreviewDetachInvitedUserUseCase,
+    PruneReferralInvitesUseCase,
     RedeemBonusDaysUseCase,
     ResetOwnReferralCodeUseCase,
     ResetReferralCodeUseCase,
@@ -34,12 +40,16 @@ from app.modules.referrals.usecases import (
     UpdateReferralSettingsUseCase,
 )
 from app.modules.subscriptions import ReferrerLookup
+from app.modules.users import ReferralCodeRedeemer
 
 
 class ReferralsProvider(Provider):
     scope = Scope.REQUEST
 
     referral_repository = provide(ReferralRepository)
+    referral_invite_repository = provide(ReferralInviteRepository)
+    referral_invitations = provide(ReferralInvitations)
+    referral_code_redeemer = alias(source=ReferralInvitations, provides=ReferralCodeRedeemer)
     bonus_days_targets = provide(BonusDaysTargets)
     use_cases = provide_all(
         AdjustUserPointsUseCase,
@@ -67,6 +77,10 @@ class ReferralsProvider(Provider):
         DetachInvitedUserUseCase,
         PreviewAttachInvitedUserUseCase,
         PreviewDetachInvitedUserUseCase,
+        ListOwnReferralInvitesUseCase,
+        CreateOwnReferralInviteUseCase,
+        PruneReferralInvitesUseCase,
+        IsDeadReferralLinkUseCase,
     )
     referrer_lookup = alias(source=ReferralRepository, provides=ReferrerLookup)
 

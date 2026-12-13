@@ -4,6 +4,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from app.core.constants import REFERRAL_START_PREFIX, T_ME
+from app.core.enums import ReferralLinkMode
 from app.modules.broadcasts.content import used_variables
 from app.modules.broadcasts.dto import BroadcastButtonKind, BroadcastDto, ReferralLinkBasesDto
 from app.modules.referrals import ReferralRepository
@@ -30,11 +31,15 @@ async def cabinet_links_allowed(
     referral_repository: ReferralRepository,
     settings_repository: SettingsRepository,
 ) -> Optional[bool]:
-    """Inside the transaction. None: no referral links at all; otherwise whether the
-    cabinet one works, which needs a way to sign in from a browser."""
+    """Inside the transaction. None: no referral links at all (program off or the
+    ONE_TIME mode); otherwise whether the cabinet one works, which needs a way to
+    sign in from a browser."""
     if not uses_referral_link(broadcast):
         return None
-    if not (await referral_repository.get_settings()).enabled:
+    settings = await referral_repository.get_settings()
+    # a one-time link made at sending would mostly expire unread: the bot's referrals
+    # window hands out a fresh one when the customer opens it
+    if not settings.enabled or settings.link_mode is not ReferralLinkMode.PERMANENT:
         return None
     return (await settings_repository.get_cabinet_auth_settings()).has_browser_sign_in
 

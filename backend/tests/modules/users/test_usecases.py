@@ -26,6 +26,7 @@ from app.modules.oauth.dto import CreateOAuthIdentityDto
 from app.modules.oauth.repository import OAuthIdentityRepository
 from app.modules.passkeys.dto import CreatePasskeyCredentialDto
 from app.modules.passkeys.repository import PasskeyRepository
+from app.modules.referrals import ReferralInvitations
 from app.modules.users.dto import (
     BlockUserDto,
     ClearEmailUndeliverableDto,
@@ -1121,9 +1122,10 @@ async def test_register_telegram_user_creates_new_user(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
 
     user = await use_case.system(
@@ -1140,9 +1142,10 @@ async def test_register_telegram_user_returns_existing_user_without_duplicating(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
     data = RegisterTelegramUserDto(telegram_id=777, name="Bob", language=Locale.EN)
 
@@ -1158,6 +1161,7 @@ async def test_register_telegram_user_returns_winner_of_registration_race(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     monkeypatch: pytest.MonkeyPatch,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     async with uow:
         winner = await user_repository.create(
@@ -1174,7 +1178,7 @@ async def test_register_telegram_user_returns_winner_of_registration_race(
 
     monkeypatch.setattr(user_repository, "find_by_telegram_id", lookup)
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
 
     user = await use_case.system(
@@ -1189,9 +1193,10 @@ async def test_register_telegram_user_syncs_changed_telegram_profile(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
     created = await use_case.system(
         RegisterTelegramUserDto(telegram_id=779, name="Bob", username="bob", language=Locale.EN)
@@ -1215,13 +1220,14 @@ async def test_register_telegram_user_keeps_a_staff_name(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     async with uow:
         await user_repository.create(
             CreateUserDto(name="Dashboard Name", role=Role.ADMIN, telegram_id=780)
         )
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
 
     user = await use_case.system(
@@ -1237,13 +1243,14 @@ async def test_register_telegram_user_keeps_a_staff_language(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     async with uow:
         await user_repository.create(
             CreateUserDto(name="Admin", role=Role.ADMIN, telegram_id=781, language=Locale.RU)
         )
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
 
     user = await use_case.system(
@@ -1261,9 +1268,10 @@ async def test_register_telegram_user_publishes_event_only_on_creation(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     session: AsyncSession,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
     data = RegisterTelegramUserDto(telegram_id=888, name="Carol", language=Locale.EN)
 
@@ -1280,9 +1288,10 @@ async def test_register_telegram_user_denies_non_system_actor(
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
 
     with pytest.raises(PermissionDeniedError):
@@ -1298,10 +1307,11 @@ async def test_register_telegram_user_blocks_blacklisted_telegram_id(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     session: AsyncSession,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     await blacklist_repository.add_entry(BlacklistKind.TELEGRAM_ID, "1010")
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
 
     user = await use_case.system(
@@ -1324,9 +1334,10 @@ async def test_register_telegram_user_carries_ad_link_code_on_creation(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     session: AsyncSession,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
     data = RegisterTelegramUserDto(
         telegram_id=1001,
@@ -1350,9 +1361,10 @@ async def test_register_telegram_user_existing_user_ignores_ad_link_code(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     session: AsyncSession,
+    referral_invitations: ReferralInvitations,
 ) -> None:
     use_case = RegisterTelegramUserUseCase(
-        user_repository, blacklist_repository, uow, event_publisher
+        user_repository, blacklist_repository, uow, event_publisher, referral_invitations
     )
     first_call = RegisterTelegramUserDto(telegram_id=1002, name="Erin", language=Locale.EN)
     second_call = RegisterTelegramUserDto(

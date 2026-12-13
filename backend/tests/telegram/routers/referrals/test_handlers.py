@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 from aiogram.types import CallbackQuery, Message
 
 from app.core.constants import USER_KEY
-from app.core.enums import Locale
+from app.core.enums import Locale, ReferralLinkMode
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.modules.dialogs import catalog
@@ -219,7 +219,13 @@ async def test_qr_sends_the_referral_link_as_a_png() -> None:
         callback,
         MagicMock(),
         _manager(),
-        AsyncMock(return_value=MagicMock(referral_code="abc")),
+        AsyncMock(
+            return_value=MagicMock(
+                referral_code="abc", program=MagicMock(link_mode=ReferralLinkMode.PERMANENT)
+            )
+        ),
+        AsyncMock(return_value=[]),
+        AsyncMock(),
         bot,
     )
 

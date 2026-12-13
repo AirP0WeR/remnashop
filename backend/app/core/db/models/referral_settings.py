@@ -4,10 +4,19 @@ from sqlalchemy import Boolean, SmallInteger
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.constants import DEFAULT_UNLIMITED_REWARD_DAYS
+from app.core.constants import (
+    DEFAULT_REFERRAL_INVITE_MAX_ACTIVE,
+    DEFAULT_REFERRAL_INVITE_TTL_HOURS,
+    DEFAULT_UNLIMITED_REWARD_DAYS,
+)
 from app.core.db.base import BaseSql
 from app.core.db.timestamp import TimestampMixin
-from app.core.enums import ReferralAccrualStrategy, ReferralRewardStrategy, ReferralRewardType
+from app.core.enums import (
+    ReferralAccrualStrategy,
+    ReferralLinkMode,
+    ReferralRewardStrategy,
+    ReferralRewardType,
+)
 
 
 class ReferralSettings(BaseSql, TimestampMixin):
@@ -37,3 +46,16 @@ class ReferralSettings(BaseSql, TimestampMixin):
         default=ReferralRewardType.EXTRA_DAYS
     )
     invitee_reward_amount: Mapped[int] = mapped_column(default=0, server_default="0")
+    link_mode: Mapped[ReferralLinkMode] = mapped_column(
+        default=ReferralLinkMode.PERMANENT, server_default="PERMANENT"
+    )
+    invite_ttl_hours: Mapped[int] = mapped_column(
+        SmallInteger(),
+        default=DEFAULT_REFERRAL_INVITE_TTL_HOURS,
+        server_default=str(DEFAULT_REFERRAL_INVITE_TTL_HOURS),
+    )
+    invite_max_active: Mapped[int] = mapped_column(
+        SmallInteger(),
+        default=DEFAULT_REFERRAL_INVITE_MAX_ACTIVE,
+        server_default=str(DEFAULT_REFERRAL_INVITE_MAX_ACTIVE),
+    )

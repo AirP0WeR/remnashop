@@ -8,10 +8,16 @@ from app.core.dto import ResponseModel
 from app.core.enums import (
     Currency,
     ReferralAccrualStrategy,
+    ReferralLinkMode,
     ReferralRewardStrategy,
     ReferralRewardType,
 )
-from app.modules.referrals.dto import MAX_BONUS_DAYS, MAX_REFERRAL_LEVEL
+from app.modules.referrals.dto import (
+    MAX_BONUS_DAYS,
+    MAX_INVITE_MAX_ACTIVE,
+    MAX_INVITE_TTL_HOURS,
+    MAX_REFERRAL_LEVEL,
+)
 
 # the points columns are Numeric(12, 0)
 _WholeDecimal: TypeAlias = Annotated[Decimal, Field(max_digits=12, decimal_places=0)]
@@ -29,6 +35,9 @@ class ReferralSettingsResponse(ResponseModel):
     unlimited_reward_days: int
     invitee_reward_type: ReferralRewardType
     invitee_reward_amount: int
+    link_mode: ReferralLinkMode
+    invite_ttl_hours: int
+    invite_max_active: int
     anchor_currency: Optional[Currency]
 
 
@@ -43,6 +52,9 @@ class UpdateReferralSettingsRequest(BaseModel):
     unlimited_reward_days: Optional[int] = Field(default=None, ge=1, le=MAX_BONUS_DAYS)
     invitee_reward_type: Optional[ReferralRewardType] = None
     invitee_reward_amount: Optional[int] = Field(default=None, ge=0, le=MAX_BONUS_DAYS)
+    link_mode: Optional[ReferralLinkMode] = None
+    invite_ttl_hours: Optional[int] = Field(default=None, ge=1, le=MAX_INVITE_TTL_HOURS)
+    invite_max_active: Optional[int] = Field(default=None, ge=1, le=MAX_INVITE_MAX_ACTIVE)
 
 
 class ReferralUserResponse(ResponseModel):
@@ -88,6 +100,8 @@ class ReferralRewardPageResponse(ResponseModel):
 
 class ReferralProgramResponse(ResponseModel):
     enabled: bool
+    link_mode: ReferralLinkMode
+    invite_max_active: int
     reward_type: ReferralRewardType
     reward_strategy: ReferralRewardStrategy
     reward_amounts: dict[int, Decimal]
@@ -217,3 +231,18 @@ class DetachInvitedUserRequest(BaseModel):
 class DetachInvitedUserPreviewResponse(ResponseModel):
     bonus_days: int
     points: Decimal
+
+
+class ReferralInviteResponse(ResponseModel):
+    token: str
+    expires_at: datetime
+
+
+class ReferralInviteListResponse(ResponseModel):
+    items: list[ReferralInviteResponse]
+    total: int
+
+
+class ReferralLinkStatusResponse(ResponseModel):
+    # False only for a link the ONE_TIME mode won't honor; the PERMANENT mode answers True
+    valid: bool

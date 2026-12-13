@@ -6,10 +6,12 @@ import {
   Gift,
   Hash,
   Info,
+  Link2,
   ListOrdered,
   Percent,
   Repeat,
   Share2,
+  Ticket,
 } from "lucide-react";
 import { useState, type ComponentType, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +21,7 @@ import {
   resetReferralSettings,
   type ReferralAccrualStrategy,
   type ReferralLevel,
+  type ReferralLinkMode,
   type ReferralRewardAmounts,
   type ReferralRewardStrategy,
   type ReferralRewardType,
@@ -55,6 +58,9 @@ type IconType = ComponentType<{ className?: string }>;
 const LEVELS: ReferralLevel[] = [1, 2, 3];
 const MAX_PERCENT = 100;
 const MAX_INVITEE_REWARD = 3650;
+// mirror the backend's limits on one-time links
+const MAX_INVITE_TTL_HOURS = 720;
+const MAX_INVITE_MAX_ACTIVE = 20;
 // the worked example under PERCENT starts from: a payment in the base currency, a term in days
 const DEFAULT_EXAMPLE_BASE: Record<ReferralRewardType, string> = { POINTS: "100", EXTRA_DAYS: "30" };
 
@@ -65,6 +71,10 @@ const ACCRUAL_OPTIONS: { value: ReferralAccrualStrategy; icon: IconType }[] = [
 const REWARD_TYPE_OPTIONS: { value: ReferralRewardType; icon: IconType }[] = [
   { value: "EXTRA_DAYS", icon: CalendarDays },
   { value: "POINTS", icon: Coins },
+];
+const LINK_MODE_OPTIONS: { value: ReferralLinkMode; icon: IconType }[] = [
+  { value: "PERMANENT", icon: Link2 },
+  { value: "ONE_TIME", icon: Ticket },
 ];
 const REWARD_STRATEGY_OPTIONS: { value: ReferralRewardStrategy; icon: IconType }[] = [
   { value: "AMOUNT", icon: Hash },
@@ -134,6 +144,9 @@ export function ReferralSettingsPage() {
   const [inviteeRewardType, setInviteeRewardType] = useState<ReferralRewardType>("EXTRA_DAYS");
   const [inviteeRewardAmount, setInviteeRewardAmount] = useState("0");
   const [inviteeEnabled, setInviteeEnabled] = useState(false);
+  const [linkMode, setLinkMode] = useState<ReferralLinkMode>("PERMANENT");
+  const [inviteTtlHours, setInviteTtlHours] = useState("24");
+  const [inviteMaxActive, setInviteMaxActive] = useState("3");
   const [anchorCurrency, setAnchorCurrency] = useState<string | null>(null);
   const [exampleBase, setExampleBase] = useState(DEFAULT_EXAMPLE_BASE);
 
@@ -157,6 +170,9 @@ export function ReferralSettingsPage() {
     setInviteeRewardType(settings.invitee_reward_type);
     setInviteeRewardAmount(String(settings.invitee_reward_amount));
     setInviteeEnabled(settings.invitee_reward_amount > 0);
+    setLinkMode(settings.link_mode);
+    setInviteTtlHours(String(settings.invite_ttl_hours));
+    setInviteMaxActive(String(settings.invite_max_active));
     setAnchorCurrency(settings.anchor_currency);
   };
 
@@ -177,6 +193,12 @@ export function ReferralSettingsPage() {
         unlimited_reward_days: Number(unlimitedRewardDays),
         invitee_reward_type: inviteeRewardType,
         invitee_reward_amount: inviteeEnabled ? Number(inviteeRewardAmount) || 0 : 0,
+        link_mode: linkMode,
+        // a field hidden with the PERMANENT mode can't be fixed, so it stays as stored
+        ...(linkMode === "ONE_TIME" && {
+          invite_ttl_hours: Number(inviteTtlHours),
+          invite_max_active: Number(inviteMaxActive),
+        }),
       });
       applySettings(updated);
       toast.success(t("referrals.settings.saved"));
@@ -242,6 +264,10 @@ export function ReferralSettingsPage() {
   const isInviteeInvalid =
     inviteeEnabled &&
     (!/^\d+$/.test(inviteeRewardAmount) || Number(inviteeRewardAmount) < 1 || Number(inviteeRewardAmount) > MAX_INVITEE_REWARD);
+  const isWholeInRange = (value: string, max: number) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max;
+  const isOneTime = linkMode === "ONE_TIME";
+  const isTtlInvalid = isOneTime && !isWholeInRange(inviteTtlHours, MAX_INVITE_TTL_HOURS);
+  const isMaxActiveInvalid = isOneTime && !isWholeInRange(inviteMaxActive, MAX_INVITE_MAX_ACTIVE);
   const dimmed = enabled ? "" : "opacity-45";
   const savedInviteeAmount = saved?.invitee_reward_amount ?? 0;
   const dirty =
@@ -254,6 +280,9 @@ export function ReferralSettingsPage() {
       activeLevels.some((level) => rewardAmounts[level] !== saved.reward_amounts[level]) ||
       daysRequirePaid !== saved.days_require_paid_subscription ||
       unlimitedRewardDays !== String(saved.unlimited_reward_days) ||
+      linkMode !== saved.link_mode ||
+      (isOneTime &&
+        (inviteTtlHours !== String(saved.invite_ttl_hours) || inviteMaxActive !== String(saved.invite_max_active))) ||
       inviteeEnabled !== savedInviteeAmount > 0 ||
       (inviteeEnabled &&
         (inviteeRewardType !== saved.invitee_reward_type || inviteeRewardAmount !== String(savedInviteeAmount))));
@@ -284,18 +313,6 @@ export function ReferralSettingsPage() {
               disabled={isLocked}
               label={saved.enabled ? t("referrals.settings.status.enabled") : t("referrals.settings.status.disabled")}
             />
-          )
-        }
-        footer={
-          canManage ? (
-            <SaveFooter
-              dirty={dirty}
-              saving={isSaving}
-              disabled={hasInvalidLevel || isInviteeInvalid || isUnlimitedDaysInvalid}
-              beside={resetButton}
-            />
-          ) : (
-            resetButton && <div className="mt-4 flex items-center gap-3">{resetButton}</div>
           )
         }
       >
@@ -484,59 +501,149 @@ export function ReferralSettingsPage() {
             </div>
           )}
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/[0.05] p-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-                <Gift className="size-4 text-primary" />
-                {t("referrals.settings.invitee.title")}
-              </span>
-              <Switch
-                checked={inviteeEnabled}
-                onChange={(next) => {
-                  setInviteeEnabled(next);
-                  if (next && Number(inviteeRewardAmount) <= 0) setInviteeRewardAmount("1");
-                }}
-                disabled={areSettingsLocked}
-              />
-            </div>
-            {inviteeEnabled && (
+        </div>
+      </Section>
+
+      <Section
+        stretched
+        className={`transition-opacity ${dimmed}`}
+        icon={Link2}
+        title={t("referrals.settings.links.label")}
+        description={t("referrals.settings.links.description")}
+      >
+        <div className="mt-4 flex flex-col gap-3">
+          <div className={INNER_CARD_CLASS}>
+            <OptionGroup
+              value={linkMode}
+              options={LINK_MODE_OPTIONS}
+              onChange={setLinkMode}
+              disabled={areSettingsLocked}
+              name={(value) => t(`referrals.settings.links.mode.${value}`)}
+              describe={(value) => t(`referrals.settings.links.modeDescription.${value}`)}
+            />
+            {isOneTime && (
               <>
-                <OptionGroup
-                  value={inviteeRewardType}
-                  options={REWARD_TYPE_OPTIONS}
-                  onChange={setInviteeRewardType}
-                  disabled={areSettingsLocked}
-                  name={(value) => t(`referrals.settings.rewardType.${value}`)}
-                  describe={(value) => t(`referrals.settings.invitee.description.${value}`)}
-                />
                 <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="referrals-invitee" className={SWITCH_LABEL_CLASS}>
-                    {t("referrals.settings.invitee.amountLabel")}
-                    <FieldHint text={t("referrals.settings.invitee.hint")} />
+                  <label htmlFor="referrals-invite-ttl" className={SWITCH_LABEL_CLASS}>
+                    {t("referrals.settings.links.ttlLabel")}
+                    <FieldHint text={t("referrals.settings.links.ttlHint")} />
                   </label>
                   <Input
                     className="w-28 shrink-0"
-                    id="referrals-invitee"
+                    id="referrals-invite-ttl"
                     type="number"
                     onKeyDown={blockNonIntegerKeys}
                     min={1}
-                    max={MAX_INVITEE_REWARD}
+                    max={MAX_INVITE_TTL_HOURS}
                     step="1"
-                    value={inviteeRewardAmount}
+                    value={inviteTtlHours}
                     disabled={areSettingsLocked}
-                    onChange={(event) => setInviteeRewardAmount(event.target.value)}
-                    aria-invalid={isInviteeInvalid}
-                    suffix={t(`referrals.units.${inviteeRewardType}`, { count: Number(inviteeRewardAmount) || 0 })}
+                    onChange={(event) => setInviteTtlHours(event.target.value)}
+                    aria-invalid={isTtlInvalid}
+                    suffix={t("referrals.settings.links.hoursUnit")}
                   />
                 </div>
-                {inviteeRewardType === "POINTS" && (
-                  <p className="text-xs text-warning">{t("referrals.settings.invitee.pointsWarning")}</p>
-                )}
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="referrals-invite-max" className={SWITCH_LABEL_CLASS}>
+                    {t("referrals.settings.links.maxActiveLabel")}
+                    <FieldHint text={t("referrals.settings.links.maxActiveHint")} />
+                  </label>
+                  <Input
+                    className="w-28 shrink-0"
+                    id="referrals-invite-max"
+                    type="number"
+                    onKeyDown={blockNonIntegerKeys}
+                    min={1}
+                    max={MAX_INVITE_MAX_ACTIVE}
+                    step="1"
+                    value={inviteMaxActive}
+                    disabled={areSettingsLocked}
+                    onChange={(event) => setInviteMaxActive(event.target.value)}
+                    aria-invalid={isMaxActiveInvalid}
+                  />
+                </div>
               </>
+            )}
+            {saved !== null && linkMode !== saved.link_mode && (
+              <p className="text-xs text-warning">{t(`referrals.settings.links.switchWarning.${linkMode}`)}</p>
             )}
           </div>
         </div>
       </Section>
+
+      <Section
+        stretched
+        className={`transition-opacity ${dimmed}`}
+        icon={Gift}
+        title={t("referrals.settings.invitee.title")}
+        description={t("referrals.settings.invitee.subtitle")}
+        aside={
+          saved !== null && (
+            <StatusSwitch
+              checked={inviteeEnabled}
+              onChange={(next) => {
+                setInviteeEnabled(next);
+                if (next && Number(inviteeRewardAmount) <= 0) setInviteeRewardAmount("1");
+              }}
+              saved={savedInviteeAmount > 0}
+              disabled={areSettingsLocked}
+              label={savedInviteeAmount > 0 ? t("referrals.settings.status.enabled") : t("referrals.settings.status.disabled")}
+            />
+          )
+        }
+      >
+        {inviteeEnabled ? (
+          <div className={`mt-4 ${INNER_CARD_CLASS}`}>
+            <OptionGroup
+              value={inviteeRewardType}
+              options={REWARD_TYPE_OPTIONS}
+              onChange={setInviteeRewardType}
+              disabled={areSettingsLocked}
+              name={(value) => t(`referrals.settings.rewardType.${value}`)}
+              describe={(value) => t(`referrals.settings.invitee.description.${value}`)}
+            />
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="referrals-invitee" className={SWITCH_LABEL_CLASS}>
+                {t("referrals.settings.invitee.amountLabel")}
+                <FieldHint text={t("referrals.settings.invitee.hint")} />
+              </label>
+              <Input
+                className="w-28 shrink-0"
+                id="referrals-invitee"
+                type="number"
+                onKeyDown={blockNonIntegerKeys}
+                min={1}
+                max={MAX_INVITEE_REWARD}
+                step="1"
+                value={inviteeRewardAmount}
+                disabled={areSettingsLocked}
+                onChange={(event) => setInviteeRewardAmount(event.target.value)}
+                aria-invalid={isInviteeInvalid}
+                suffix={t(`referrals.units.${inviteeRewardType}`, { count: Number(inviteeRewardAmount) || 0 })}
+              />
+            </div>
+            {inviteeRewardType === "POINTS" && (
+              <p className="text-xs text-warning">{t("referrals.settings.invitee.pointsWarning")}</p>
+            )}
+          </div>
+        ) : (
+          <p className="mt-4 text-xs text-muted-foreground">{t("referrals.settings.invitee.off")}</p>
+        )}
+      </Section>
+
+      <div className="lg:col-span-2">
+        {canManage ? (
+          <SaveFooter
+            dirty={dirty}
+            saving={isSaving}
+            disabled={hasInvalidLevel || isInviteeInvalid || isUnlimitedDaysInvalid || isTtlInvalid || isMaxActiveInvalid}
+            beside={resetButton}
+            flush
+          />
+        ) : (
+          resetButton && <div className="flex items-center gap-3">{resetButton}</div>
+        )}
+      </div>
 
       {isResetConfirmOpen && (
         <ConfirmDialog

@@ -12,12 +12,14 @@ from dishka.integrations.aiogram_dialog import inject
 from fluentogram import TranslatorHub, TranslatorRunner
 
 from app.core.constants import USER_KEY
-from app.core.exceptions import CooldownError, NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, CooldownError, NotFoundError, ValidationError
 from app.modules.referrals import (
     MAX_BONUS_DAYS,
+    CreateOwnReferralInviteUseCase,
     GetOwnReferralStatsUseCase,
     GetReferralSettingsUseCase,
     ListBonusDaysTargetsUseCase,
+    ListOwnReferralInvitesUseCase,
     RedeemBonusDaysDto,
     RedeemBonusDaysUseCase,
     ResetOwnReferralCodeUseCase,
@@ -25,7 +27,12 @@ from app.modules.referrals import (
 from app.modules.users import UserDto
 from app.telegram.i18n import format_wait, get_translator
 from app.telegram.notice import answer_notice
-from app.telegram.routers.referrals.getters import REDEEM_DAYS_KEY, referral_url
+from app.telegram.routers.referrals.getters import (
+    REDEEM_DAYS_KEY,
+    own_referral_links,
+    referral_url,
+    shared_referral_code,
+)
 from app.telegram.states import MainMenu, Referrals
 
 
@@ -50,14 +57,20 @@ async def on_referral_qr(
     widget: Keyboard,
     dialog_manager: DialogManager,
     get_own_referral_stats: FromDishka[GetOwnReferralStatsUseCase],
+    list_own_referral_invites: FromDishka[ListOwnReferralInvitesUseCase],
+    create_own_referral_invite: FromDishka[CreateOwnReferralInviteUseCase],
     bot: FromDishka[Bot],
 ) -> None:
     user: UserDto = dialog_manager.middleware_data[USER_KEY]
     stats = await get_own_referral_stats(user)
+    links = await own_referral_links(
+        user, stats, list_own_referral_invites, create_own_referral_invite
+    )
+    code = shared_referral_code(stats, links)
     me = await bot.me()
-    if stats.referral_code and me.username and isinstance(callback.message, Message):
+    if code and me.username and isinstance(callback.message, Message):
         image = io.BytesIO()
-        segno.make(referral_url(me.username, stats.referral_code), error="m").save(
+        segno.make(referral_url(me.username, code), error="m").save(
             image, kind="png", scale=10, border=2
         )
         await callback.message.answer_photo(
@@ -90,6 +103,26 @@ async def on_reset_referral_code(
         pass
     else:
         await answer_notice(callback, runner.get("ntf-referrals.code-reset"))
+    await dialog_manager.switch_to(Referrals.MAIN)
+
+
+@inject
+async def on_add_referral_link(
+    callback: CallbackQuery,
+    widget: Keyboard,
+    dialog_manager: DialogManager,
+    create_own_referral_invite: FromDishka[CreateOwnReferralInviteUseCase],
+    i18n: FromDishka[TranslatorHub],
+) -> None:
+    user: UserDto = dialog_manager.middleware_data[USER_KEY]
+    runner = get_translator(i18n, user)
+    try:
+        await create_own_referral_invite(user)
+    except ConflictError:
+        # the limit was reached on another screen, or the mode switched back
+        await answer_notice(callback, runner.get("ntf-referrals.link-limit"))
+    else:
+        await answer_notice(callback, runner.get("ntf-referrals.link-added"))
     await dialog_manager.switch_to(Referrals.MAIN)
 
 
