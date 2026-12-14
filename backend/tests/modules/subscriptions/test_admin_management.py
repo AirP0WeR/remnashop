@@ -1693,6 +1693,40 @@ async def test_blacklist_adds_reason_on_held(
     assert "droppedConnections" not in remnawave_store[granted.remnawave_user_id]
 
 
+async def test_blacklist_retry_switches_off_a_claim_that_never_reached_the_panel(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    granted = await _blacklisted(
+        session,
+        grant_use_case,
+        user_repository,
+        plan_repository,
+        9954,
+        action=BlacklistSubscriptionAction.DISABLE,
+    )
+    # committed, then the process died before disable_user
+    await subscription_repository.add_switch_off(
+        granted.id, SwitchOffSource.BLACKLIST, now=datetime_now()
+    )
+
+    await _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow).system(
+        ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id])
+    )
+
+    row = await subscription_repository.get_by_id(granted.id)
+    assert row.status is SubscriptionStatus.DISABLED
+    assert [off.source for off in row.switch_offs] == [SwitchOffSource.BLACKLIST]
+    assert remnawave_store[granted.remnawave_user_id]["status"] == "DISABLED"
+
+
 async def _blocked_with(
     session: AsyncSession,
     grant_use_case: GrantSubscriptionUseCase,

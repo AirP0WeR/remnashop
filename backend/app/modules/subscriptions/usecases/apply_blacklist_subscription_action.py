@@ -85,16 +85,19 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
             await self._delete_user_subscriptions_use_case.system(user_id)
             return
         for subscription in subscriptions:
-            if subscription.switch_off(SwitchOffSource.BLACKLIST) is None:
+            if not _switched_off(subscription):
                 await self._switch_off(actor, user, subscription)
 
     async def _switch_off(self, actor: Actor, user: UserDto, subscription: SubscriptionDto) -> None:
         async with self._uow:
             locked = await lock_live_subscription(self._subscription_repository, subscription.id)
-            if locked.switch_off(SwitchOffSource.BLACKLIST) is not None:
+            if _switched_off(locked):
                 return
-            await self._switch_offs.claim(locked.id, SwitchOffSource.BLACKLIST)
-            await self._publish(actor, user, locked.id, "add")
+            # a claim left by an attempt that never reached the panel is already there
+            claimed = locked.switch_off(SwitchOffSource.BLACKLIST) is None
+            if claimed:
+                await self._switch_offs.claim(locked.id, SwitchOffSource.BLACKLIST)
+                await self._publish(actor, user, locked.id, "add")
             if locked.status is SubscriptionStatus.DISABLED:
                 # already off in the panel, for another reason
                 return
@@ -102,12 +105,14 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
         try:
             disabled = await self._remnawave_sdk.users.disable_user(locked.remnawave_user_id)
         except Exception:
-            with suppress(Exception):
-                async with self._uow:
-                    await self._switch_offs.abandon(locked.id, SwitchOffSource.BLACKLIST)
-                    await self._publish(
-                        actor, user, locked.id, "lift", lifted_by=SwitchOffLiftedBy.SUPERSEDED
-                    )
+            # a claim of an earlier attempt stays for the retry
+            if claimed:
+                with suppress(Exception):
+                    async with self._uow:
+                        await self._switch_offs.abandon(locked.id, SwitchOffSource.BLACKLIST)
+                        await self._publish(
+                            actor, user, locked.id, "lift", lifted_by=SwitchOffLiftedBy.SUPERSEDED
+                        )
             raise
         await drop_connections(self._remnawave_sdk, locked.remnawave_user_id)
 
@@ -138,3 +143,10 @@ class ApplyBlacklistSubscriptionActionUseCase(UseCase[ApplyBlacklistSubscription
                 restored=False,
             )
         )
+
+
+def _switched_off(subscription: SubscriptionDto) -> bool:
+    return (
+        subscription.switch_off(SwitchOffSource.BLACKLIST) is not None
+        and subscription.status is SubscriptionStatus.DISABLED
+    )
