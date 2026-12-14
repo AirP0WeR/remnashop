@@ -2,6 +2,7 @@ from loguru import logger
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
+from app.core.enums import SubscriptionStatus
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
@@ -19,6 +20,7 @@ from app.modules.subscriptions.eligibility import (
 )
 from app.modules.subscriptions.events import (
     SubscriptionEditedEvent,
+    SubscriptionSwitchOffEvent,
     SwitchOffLiftedBy,
     SwitchOffSource,
 )
@@ -67,11 +69,32 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
             )
             owner = await subscription_owner(self._user_repository, subscription)
 
-        async def record(_: SubscriptionDto) -> None:
+        hold = subscription.admin_hold
+        now = datetime_now()
+
+        async def record(lifted: SubscriptionDto) -> None:
+            if hold is not None:
+                # the customer told of the pause hears it ended
+                await self._event_publisher.publish(
+                    SubscriptionSwitchOffEvent(
+                        actor=actor,
+                        target=owner,
+                        action="lift",
+                        source=SwitchOffSource.ADMIN,
+                        subscription_id=subscription.id,
+                        until=hold.until.isoformat() if hold.until else None,
+                        reason=hold.reason,
+                        comment=hold.comment,
+                        notify_customer=hold.notify_customer,
+                        lifted_by=SwitchOffLiftedBy.ADMIN,
+                        restored=lifted.status is not SubscriptionStatus.DISABLED,
+                        expired=lifted.expire_at <= now and lifted.grace_until is None,
+                    )
+                )
             if subscription.switch_off(SwitchOffSource.EXPIRY) is not None:
                 # turned back on what the rule switched off: it leaves this expiry alone
                 await self._subscription_repository.set_expiry_disable_handled_at(
-                    subscription.id, datetime_now()
+                    subscription.id, now
                 )
             await self._event_publisher.publish(
                 SubscriptionEditedEvent(

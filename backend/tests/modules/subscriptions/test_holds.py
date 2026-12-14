@@ -946,6 +946,37 @@ async def test_enable_lifts_every_reason(
     assert enabled.expiry_disable_handled_at is not None
 
 
+@pytest.mark.parametrize("blocked", [False, True])
+async def test_enable_tells_the_customer_their_pause_ended(
+    blocked: bool,
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    panel_id = 7_134 if blocked else 7_133
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, panel_id)
+    await holds.place(OWNER, _hold(target.id))
+    if blocked:
+        await user_repository.set_blocked(target.user_id, True)
+
+    await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
+    )
+
+    events = await _hold_events(session, target.id)
+    assert [e["action"] for e in events] == ["add", "lift"]
+    lift = events[1]
+    assert (lift["source"], lift["lifted_by"], lift["reason"], lift["notify_customer"]) == (
+        "ADMIN",
+        "ADMIN",
+        "TORRENT",
+        True,
+    )
+    assert lift["restored"] is not blocked
+
+
 async def test_enable_turns_on_a_disabled_row_without_reasons(
     holds: _Holds,
     subscription_repository: SubscriptionRepository,
