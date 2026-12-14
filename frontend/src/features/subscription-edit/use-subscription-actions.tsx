@@ -50,7 +50,7 @@ export function useSubscriptionActions(
     if (permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
       items.push({ label: t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
     }
-    if (subscription.switch_offs.length > 0 && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
+    if ((subscription.status === "DISABLED" || subscription.switch_offs.length > 0) && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
       items.push({ label: t("subscriptions.actions.enable"), icon: CirclePlay, onClick: () => setIsConfirmingEnable(true) });
     }
     if (permissions.includes("SUBSCRIPTIONS_TRAFFIC_RESET")) {
