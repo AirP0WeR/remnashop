@@ -3653,7 +3653,7 @@
           "FIRST_PURCHASE": "After the first purchase"
         },
         "triggerDescription": {
-          "REGISTRATION": "As soon as the friend signs up through the link",
+          "REGISTRATION": "Once the friend signs up",
           "FIRST_PURCHASE": "Once the friend first pays for a subscription"
         }
       },
