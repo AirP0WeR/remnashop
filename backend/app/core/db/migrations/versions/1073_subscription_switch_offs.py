@@ -12,7 +12,7 @@ _MOVE_IN: Final[tuple[str, ...]] = (
     """
     INSERT INTO subscription_switch_offs (subscription_id, source, created_at)
     SELECT id, 'EXPIRY', expiry_disabled_at FROM subscriptions
-    WHERE expiry_disabled_at IS NOT NULL
+    WHERE expiry_disabled_at IS NOT NULL AND status <> 'DELETED'
     """,
     # the flag outlived a switch-on by the panel; only a row still off was paused by it
     """

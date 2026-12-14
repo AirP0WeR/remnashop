@@ -387,6 +387,9 @@ async def test_migration_round_trip_keeps_disabled_rows(
     active = await _subscription(
         subscription_repository, user_repository, SubscriptionStatus.ACTIVE
     )
+    deleted = await _subscription(
+        subscription_repository, user_repository, SubscriptionStatus.DELETED
+    )
     ruled_at = datetime_now() - timedelta(days=1)
     # the 1072 shape, rolled back with the test
     await session.execute(
@@ -396,14 +399,14 @@ async def test_migration_round_trip_keeps_disabled_rows(
         )
     )
     await session.execute(
-        text("UPDATE subscriptions SET expiry_disabled_at = :at WHERE id = :id"),
-        {"at": ruled_at, "id": by_rule.id},
+        text("UPDATE subscriptions SET expiry_disabled_at = :at WHERE id = ANY(:ids)"),
+        {"at": ruled_at, "ids": [by_rule.id, deleted.id]},
     )
     await session.execute(
         text("UPDATE subscriptions SET paused_by_channel_leave = true WHERE id = :id"),
         {"id": by_channel.id},
     )
-    mine = (by_rule.id, by_channel.id, bare.id, active.id)
+    mine = (by_rule.id, by_channel.id, bare.id, active.id, deleted.id)
 
     for statement in _MIGRATION._MOVE_IN:
         await session.execute(text(statement))
@@ -420,6 +423,7 @@ async def test_migration_round_trip_keeps_disabled_rows(
     assert by_id[by_channel.id][0] == "CHANNEL"
     assert by_id[bare.id][0] == "PANEL"
     assert active.id not in by_id
+    assert deleted.id not in by_id
 
     for statement in _MIGRATION._MOVE_OUT:
         await session.execute(text(statement))
@@ -439,6 +443,7 @@ async def test_migration_round_trip_keeps_disabled_rows(
         by_channel.id: (True, None),
         bare.id: (False, None),
         active.id: (False, None),
+        deleted.id: (False, ruled_at),
     }
 
 
