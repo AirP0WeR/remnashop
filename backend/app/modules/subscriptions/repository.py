@@ -609,6 +609,7 @@ class SubscriptionRepository:
             active.reason = reason.value if reason else None
             active.comment = comment
             active.notify_customer = notify_customer
+            active.actor_id = actor_id
         return await self._flushed_dto(row)
 
     async def lift_switch_off(

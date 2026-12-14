@@ -140,10 +140,16 @@ async def test_add_same_source_replaces_terms(
         until=until,
         reason=HoldReason.SHARING,
         notify_customer=False,
+        actor_id=subscription.user_id,
     )
 
     [off] = replaced.switch_offs
-    assert (off.until, off.reason, off.notify_customer) == (until, HoldReason.SHARING, False)
+    assert (off.until, off.reason, off.notify_customer, off.actor_id) == (
+        until,
+        HoldReason.SHARING,
+        False,
+        subscription.user_id,
+    )
     assert off.created_at == first_at
 
 
