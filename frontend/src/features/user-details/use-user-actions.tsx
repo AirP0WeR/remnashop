@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { deleteAdmin } from "@entities/admin/api";
-import { resetUserReferralCode } from "@entities/referrals/api";
+import { getReferralSettings, resetUserReferralCode } from "@entities/referrals/api";
 import { deleteUserSubscriptions } from "@entities/subscriptions/api";
 import { userLabel } from "@entities/user/display";
 import {
@@ -25,6 +25,7 @@ import { MergeAccountsDialog } from "@features/user-merge/MergeAccountsDialog";
 import { BindTelegramDialog } from "@features/user-telegram-bind/BindTelegramDialog";
 import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
+import { useAsyncResource } from "@shared/lib/use-async-resource";
 import type { Role } from "@shared/types/rbac";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
@@ -81,6 +82,14 @@ export function useUserActions({
     currentUserState.kind === "ready" ? currentUserState.data.id : null;
   const currentRole =
     currentUserState.kind === "ready" ? currentUserState.data.role : "USER";
+  // one-time links have no code to reset: the backend refuses it, so it isn't offered
+  const [referralSettings] = useAsyncResource((signal) =>
+    permissions.includes("REFERRALS_CODE_RESET") && permissions.includes("REFERRALS_SETTINGS_VIEW")
+      ? getReferralSettings(signal)
+      : Promise.resolve(null),
+  );
+  const oneTimeLinks =
+    referralSettings.kind === "ready" && referralSettings.data?.link_mode === "ONE_TIME";
   const [pending, setPending] = useState<{
     action:
       | "promote"
@@ -142,7 +151,7 @@ export function useUserActions({
         : canBlock && permissions.includes("USERS_BLOCK")
           ? ["block" as const]
           : []),
-      ...(user.referral_code && (canManage || isSelf) && permissions.includes("REFERRALS_CODE_RESET")
+      ...(user.referral_code && !oneTimeLinks && (canManage || isSelf) && permissions.includes("REFERRALS_CODE_RESET")
         ? ["resetReferralCode" as const]
         : []),
       ...(user.email_undeliverable_at && (canManage || isSelf) && permissions.includes("USERS_EMAIL_UNDELIVERABLE_CLEAR")
