@@ -197,7 +197,7 @@ export function AnnouncementsCarousel({ stories, startIndex, onView, onClose }: 
               )}
               {/* keeps the text readable over a photo; a plain tint doesn't need it */}
               {slide.image_url && <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/95 to-transparent" />}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <span className={`${SCREEN_TITLE_CLASS} leading-tight`}>{title}</span>
                 <span className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
                   {localized(slide.text, i18n.language)}
@@ -218,7 +218,7 @@ export function AnnouncementsCarousel({ stories, startIndex, onView, onClose }: 
             </motion.div>
           </AnimatePresence>
 
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-3">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
             <div className="flex gap-1">
               {story.slides.map((_, index) => (
                 <span key={index} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25">
@@ -254,7 +254,7 @@ export function AnnouncementsCarousel({ stories, startIndex, onView, onClose }: 
         <IconButton
           size="9"
           tone="panel"
-          className="absolute right-4 top-4 z-10"
+          className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] z-10"
           onClick={onClose}
         >
           <X className="size-4 text-white" />

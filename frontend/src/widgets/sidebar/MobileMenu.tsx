@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { motion } from "motion/react";
-import { useRef, type ReactNode } from "react";
+import { useRef, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useMatch, useResolvedPath } from "react-router-dom";
@@ -17,7 +17,7 @@ import { LanguagePicker } from "@widgets/language-picker/LanguagePicker";
 import { isNavItemVisible, NAV_ITEMS } from "./nav-items";
 import { MOBILE_NAV_ROW_CLASSNAME } from "./nav-pill";
 
-export function MobileMenu({ onClose }: { onClose: () => void }) {
+export function MobileMenu({ onClose, onNavigate }: { onClose: () => void; onNavigate: (to: string) => void }) {
   const { t } = useTranslation();
   const brandName = useBrandName();
   const permissions = usePermissions();
@@ -44,7 +44,7 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
         exit={{ x: "-110%", transition: { duration: 0.2, ease: "easeIn" } }}
         transition={{ type: "spring", stiffness: 400, damping: 36 }}
         // a floating card 8px off the screen, as the header bar
-        className="absolute bottom-[calc(8px+env(safe-area-inset-bottom))] left-2 top-[calc(8px+env(safe-area-inset-top))] flex w-[min(320px,85vw)] flex-col overflow-hidden rounded-card border border-glass-border bg-surface/50 text-foreground shadow-2xl outline-none backdrop-blur-[28px] backdrop-saturate-150"
+        className="absolute bottom-[calc(8px+env(safe-area-inset-bottom))] left-4 top-[calc(8px+var(--safe-top))] flex w-[min(320px,85vw)] flex-col overflow-hidden rounded-card border border-glass-border bg-surface/50 text-foreground shadow-2xl outline-none backdrop-blur-[28px] backdrop-saturate-150"
       >
         <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border pl-4 pr-3">
           <BrandMark className="size-8 shrink-0 text-primary" />
@@ -52,11 +52,11 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
             <span className="block truncate text-base font-bold leading-[22px] tracking-tight">{brandName}</span>
             <span className="block truncate text-xs font-medium leading-4 text-muted-foreground">{t("sidebar.tagline")}</span>
           </div>
-          <IconButton size="9" tone="glass" onClick={onClose}><X className="size-4" /></IconButton>
+          <IconButton size="9" onClick={onClose}><X className="size-4" /></IconButton>
         </div>
         <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
           {NAV_ITEMS.filter((item) => isNavItemVisible(item, permissions)).map(({ key, to, end, icon: Icon }) => (
-            <MobileNavLink key={key} to={to} end={end} onClick={onClose}>
+            <MobileNavLink key={key} to={to} end={end} onNavigate={onNavigate}>
               <Icon className="size-4 shrink-0" />
               {t(`sidebar.${key}`)}
             </MobileNavLink>
@@ -73,9 +73,15 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
   );
 }
 
-function MobileNavLink({ to, end, onClick, children }: { to: string; end?: boolean; onClick: () => void; children: ReactNode }) {
+function MobileNavLink({ to, end, onNavigate, children }: { to: string; end?: boolean; onNavigate: (to: string) => void; children: ReactNode }) {
   // NavLink's rule: the path itself, or below it unless `end`
   const isActive = useMatch({ path: useResolvedPath(to).pathname, end: end ?? false }) !== null;
+  const onClick = (event: MouseEvent) => {
+    // a modified click still opens a new tab
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(to);
+  };
   return (
     <Pressable
       as="link"

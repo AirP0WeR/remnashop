@@ -123,11 +123,34 @@ html {
   background-color: var(--color-canvas);
 }
 
+/* iOS blurs a band past the status bar in a home-screen app: 8px more there, nothing in a browser (inset 0) */
+:root {
+  --safe-top: calc(env(safe-area-inset-top) + min(8px, env(safe-area-inset-top)));
+}
+
+/* iOS 26 home-screen app with a translucent status bar (WebKit 301108): a page no taller than the viewport launches
+   with the viewport short by the bar's height and the rest painted as a blank strip; a taller document avoids it */
+@media (display-mode: standalone) {
+  html {
+    min-height: calc(100% + env(safe-area-inset-top));
+  }
+}
+
+/* viewport-fit=cover lets the page under a landscape iPhone's notch; the shader still fills it. */
+body {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
 /* Replaces the browser's default blue focus ring app-wide. `:focus-visible`
    only fires for keyboard navigation, not mouse clicks. Scoped to `@layer
    base`, not unlayered, so a `focus-visible:outline-none` utility (in
    `@layer utilities`) still wins: unlayered CSS beats any layer. */
 @layer base {
+  /* a long press on a link opens iOS's preview, which skips the app's own navigation */
+  a {
+    -webkit-touch-callout: none;
+  }
+
   :focus-visible {
     outline: 1px solid var(--color-primary);
     outline-offset: 2px;

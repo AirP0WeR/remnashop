@@ -15,6 +15,7 @@ import {
   GLASS_DIALOG_PAD_CLASS,
   GLASS_LINK_BUTTON_CLASS,
   GLASS_SOLID_LINK_BUTTON_CLASS,
+  OVERLAY_PADDING_CLASS,
 } from "@shared/ui/classes";
 import { Pressable } from "@shared/ui/Pressable";
 
@@ -49,7 +50,7 @@ export function DonateButton({ mobile = false }: { mobile?: boolean }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
-            className={`fixed inset-0 ${mobile ? "z-60" : "z-40"} flex items-center justify-center bg-black/55 backdrop-blur-3xl p-4`}
+            className={`fixed inset-0 ${mobile ? "z-60" : "z-40"} flex items-center justify-center bg-black/55 backdrop-blur-3xl ${OVERLAY_PADDING_CLASS}`}
           >
             <button
               type="button"
