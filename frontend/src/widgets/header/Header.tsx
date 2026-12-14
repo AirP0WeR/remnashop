@@ -48,6 +48,14 @@ interface HeaderProps {
 export function Header({ onLogout }: HeaderProps) {
   const [mobile, setMobile] = useState(() => window.matchMedia("(width < 768px)").matches);
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  // iOS snapshots the page for the back swipe when the route changes: navigate once the closed menu is painted
+  const pendingPathRef = useRef<string | null>(null);
+  const navigateAfterMenu = () => {
+    const to = pendingPathRef.current;
+    pendingPathRef.current = null;
+    if (to) requestAnimationFrame(() => requestAnimationFrame(() => navigate(to)));
+  };
   useEffect(() => {
     const query = window.matchMedia("(width < 768px)");
     const update = () => { setMobile(query.matches); setMenuOpen(false); };
@@ -102,7 +110,7 @@ export function Header({ onLogout }: HeaderProps) {
 
   const header = (
     <header className={mobile
-      ? "fixed inset-x-2 top-[calc(8px+env(safe-area-inset-top))] z-30 flex h-16 items-center justify-between gap-3 rounded-card border border-glass-border bg-surface/50 px-3 text-foreground shadow-2xl backdrop-blur-[28px] backdrop-saturate-150"
+      ? "fixed inset-x-4 top-[calc(8px+var(--safe-top))] z-30 flex h-16 items-center justify-between gap-3 rounded-card border border-glass-border bg-surface/50 px-3 text-foreground shadow-2xl backdrop-blur-[28px] backdrop-saturate-150"
       : "px-4 py-3 md:px-5 md:py-5"}>
       {/* desktop: one 48px glass capsule across the page, title in it, 36px items 6px in; mobile: the bar is the frame */}
       <div className={mobile ? "contents" : "glass-panel flex h-12 items-center justify-between gap-5 rounded-full p-1.5"}>
@@ -223,8 +231,17 @@ export function Header({ onLogout }: HeaderProps) {
   return (
     <>
       {mobile ? createPortal(header, document.body) : header}
-      <AnimatePresence>
-        {mobile && menuOpen && <MobileMenu key="mobile-menu" onClose={() => setMenuOpen(false)} />}
+      <AnimatePresence onExitComplete={navigateAfterMenu}>
+        {mobile && menuOpen && (
+          <MobileMenu
+            key="mobile-menu"
+            onClose={() => setMenuOpen(false)}
+            onNavigate={(to) => {
+              pendingPathRef.current = to;
+              setMenuOpen(false);
+            }}
+          />
+        )}
       </AnimatePresence>
       {isRecapOpen && <RecapDialog onClose={() => setIsRecapOpen(false)} />}
     </>

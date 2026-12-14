@@ -32,7 +32,7 @@ export function FullScreenMessage({ icon: Icon, tone, code, eyebrow, title, desc
 
   return (
     <div className="relative flex min-h-screen flex-col px-4 md:px-0">
-      <div className="flex items-center justify-between py-4 md:px-10">
+      <div className="flex items-center justify-between py-4 pt-[calc(1rem+env(safe-area-inset-top))] md:px-10">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <BrandMark className="size-7 shrink-0 text-primary" />
           {brandName}

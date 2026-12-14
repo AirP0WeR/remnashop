@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { BOOSTY_URL, TELEGRAM_URL, YOOKASSA_URL } from "@shared/lib/external-links";
 import { BrandLogo } from "@shared/ui/BrandLogo";
 import { TelegramIcon } from "@shared/ui/BrandIcons";
-import { GLASS_LINK_BUTTON_CLASS, GLASS_STANDALONE_CARD_CLASS, SCREEN_TITLE_CLASS } from "@shared/ui/classes";
+import { GLASS_LINK_BUTTON_CLASS, GLASS_STANDALONE_CARD_CLASS, OVERLAY_PADDING_CLASS, SCREEN_TITLE_CLASS } from "@shared/ui/classes";
 import { DialogPortal } from "@shared/ui/DialogPortal";
 import { Button } from "@shared/ui/Button";
 import { LabeledDivider } from "@shared/ui/LabeledDivider";
@@ -48,7 +48,7 @@ export function WelcomeDonateDialog({ onContinue }: WelcomeDonateDialogProps) {
 
   return (
     <DialogPortal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className={`fixed inset-0 z-50 flex items-center justify-center ${OVERLAY_PADDING_CLASS}`}>
         <motion.div
           className={`flex w-full max-w-md flex-col items-center gap-6 text-center ${GLASS_STANDALONE_CARD_CLASS}`}
           variants={CARD_VARIANTS}

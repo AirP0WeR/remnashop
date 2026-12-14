@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { OVERLAY_PADDING_CLASS } from "@shared/ui/classes";
 import { DialogPortal } from "@shared/ui/DialogPortal";
 import { ModalCloseContext, ParentPanelContext, useDialogFocus, useOutsidePanelDismiss } from "@shared/ui/modal-hooks";
 
@@ -66,7 +67,7 @@ interface ModalProps {
   /** Fires after the exit animation; unmount the modal here. */
   onClose: () => void;
   size?: keyof typeof SIZE_CLASS;
-  /** Panel becomes a flex column capped at 85vh; children own their scroll region. */
+  /** Panel becomes a flex column capped at 85vh (less on a short screen); children own their scroll region. */
   scrollable?: boolean;
   /** false: backdrop click and Esc don't dismiss (the modal must be acknowledged). */
   dismissable?: boolean;
@@ -166,9 +167,9 @@ export function Modal({
               transition={isNested ? INSTANT : { duration: 0.15, ease: "easeOut" }}
               className={
                 isNested
-                  ? "absolute inset-0 z-50 flex items-center justify-center p-4"
+                  ? `absolute inset-0 z-50 flex items-center justify-center ${OVERLAY_PADDING_CLASS}`
                   : // the glass panel frosts the page itself, so the backdrop only dims
-                    `fixed inset-0 z-40 flex items-center justify-center p-4 ${frosted ? "bg-black/55 backdrop-blur-3xl" : "bg-black/30"}`
+                    `fixed inset-0 z-40 flex items-center justify-center ${OVERLAY_PADDING_CLASS} ${frosted ? "bg-black/55 backdrop-blur-3xl" : "bg-black/30"}`
               }
             >
               {dismissable && (
@@ -189,7 +190,7 @@ export function Modal({
                 exit={{ opacity: 0, scale: 0.94, y: 8 }}
                 transition={isNested ? INSTANT : { duration: 0.18, ease: "easeOut" }}
                 className={`relative z-50 w-full ${SIZE_CLASS[size]} rounded-dialog glass-dialog outline-none ${
-                  scrollable ? "flex max-h-[85vh] flex-col" : ""
+                  scrollable ? "flex max-h-[min(85vh,100%)] flex-col" : ""
                 }`}
               >
                 {children}

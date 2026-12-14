@@ -224,7 +224,7 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
         {...POPOVER_MOTION}
         glass
         extraGap={4}
-        className="flex max-h-[min(420px,calc(100dvh-96px-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] flex-col p-1.5 max-md:top-[calc(84px+env(safe-area-inset-top))]! max-md:bottom-auto! max-md:left-2! max-md:right-2! md:max-h-[420px] md:w-80"
+        className="flex max-h-[min(420px,calc(100dvh-96px-var(--safe-top)-env(safe-area-inset-bottom)))] flex-col p-1.5 max-md:top-[calc(84px+var(--safe-top))]! max-md:bottom-auto! max-md:left-4! max-md:right-4! md:max-h-[420px] md:w-80"
       >
         {(showTabs || activeCount > 0) && (
         <div className="flex shrink-0 items-center gap-1.5 pb-1.5">

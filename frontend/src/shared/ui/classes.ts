@@ -14,6 +14,9 @@ export const GLASS_LINK_BUTTON_CLASS =
 export const GLASS_SOLID_LINK_BUTTON_CLASS =
   "flex h-9 items-center justify-center gap-1.5 rounded-full border border-transparent bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] transition-colors hover:bg-primary-hover";
 
+/** A full-screen overlay's 16px inset, kept clear of the status bar and the home indicator. */
+export const OVERLAY_PADDING_CLASS = "p-4 pt-[calc(1rem+var(--safe-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]";
+
 /** A settings card's glass straight over the shader, no panel under it to blur: sign-in and welcome. */
 export const GLASS_STANDALONE_CARD_CLASS = "glass-panel rounded-3xl p-6 backdrop-blur-[28px] backdrop-saturate-150";
 

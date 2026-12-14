@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { DEFAULT_TIME_SCALE, type ShaderUniforms } from "@app/shader-state";
 import { compileShaderGradient } from "@shared/lib/shader-gradient";
-import { hexToRgbNormalized } from "@shared/lib/color";
+import { hexToRgbNormalized, rgbToHex } from "@shared/lib/color";
 import { resolveShaderStops } from "@shared/lib/shader-palette";
 import {
   useEffectiveAccentColor,
@@ -251,9 +251,14 @@ export function ShaderBackground() {
   // saved values or a live preview; updates the running shader's uniforms in place.
   // Declared after the setup effect, so the first run finds the uniforms already there.
   useEffect(() => {
+    const stops = resolveShaderStops(accentColor, shaderColors);
+    // iOS Safari paints its bars with the page background, never the canvas: the stops' average blends in best
+    const rgb = stops.map(hexToRgbNormalized);
+    const average = (channel: number) => (rgb.reduce((sum, color) => sum + color[channel], 0) / rgb.length) * 255;
+    document.documentElement.style.backgroundColor = rgbToHex(average(0), average(1), average(2));
     const uniforms = uniformsRef.current;
     if (!uniforms) return;
-    resolveShaderStops(accentColor, shaderColors).forEach((hex, i) =>
+    stops.forEach((hex, i) =>
       uniforms.uStops.value.set(hexToRgbNormalized(hex), i * 3),
     );
     loopRef.current?.resume();

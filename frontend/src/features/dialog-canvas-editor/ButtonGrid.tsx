@@ -138,7 +138,7 @@ function ButtonFace({
 
   return (
     <span
-      className={`flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 text-center text-sm font-medium text-foreground backdrop-blur-md ${styleClassName} ${className}`}
+      className={`flex h-10 min-w-0 select-none items-center justify-center gap-1.5 rounded-xl px-3 text-center text-sm font-medium text-foreground backdrop-blur-md ${styleClassName} ${className}`}
     >
       {iconId ? (
         <span className="text-sm">

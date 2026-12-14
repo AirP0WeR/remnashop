@@ -4,6 +4,9 @@ import { INTERACTIVE_SELECTOR } from "@shared/ui/ripple-host";
 
 // a press on a control inside the host (a row's switch, a button) is that control's, not the host's
 
+// touch screens: a finger hides the wave, and iOS answers a tap with its own highlight
+const TOUCH_QUERY = "(pointer: coarse)";
+
 interface Wave {
   id: number;
   x: number;
@@ -14,8 +17,8 @@ interface Wave {
 /**
  * A tap ripple for its positioned parent, a wave from the pointer. Clips to its own layer with the parent's
  * radius, so the parent needs no overflow-hidden (it would clip a gliding pill); the point is a share of the
- * element, so the wave stays put on resize. None under reduced motion, from a key, on a disabled control or
- * for a press on a control inside.
+ * element, so the wave stays put on resize. None on a touch screen, under reduced motion, from a key, on a
+ * disabled control or for a press on a control inside.
  */
 export function Ripple() {
   const layerRef = useRef<HTMLSpanElement>(null);
@@ -25,6 +28,7 @@ export function Ripple() {
     const host = layerRef.current?.parentElement;
     if (!host) return;
     const onPointerDown = (event: PointerEvent) => {
+      if (window.matchMedia(TOUCH_QUERY).matches) return;
       const control = (event.target as Element | null)?.closest(INTERACTIVE_SELECTOR);
       if (control && control !== host && host.contains(control)) return;
       const rect = host.getBoundingClientRect();
