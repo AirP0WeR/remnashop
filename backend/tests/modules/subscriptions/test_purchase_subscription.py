@@ -62,9 +62,11 @@ from app.modules.subscriptions.credit_segment_repository import CreditSegmentRep
 from app.modules.subscriptions.dto import (
     CreateSubscriptionDto,
     GrantAddOnDto,
+    HoldReason,
     PurchaseSubscriptionDto,
     SubscriptionDto,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import restore
@@ -3511,6 +3513,54 @@ async def test_a_paid_upgrade_enables_a_disabled_trial(
     assert paid.remnawave_user_id == trial.remnawave_user_id
     assert paid.status is SubscriptionStatus.ACTIVE
     assert remnawave_store[trial.remnawave_user_id]["status"] == "ACTIVE"
+
+
+async def test_a_paid_upgrade_keeps_a_paused_trial_paused(
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+    purchase_subscription_use_case: PurchaseSubscriptionUseCase,
+) -> None:
+    buyer = await _create_buyer(user_repository, 9203)
+    trial_plan = await _create_plan(plan_repository, "paused-trial")
+    paid_plan = await _create_plan(plan_repository, "paused-trial-paid")
+    trial = await purchase_subscription_use_case(buyer, _trial_dto(buyer, trial_plan))
+    remnawave_store[trial.remnawave_user_id]["status"] = "DISABLED"
+    await subscription_repository.session.execute(
+        update(Subscription)
+        .where(Subscription.id == trial.id)
+        .values(status=SubscriptionStatus.DISABLED)
+    )
+    until = truncate_to_ms(datetime_now() + timedelta(days=5))
+    await subscription_repository.add_switch_off(
+        trial.id,
+        SwitchOffSource.ADMIN,
+        now=datetime_now(),
+        until=until,
+        reason=HoldReason.OTHER,
+        comment="on leave",
+        notify_customer=False,
+    )
+    # the paid term ends this one
+    await subscription_repository.add_switch_off(
+        trial.id, SwitchOffSource.EXPIRY, now=datetime_now()
+    )
+
+    paid = await purchase_subscription_use_case(buyer, _paid_new_dto(buyer, paid_plan))
+
+    assert paid.remnawave_user_id == trial.remnawave_user_id
+    assert paid.status is SubscriptionStatus.DISABLED
+    assert remnawave_store[trial.remnawave_user_id]["status"] == "DISABLED"
+    hold = paid.admin_hold
+    assert hold is not None
+    assert (hold.until, hold.reason, hold.comment, hold.notify_customer) == (
+        until,
+        HoldReason.OTHER,
+        "on leave",
+        False,
+    )
+    assert [off.source for off in paid.switch_offs] == [SwitchOffSource.ADMIN]
 
 
 async def test_a_paid_purchase_replaces_an_expired_trial_and_keeps_its_link(

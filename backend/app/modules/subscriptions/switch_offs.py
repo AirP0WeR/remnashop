@@ -18,6 +18,30 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 OnLifted: TypeAlias = Callable[[SubscriptionDto], Awaitable[None]]
 
 
+async def carry_switch_offs(
+    repository: SubscriptionRepository, old: SubscriptionDto, new: SubscriptionDto
+) -> SubscriptionDto:
+    """The reasons of a row replaced by `new` (mark_deleted lifted them from it). A row
+    switched on has none, as sync_status ends them all leaving DISABLED."""
+    if new.status is not SubscriptionStatus.DISABLED:
+        return new
+    for off in old.switch_offs:
+        if off.source is SwitchOffSource.EXPIRY and new.expire_at > datetime_now():
+            # the paid term ends it, as a renewal does
+            continue
+        new = await repository.add_switch_off(
+            new.id,
+            off.source,
+            now=off.created_at,
+            until=off.until,
+            reason=off.reason,
+            comment=off.comment,
+            notify_customer=off.notify_customer,
+            actor_id=off.actor_id,
+        )
+    return new
+
+
 class SwitchOffService:
     """Puts and lifts the reasons a subscription is switched off; the panel comes back on
     only once the last one is gone."""

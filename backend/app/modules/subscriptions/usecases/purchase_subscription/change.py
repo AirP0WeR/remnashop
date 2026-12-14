@@ -22,7 +22,7 @@ from app.modules.subscriptions.change_credit import ChangeCreditCalculator
 from app.modules.subscriptions.domain import SupersededError
 from app.modules.subscriptions.dto import PlanSnapshot, PurchaseSubscriptionDto, SubscriptionDto
 from app.modules.subscriptions.eligibility import get_owned_target
-from app.modules.subscriptions.events import SubscriptionChangedEvent, SwitchOffSource
+from app.modules.subscriptions.events import SubscriptionChangedEvent
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import (
@@ -36,6 +36,7 @@ from app.modules.subscriptions.panel import (
 )
 from app.modules.subscriptions.ports import RecurringPaymentCloser
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import carry_switch_offs
 from app.modules.subscriptions.unlimited import expiry_after, term_anchor, term_days
 
 
@@ -170,7 +171,10 @@ class ChangePurchase:
                         replaced_paid=old_paid,
                     )
                 )
-                updated = await self._carry_switch_offs(locked_old, updated)
+                # a reason put after checkout stays on
+                updated = await carry_switch_offs(
+                    self._subscription_repository, locked_old, updated
+                )
                 await self._record_credit(old, updated, data, term)
                 if data.idempotency_key is not None:
                     await self._idempotency.link(data.idempotency_key, updated.id, data.claim_token)
@@ -209,29 +213,6 @@ class ChangePurchase:
             f"({credit_days}d credit applied)"
         )
         return updated
-
-    async def _carry_switch_offs(
-        self, old: SubscriptionDto, new: SubscriptionDto
-    ) -> SubscriptionDto:
-        # a reason put after checkout stays on: mark_deleted lifted it from old. A row the
-        # change switched on has none, as sync_status ends them all leaving DISABLED
-        if new.status is not SubscriptionStatus.DISABLED:
-            return new
-        for off in old.switch_offs:
-            if off.source is SwitchOffSource.EXPIRY and new.expire_at > datetime_now():
-                # the paid term ends it, as a renewal does
-                continue
-            new = await self._subscription_repository.add_switch_off(
-                new.id,
-                off.source,
-                now=off.created_at,
-                until=off.until,
-                reason=off.reason,
-                comment=off.comment,
-                notify_customer=off.notify_customer,
-                actor_id=off.actor_id,
-            )
-        return new
 
     async def _past_switch_off(
         self, old: SubscriptionDto, locked_old: SubscriptionDto, panel_user: UpdateUserResponseDto
