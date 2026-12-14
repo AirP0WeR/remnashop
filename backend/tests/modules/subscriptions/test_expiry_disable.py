@@ -1131,3 +1131,107 @@ async def test_change_plan_carries_every_reason(
         )
     assert (await subscription_repository.get_by_id(held.id)).switch_offs == []
     assert remnawave_store[96_321]["status"] == "DISABLED"
+
+
+def _paused_during_panel_call(
+    sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+    subscription_repository: SubscriptionRepository,
+    subscription_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    update_user = sdk.users.update_user
+    paused: list[bool] = []
+
+    async def pause_meanwhile(dto: Any) -> Any:
+        response = await update_user(dto)
+        if not paused:
+            # the pause sees the row off already and leaves the panel alone
+            async with uow:
+                await subscription_repository.get_by_id_for_update(subscription_id)
+                await subscription_repository.add_switch_off(
+                    subscription_id,
+                    SwitchOffSource.ADMIN,
+                    now=datetime_now(),
+                    reason=HoldReason.TORRENT,
+                )
+            paused.append(True)
+        return response
+
+    monkeypatch.setattr(sdk.users, "update_user", pause_meanwhile)
+
+
+async def test_a_renewal_switches_the_panel_back_off_for_a_pause_placed_meanwhile(
+    rule: _Rule,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    plan_repository: PlanRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _switch_on(settings_repository)
+    plan = await _plan(plan_repository)
+    target = await _expired(
+        subscription_repository, user_repository, remnawave_store, 96_331, days_ago=8, plan=plan
+    )
+    await rule.sweep.system()
+    switched_off = await subscription_repository.get_by_id(target.id)
+    assert switched_off.disabled_by_expiry
+    buyer = await user_repository.find_by_id(target.user_id)
+    assert buyer is not None
+    _paused_during_panel_call(remnawave_sdk, uow, subscription_repository, target.id, monkeypatch)
+
+    renewed = await rule.purchase(buyer, _renewal(switched_off, plan))
+
+    assert [off.source for off in renewed.switch_offs] == [SwitchOffSource.ADMIN]
+    assert renewed.status is SubscriptionStatus.DISABLED
+    assert remnawave_store[96_331]["status"] == "DISABLED"
+    assert "droppedConnections" in remnawave_store[96_331]
+
+
+async def test_a_plan_change_switches_the_panel_back_off_for_a_pause_placed_meanwhile(
+    rule: _Rule,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    plan_repository: PlanRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _switch_on(settings_repository)
+    plan = await _plan(plan_repository)
+    new_plan = await _plan(plan_repository)
+    target = await _expired(
+        subscription_repository, user_repository, remnawave_store, 96_332, days_ago=8, plan=plan
+    )
+    await rule.sweep.system()
+    buyer = await user_repository.find_by_id(target.user_id)
+    assert buyer is not None
+    _paused_during_panel_call(remnawave_sdk, uow, subscription_repository, target.id, monkeypatch)
+
+    changed = await rule.purchase(
+        buyer,
+        PurchaseSubscriptionDto(
+            user_id=target.user_id,
+            plan_snapshot=snapshot_from_plan(
+                new_plan, price_paid=Decimal("299.00"), duration_days=30
+            ),
+            duration_days=30,
+            price_paid=Decimal("299.00"),
+            currency=Currency.RUB,
+            purchase_type=PurchaseType.CHANGE,
+            target_subscription_id=target.id,
+            idempotency_key=uuid4().hex,
+        ),
+    )
+
+    assert changed.id != target.id
+    assert [off.source for off in changed.switch_offs] == [SwitchOffSource.ADMIN]
+    assert changed.status is SubscriptionStatus.DISABLED
+    assert remnawave_store[96_332]["status"] == "DISABLED"
+    assert "droppedConnections" in remnawave_store[96_332]

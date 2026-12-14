@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Optional, TypeAlias
 
+from loguru import logger
 from remnapy import RemnawaveSDK
 
 from app.core.db.uow import UnitOfWork
@@ -40,6 +41,25 @@ async def carry_switch_offs(
             actor_id=off.actor_id,
         )
     return new
+
+
+def paused_meanwhile(before: SubscriptionDto, locked: SubscriptionDto) -> bool:
+    """A reason other than the expiry put while a purchase's panel call turned it on: that
+    pause saw the row off and left the panel alone."""
+    return any(
+        off.source is not SwitchOffSource.EXPIRY and off not in before.switch_offs
+        for off in locked.switch_offs
+    )
+
+
+async def switch_back_off(remnawave_sdk: RemnawaveSDK, subscription: SubscriptionDto) -> None:
+    """After the purchase's commit; the row is DISABLED with the pause's reason either way."""
+    try:
+        await remnawave_sdk.users.disable_user(subscription.remnawave_user_id)
+    except Exception:
+        logger.exception(f"Failed to switch paused subscription '{subscription.id}' back off")
+        return
+    await drop_connections(remnawave_sdk, subscription.remnawave_user_id)
 
 
 class SwitchOffService:
