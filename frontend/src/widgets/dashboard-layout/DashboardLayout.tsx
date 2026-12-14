@@ -82,7 +82,10 @@ function DashboardShell({ onLogout, isLeaving, onLeft }: DashboardShellProps) {
 
   // iOS scrolls the page up for a sign-in form's keyboard and keeps that offset when the form unmounts;
   // the dashboard's own scroller is `main`, so the page itself always sits at the top
-  useEffect(() => window.scrollTo(0, 0), []);
+  // braces: Chrome's scrollTo returns a promise, which React would take for a cleanup
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const isSignedIn = userState.kind === "ready";
   useEffect(() => {
