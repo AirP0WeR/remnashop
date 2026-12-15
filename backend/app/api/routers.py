@@ -55,6 +55,7 @@ from app.modules.referrals.api import admin_router as referrals_admin_router
 from app.modules.referrals.api import public_router as referrals_public_router
 from app.modules.referrals.api import router as referrals_router
 from app.modules.referrals.api import user_router as referrals_user_router
+from app.modules.saved_methods.api import public_router as saved_methods_public_router
 from app.modules.settings.api import admin_router as settings_admin_router
 from app.modules.settings.api import router as settings_router
 from app.modules.settings.api import shop_router as settings_shop_router
@@ -131,6 +132,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     transactions_router,
     recurring_payments_admin_router,
     recurring_payments_public_router,
+    saved_methods_public_router,
     api_tokens_admin_router,
     translations_admin_router,
     translations_locales_router,
@@ -163,6 +165,7 @@ CABINET_ROUTERS: Final[tuple[APIRouter, ...]] = (
     subscriptions_own_router,
     transactions_public_router,
     recurring_payments_public_router,
+    saved_methods_public_router,
     customer_notifications_public_router,
     notifications_public_router,
 )

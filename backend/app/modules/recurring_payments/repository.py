@@ -247,6 +247,15 @@ class RecurringPaymentRepository:
             .values(subscription_id=subscription_id)
         )
 
+    async def list_by_saved_methods(self, method_ids: list[int]) -> list[RecurringPaymentDto]:
+        rows = await self.session.scalars(
+            select(RecurringPayment)
+            .where(in_ids(RecurringPayment.saved_method_id, method_ids))
+            .order_by(RecurringPayment.subscription_id)
+            .execution_options(populate_existing=True)
+        )
+        return [self._to_dto(row) for row in rows]
+
     async def stale_method_ids(self, before: datetime) -> list[int]:
         """Cards every subscription's owner withdrew before then, and cards nothing uses."""
         used = exists().where(RecurringPayment.saved_method_id == SavedPaymentMethod.id)

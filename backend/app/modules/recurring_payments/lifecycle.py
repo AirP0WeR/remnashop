@@ -5,7 +5,7 @@ from typing import Final, Optional
 
 from loguru import logger
 
-from app.core.enums import TransactionStatus
+from app.core.enums import PurchaseChannel, TransactionStatus
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now
 from app.modules.recurring_payments.dto import PaidOrderFacts, RecurringPaymentDto, RecurringTerms
@@ -131,6 +131,26 @@ class RecurringLifecycle:
         terms = await self._repository.consent_terms(consent_id)
         if method_id is not None and terms is not None and terms.one_tap:
             await self._saved_methods.allow_one_tap(method_id)
+
+    async def auto_renewed_subscriptions(self, method_ids: list[int]) -> dict[int, list[int]]:
+        renewed: dict[int, list[int]] = {}
+        for mandate in await self._repository.list_by_saved_methods(method_ids):
+            if mandate.enabled and mandate.saved_method_id is not None:
+                renewed.setdefault(mandate.saved_method_id, []).append(mandate.subscription_id)
+        return renewed
+
+    async def release(
+        self, method_ids: list[int], *, channel: PurchaseChannel, ip_address: Optional[str]
+    ) -> None:
+        # ordered by subscription, so two removals lock the same mandates alike
+        for mandate in await self._repository.list_by_saved_methods(method_ids):
+            await self.revoke_consent(
+                mandate.subscription_id,
+                channel=ConsentChannel(channel.value),
+                ip_address=ip_address,
+            )
+            if not mandate.customer_disabled:
+                await self.set_enabled(mandate.subscription_id, False)
 
     async def revoke_consent(
         self,
@@ -420,7 +440,6 @@ class RecurringLifecycle:
         if order.is_recurring:
             await self._on_recurring_fulfilled(order, subscription_id, now)
             return
-        await self._allow_one_tap(order.recurring_consent_id, order.saved_method_id)
         await self.retire_pending(subscription_id)
         previous = (
             await self._repository.get(order.target_subscription_id)
@@ -437,6 +456,7 @@ class RecurringLifecycle:
             return
         await self._repository.insert_if_missing(subscription_id, now)
         before = await self._locked(subscription_id)
+        await self._allow_one_tap(order.recurring_consent_id, order.saved_method_id)
         if before is None or (before.source_transaction_id or 0) >= order.id:
             return
         card = (

@@ -4,7 +4,7 @@ from typing import Optional
 from pydantic import Field
 
 from app.core.dto import BaseDto
-from app.core.enums import PaymentMethodKind
+from app.core.enums import PaymentMethodKind, PurchaseChannel
 
 
 class SavedMethodDto(BaseDto):
@@ -37,3 +37,23 @@ class CreateSavedMethodDto:
     last4: Optional[str]
     expiry_month: Optional[int]
     expiry_year: Optional[int]
+
+
+@dataclass(frozen=True, kw_only=True)
+class OwnSavedMethodDto:
+    # the newest copy stands for the card; removing it removes them all
+    id: int
+    kind: Optional[PaymentMethodKind]
+    last4: Optional[str]
+    expiry_month: Optional[int]
+    expiry_year: Optional[int]
+    one_tap: bool
+    auto_renew_subscription_ids: list[int]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RemoveSavedMethodDto:
+    method_id: int
+    channel: PurchaseChannel
+    # None in the bot: Telegram doesn't share it
+    client_ip: Optional[str] = None

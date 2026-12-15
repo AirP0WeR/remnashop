@@ -325,6 +325,7 @@ class ErrorCode(UpperStrEnum):
     SAVED_CHARGE_IN_PROGRESS = auto()
     SAVED_METHOD_DECLINED = auto()
     SAVED_METHOD_NOT_AVAILABLE = auto()
+    SAVED_METHOD_NOT_FOUND = auto()
     SESSION_AUDIENCE_MISMATCH = auto()
     SESSION_NOT_FOUND = auto()
     SHOP_SUBSCRIPTION_LIMIT_INVALID = auto()

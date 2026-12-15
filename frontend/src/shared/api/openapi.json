@@ -8288,6 +8288,7 @@
           "SAVED_CHARGE_IN_PROGRESS",
           "SAVED_METHOD_DECLINED",
           "SAVED_METHOD_NOT_AVAILABLE",
+          "SAVED_METHOD_NOT_FOUND",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",
           "SHOP_SUBSCRIPTION_LIMIT_INVALID",
@@ -18283,6 +18284,27 @@
         "title": "S3ConnectionTestResponse",
         "type": "object"
       },
+      "SavedMethodListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMethodResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SavedMethodListResponse",
+        "type": "object"
+      },
       "SavedMethodOfferResponse": {
         "properties": {
           "asks_email": {
@@ -18380,6 +18402,79 @@
           "recurring_required"
         ],
         "title": "SavedMethodOfferResponse",
+        "type": "object"
+      },
+      "SavedMethodResponse": {
+        "properties": {
+          "auto_renew_subscription_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Auto Renew Subscription Ids",
+            "type": "array"
+          },
+          "expiry_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Month"
+          },
+          "expiry_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Year"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "one_tap": {
+            "title": "One Tap",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "last4",
+          "expiry_month",
+          "expiry_year",
+          "one_tap",
+          "auto_renew_subscription_ids"
+        ],
+        "title": "SavedMethodResponse",
         "type": "object"
       },
       "ScaledAmountResponse": {
