@@ -73,3 +73,18 @@ def test_register_all_flow_metadata_calls_menu() -> None:
 
     register_all_flow_metadata()
     assert catalog.has_window("menu.main")
+
+
+def test_the_menu_connect_button_is_optional_while_the_way_to_the_card_is_not() -> None:
+    from app.modules.dialogs.flows import register_all_flow_metadata  # noqa: PLC0415
+
+    register_all_flow_metadata()
+    required = {
+        window.key: {button.key for button in window.buttons if button.required}
+        for window in catalog.all_windows()
+    }
+
+    assert "connect" not in required["menu.main"]
+    # a customer still connects from the subscription card
+    assert {"subscription", "subscriptions"} <= required["menu.main"]
+    assert "connect" in required["subscriptions.card"]
