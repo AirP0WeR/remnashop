@@ -87,7 +87,7 @@ class GetOwnRecurringPaymentUseCase(
         reason = mandate.last_error if mandate else None
         available = bool(
             mandate
-            and mandate.payment_method_id
+            and mandate.saved_method_id
             and source
             and gateway.is_active
             and gateway.is_configured

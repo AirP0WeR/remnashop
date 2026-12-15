@@ -210,7 +210,7 @@ def reject_method(
     mandate.enabled = False
     if not mandate.customer_disabled:
         mandate.disabled_at = now
-    mandate.payment_method_id = None
+    mandate.saved_method_id = None
     if reason == RecurringReason.PERMISSION_REVOKED and mandate.consent_id is not None:
         effects.revoked_consents.append((mandate.consent_id, ConsentChannel.PROVIDER))
 
@@ -395,7 +395,7 @@ def apply_recurring_fulfilled(
         recovered = (
             not mandate.customer_disabled
             and mandate.consent_id == order_consent_id
-            and mandate.payment_method_id is not None
+            and mandate.saved_method_id is not None
             and consent_active
         )
         if recovered:
@@ -440,8 +440,8 @@ def adopt_paid_order(
     if order.status is not TransactionStatus.PAID or order.is_test:
         return effects
     if (
-        not order.saved_payment_method_id
-        and mandate.payment_method_id
+        not order.saved_method_id
+        and mandate.saved_method_id
         and not mandate.customer_disabled
         and current_consent_active
     ):
@@ -469,20 +469,20 @@ def _adopt_consent(
         and mandate.disabled_at is not None
         and consent.accepted_at > mandate.disabled_at
     )
-    if not order.saved_payment_method_id and valid and not opted_out:
+    if not order.saved_method_id and valid and not opted_out:
         effects.notice(
             pause_notice(mandate, RecurringReason.PAYMENT_METHOD_NOT_SAVED, order.user_id)
         )
     if mandate.consent_id is not None and mandate.consent_id != order.recurring_consent_id:
         effects.revoked_consents.append((mandate.consent_id, ConsentChannel.REPLACED))
     mandate.source_transaction_id = order.id
-    mandate.payment_method_id = order.saved_payment_method_id
-    mandate.shop_id = order.payment_method_shop_id or ""
+    mandate.saved_method_id = order.saved_method_id
+    mandate.shop_id = order.method_shop_id or ""
     mandate.consent_id = consent.id if valid and consent is not None and not opted_out else None
     mandate.customer_disabled = opted_out
     if consent is not None and valid:
         effects.attached_consent_id = consent.id
-    mandate.enabled = bool(mandate.payment_method_id) and valid and not opted_out
+    mandate.enabled = bool(mandate.saved_method_id) and valid and not opted_out
     if mandate.enabled:
         mandate.disabled_at = None
     mandate.last_error = (

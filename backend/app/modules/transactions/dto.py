@@ -4,8 +4,6 @@ from decimal import Decimal
 from enum import StrEnum, auto
 from typing import Final, Literal, Optional
 
-from pydantic import Field
-
 from app.core.constants import DEFAULT_PAGE_SIZE, ZERO_AMOUNT
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
@@ -129,9 +127,8 @@ class TransactionDto(BaseDto, TimestampMixin):
     recurring_consent_id: Optional[int] = None
     is_recurring: bool = False
     yookassa_receipt_vat_code: Optional[int] = None
-    # only from an authenticated provider status response; never leaves the API
-    saved_payment_method_id: Optional[str] = Field(default=None, repr=False)
-    payment_method_shop_id: Optional[str] = None
+    saved_method_id: Optional[int] = None
+    saved_charge_at: Optional[datetime] = None
     fulfillment_hold: Optional[FulfillmentHold] = None
     fulfillment_approved: bool = False
     purchase_discount_returned: bool = False
@@ -184,6 +181,8 @@ class CreateTransactionDto:
     recurring_consent_id: Optional[int] = None
     is_recurring: bool = False
     yookassa_receipt_vat_code: Optional[int] = None
+    saved_method_id: Optional[int] = None
+    saved_charge_at: Optional[datetime] = None
     change_credit: Decimal = ZERO_AMOUNT
 
 

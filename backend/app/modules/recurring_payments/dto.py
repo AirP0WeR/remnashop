@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -66,7 +66,7 @@ class RecurringTerms(BaseModel):
 class RecurringPaymentDto:
     subscription_id: int
     source_transaction_id: Optional[int]
-    payment_method_id: Optional[str] = field(repr=False)
+    saved_method_id: Optional[int]
     shop_id: str
     enabled: bool
     customer_disabled: bool
@@ -102,8 +102,9 @@ class PaidOrderFacts:
     is_test: bool
     is_recurring: bool
     recurring_consent_id: Optional[int]
-    saved_payment_method_id: Optional[str] = field(repr=False)
-    payment_method_shop_id: Optional[str]
+    saved_method_id: Optional[int]
+    # the shop that saved the method
+    method_shop_id: Optional[str]
     final_price: Decimal
     currency: Currency
 

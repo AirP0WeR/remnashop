@@ -43,6 +43,7 @@ from app.modules.recurring_payments.usecases import (
     ProcessRecurringPaymentUseCase,
     SetOwnRecurringPaymentUseCase,
 )
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions.dto import CreateSubscriptionDto, PlanSnapshot
 from app.modules.transactions.checkout_pricing import CheckoutPricer
 from app.modules.transactions.dto import (
@@ -59,6 +60,7 @@ from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.events import RecordingEventPublisher
 from tests.fakes.payment_texts import FixedPaymentTexts
 from tests.fakes.recurring import ShippedRecurringTermsTexts, fulfil, make_recurring_lifecycle
+from tests.fakes.saved_cards import remember_card
 from tests.modules.recurring_payments.harness import (
     FakeYooKassa,
     RecurringCase,
@@ -204,7 +206,7 @@ async def case(
             )
         )
         await transaction_repository.mark_status(source.id, TransactionStatus.PAID)
-        await transaction_repository.remember_payment_method(source.id, "method-token", "1000")
+        await remember_card(transaction_repository, source.id, "method-token")
         await fulfil(transaction_repository.session, source.id, subscription.id)
         # The original purchase predates the renewal cycle, as it does in production.
         paid_at = datetime_now() - timedelta(days=30)
@@ -251,6 +253,7 @@ async def case(
             user_repository,
             RecordingEventPublisher(),
             uow,
+            SavedMethodRepository(session),
         )
         checks = RecurringDebitChecks(
             repository, lifecycle, gateway_repository, settings_repository
@@ -277,6 +280,7 @@ async def case(
             user_repository,
             FixedPaymentTexts(),
             uow,
+            SavedMethodRepository(session),
         )
         use_case = ProcessRecurringPaymentUseCase(
             checks, reservation, debit, repository, lifecycle, transaction_repository, uow

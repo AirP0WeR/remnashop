@@ -10,6 +10,7 @@ import httpx
 from app.core.enums import Currency, PaymentMethodKind, TransactionStatus
 from app.core.exceptions import PaymentGatewayError
 from app.modules.gateways import GatewaySettings
+from app.modules.saved_methods import CardLabelDto
 from app.modules.transactions.dto import PaymentTextDto, TransactionDto, WebhookRequest
 
 HTTP_TIMEOUT_S: Final[float] = 20.0
@@ -57,6 +58,8 @@ class ProviderPayment:
     provider_payment_id: Optional[str] = None
     saved_payment_method_id: Optional[str] = field(default=None, repr=False)
     payment_method_shop_id: Optional[str] = None
+    # what the customer recognizes the card by; None for a method that is no card
+    card: Optional[CardLabelDto] = None
     # what the customer paid with, where the provider says and we have a name for it
     payment_method: Optional[PaymentMethodKind] = None
     status: Optional[TransactionStatus] = None

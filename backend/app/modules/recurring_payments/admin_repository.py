@@ -60,7 +60,7 @@ class RecurringPaymentAdminRepository:
                 RecurringPayment.pending_transaction_id,
                 pending.external_payment_id,
                 pending.status.label("pending_status"),
-                RecurringPayment.payment_method_id.is_not(None).label("has_saved_method"),
+                RecurringPayment.saved_method_id.is_not(None).label("has_saved_method"),
                 authorized.label("authorized"),
                 renewal_window_expired(now).label("overdue"),
                 RecurringPayment.retry_count,

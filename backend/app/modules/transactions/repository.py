@@ -169,8 +169,8 @@ class TransactionRepository:
             recurring_consent_id=row.recurring_consent_id,
             is_recurring=row.is_recurring,
             yookassa_receipt_vat_code=row.yookassa_receipt_vat_code,
-            saved_payment_method_id=row.saved_payment_method_id,
-            payment_method_shop_id=row.payment_method_shop_id,
+            saved_method_id=row.saved_method_id,
+            saved_charge_at=row.saved_charge_at,
             fulfillment_hold=row.fulfillment_hold,
             fulfillment_approved=row.fulfillment_approved,
             purchase_discount_returned=row.purchase_discount_returned,
@@ -216,6 +216,8 @@ class TransactionRepository:
             recurring_consent_id=data.recurring_consent_id,
             is_recurring=data.is_recurring,
             yookassa_receipt_vat_code=data.yookassa_receipt_vat_code,
+            saved_method_id=data.saved_method_id,
+            saved_charge_at=data.saved_charge_at,
         )
         self.session.add(row)
         await self.session.flush()
@@ -479,23 +481,11 @@ class TransactionRepository:
         )
         return self._to_dto(row) if row is not None else None
 
-    async def remember_payment_method(
-        self, order_id: int, payment_method_id: Optional[str], shop_id: Optional[str]
-    ) -> None:
-        if not payment_method_id or not shop_id:
-            return
+    async def attach_saved_method(self, order_id: int, saved_method_id: int) -> None:
         await self.session.execute(
             update(Transaction)
-            .where(
-                Transaction.id == order_id,
-                Transaction.recurring_consent_id.is_not(None),
-                Transaction.is_test.is_(False),
-                Transaction.gateway_type == PaymentGatewayType.YOOKASSA,
-            )
-            .values(
-                saved_payment_method_id=payment_method_id,
-                payment_method_shop_id=shop_id,
-            )
+            .where(Transaction.id == order_id)
+            .values(saved_method_id=saved_method_id)
         )
 
     async def fill_payment_method(self, order_id: int, method: PaymentMethodKind) -> None:

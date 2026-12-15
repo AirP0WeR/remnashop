@@ -10,6 +10,7 @@ from app.core.exceptions import PaymentGatewayError, PermissionDeniedError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.modules.gateways import VERIFY_IP_FIELD_KEY, GatewayRepository, gateway_flags
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions import PurchaseSubscriptionDispatch
 from app.modules.transactions.dto import HandleWebhookDto, TransactionDto
 from app.modules.transactions.events import (
@@ -65,8 +66,10 @@ class HandlePaymentWebhookUseCase(UseCase[HandleWebhookDto, WebhookAck]):
         uow: UnitOfWork,
         purchase_dispatch: PurchaseSubscriptionDispatch,
         recurring_hooks: RecurringOrderHooks,
+        saved_method_repository: SavedMethodRepository,
     ) -> None:
         self._recurring_hooks = recurring_hooks
+        self._saved_method_repository = saved_method_repository
         self._user_repository = user_repository
         self._transaction_repository = transaction_repository
         self._gateway_repository = gateway_repository
@@ -144,6 +147,7 @@ class HandlePaymentWebhookUseCase(UseCase[HandleWebhookDto, WebhookAck]):
             event_publisher=self._event_publisher,
             uow=self._uow,
             dispatch=self._purchase_dispatch,
+            saved_method_repository=self._saved_method_repository,
         )
         if moved and order.is_test:
             logger.info(f"Test transaction '{order.id}' confirmed by {gateway_type.value}")

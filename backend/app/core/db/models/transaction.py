@@ -7,7 +7,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import BaseSql
-from app.core.db.encrypted_string import EncryptedString
 from app.core.db.timestamp import TimestampMixin
 from app.core.enums import (
     Currency,
@@ -158,9 +157,18 @@ class Transaction(BaseSql, TimestampMixin):
     recurring_consent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("recurring_consents.id"))
 
     is_recurring: Mapped[bool] = mapped_column(default=False, server_default="false")
-    # Only filled from an authenticated provider status response, never a webhook body.
-    saved_payment_method_id: Mapped[Optional[str]] = mapped_column(EncryptedString())
-    payment_method_shop_id: Mapped[Optional[str]] = mapped_column(String(128))
+    # the card this order saved, or the one it is paid with
+    saved_method_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey(
+            "saved_payment_methods.id",
+            ondelete="SET NULL",
+            # the two tables reference each other
+            use_alter=True,
+        ),
+        index=True,
+    )
+    # set before the request: the order is paid by charging its saved card
+    saved_charge_at: Mapped[Optional[datetime]]
     # A retried recurring request must keep its original receipt even after a settings edit.
     yookassa_receipt_vat_code: Mapped[Optional[int]]
     # set: the sweep leaves it for an admin to issue or refund

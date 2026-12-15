@@ -169,7 +169,7 @@ async def test_purging_merged_author_retains_current_owners_recurring_authorizat
 
     mandate = await case.repository.get(case.subscription.id)
     assert mandate.enabled and mandate.consent_id == consent.id
-    assert mandate.payment_method_id == original.payment_method_id
+    assert mandate.saved_method_id == original.saved_method_id
     assert (await subscription_repository.get_by_id(case.subscription.id)).user_id == target.id
     assert (await transaction_repository.get_by_id(case.source.id)).user_id == target.id
 
@@ -198,16 +198,16 @@ async def test_wipe_after_30_days_only(case, session, uow) -> None:
     use_case = WipeStalePaymentMethodsUseCase(repository, uow)
     await _withdrawn(case, session, uow, days=29)
     await use_case.system()
-    assert (await repository.get(case.subscription.id)).payment_method_id is not None
+    assert (await repository.get(case.subscription.id)).saved_method_id is not None
     await _withdrawn(case, session, uow, days=31, pending=True)
     await use_case.system()
-    assert (await repository.get(case.subscription.id)).payment_method_id is not None
+    assert (await repository.get(case.subscription.id)).saved_method_id is not None
     await _withdrawn(case, session, uow, days=31)
     async with uow:
         row = await session.get(RecurringPayment, case.subscription.id)
         row.pending_transaction_id = None
     await use_case.system()
-    assert (await repository.get(case.subscription.id)).payment_method_id is None
+    assert (await repository.get(case.subscription.id)).saved_method_id is None
 
 
 @pytest.mark.parametrize(

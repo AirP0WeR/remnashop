@@ -12,12 +12,14 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.gateways import GatewayRepository
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions import PurchaseSubscriptionDispatch
 from app.modules.transactions.dto import CheckTransactionPaymentDto, PaymentCheckResultDto
 from app.modules.transactions.events import TransactionPaymentConfirmedEvent
 from app.modules.transactions.fulfillment import dispatch_fulfillment
 from app.modules.transactions.gateways.factory import PaymentGatewayFactory
 from app.modules.transactions.repository import TransactionRepository
+from app.modules.transactions.saved_cards import remember_saved_card
 from app.modules.transactions.unpaid_orders import UNPAID_FINAL, clear_late_payment
 from app.modules.transactions.visibility import visible_transaction
 from app.modules.users import UserRepository
@@ -44,6 +46,7 @@ class CheckTransactionPaymentUseCase(UseCase[CheckTransactionPaymentDto, Payment
         event_publisher: EventPublisher,
         uow: UnitOfWork,
         purchase_dispatch: PurchaseSubscriptionDispatch,
+        saved_method_repository: SavedMethodRepository,
     ) -> None:
         self._transaction_repository = transaction_repository
         self._gateway_repository = gateway_repository
@@ -52,6 +55,7 @@ class CheckTransactionPaymentUseCase(UseCase[CheckTransactionPaymentDto, Payment
         self._event_publisher = event_publisher
         self._uow = uow
         self._purchase_dispatch = purchase_dispatch
+        self._saved_method_repository = saved_method_repository
 
     async def _execute(
         self, actor: Actor, data: CheckTransactionPaymentDto
@@ -91,8 +95,11 @@ class CheckTransactionPaymentUseCase(UseCase[CheckTransactionPaymentDto, Payment
                         current=frozenset({current.status}),
                         external_payment_id=payment.provider_payment_id,
                     )
-                    await self._transaction_repository.remember_payment_method(
-                        current.id, payment.saved_payment_method_id, payment.payment_method_shop_id
+                    await remember_saved_card(
+                        current,
+                        payment,
+                        saved_methods=self._saved_method_repository,
+                        transactions=self._transaction_repository,
                     )
                     if payment.payment_method is not None:
                         await self._transaction_repository.fill_payment_method(

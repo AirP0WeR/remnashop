@@ -34,6 +34,7 @@ from app.modules.recurring_payments.transitions import (
     apply_set_pending,
     apply_upcoming,
 )
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions import TransactionDto, TransactionRepository
 
 _UNRESOLVED: Final[frozenset[TransactionStatus]] = frozenset(
@@ -52,10 +53,12 @@ class RecurringLifecycle:
         repository: RecurringPaymentRepository,
         transaction_repository: TransactionRepository,
         event_publisher: EventPublisher,
+        saved_method_repository: SavedMethodRepository,
     ) -> None:
         self._repository = repository
         self._transactions = transaction_repository
         self._event_publisher = event_publisher
+        self._saved_methods = saved_method_repository
 
     async def _owner(self, subscription_id: int) -> Optional[int]:
         facts = await self._repository.subscription_facts(subscription_id)
@@ -391,7 +394,7 @@ class RecurringLifecycle:
             active = (
                 not before.customer_disabled
                 and before.consent_id == order.recurring_consent_id
-                and before.payment_method_id is not None
+                and before.saved_method_id is not None
                 and await self._repository.consent_terms(before.consent_id) is not None
             )
             if not active:
@@ -428,6 +431,11 @@ class RecurringLifecycle:
         before = await self._locked(subscription_id)
         if before is None or (before.source_transaction_id or 0) >= order.id:
             return
+        card = (
+            await self._saved_methods.find(order.saved_method_id)
+            if order.saved_method_id is not None
+            else None
+        )
         after = replace(before)
         effects = adopt_paid_order(
             after,
@@ -439,8 +447,8 @@ class RecurringLifecycle:
                 is_test=order.is_test,
                 is_recurring=order.is_recurring,
                 recurring_consent_id=order.recurring_consent_id,
-                saved_payment_method_id=order.saved_payment_method_id,
-                payment_method_shop_id=order.payment_method_shop_id,
+                saved_method_id=card.id if card else None,
+                method_shop_id=card.shop_id if card else None,
                 final_price=order.final_price,
                 currency=order.currency,
             ),

@@ -18,6 +18,7 @@ from app.core.utils.time import datetime_now
 from app.modules.recurring_payments.dto import (
     SetRecurringPaymentDto,
 )
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions.dto import (
     HandleWebhookDto,
     WebhookRequest,
@@ -164,6 +165,7 @@ async def test_late_success_of_retired_order_cannot_clear_the_new_cycle(
         uow,
         case.dispatch,
         make_recurring_lifecycle(transaction_repository.session),
+        SavedMethodRepository(transaction_repository.session),
     )
     case.provider.status = "succeeded"
     notification = HandleWebhookDto(

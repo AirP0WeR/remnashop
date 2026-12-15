@@ -36,7 +36,7 @@ class RecurringPaymentRepository:
         return RecurringPaymentDto(
             subscription_id=row.subscription_id,
             source_transaction_id=row.source_transaction_id,
-            payment_method_id=row.payment_method_id,
+            saved_method_id=row.saved_method_id,
             shop_id=row.shop_id,
             enabled=row.enabled,
             customer_disabled=row.customer_disabled,
@@ -252,9 +252,9 @@ class RecurringPaymentRepository:
                 RecurringPayment.customer_disabled.is_(True),
                 RecurringPayment.disabled_at < before,
                 RecurringPayment.pending_transaction_id.is_(None),
-                RecurringPayment.payment_method_id.is_not(None),
+                RecurringPayment.saved_method_id.is_not(None),
             )
-            .values(payment_method_id=None)
+            .values(saved_method_id=None)
         )
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
