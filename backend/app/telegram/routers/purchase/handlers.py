@@ -1,6 +1,6 @@
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Sequence
 from decimal import Decimal
-from typing import Any, Final, Optional, Protocol
+from typing import Any, Final, Optional, Protocol, Union
 
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import Data, DialogManager, ShowMode, StartMode
@@ -8,7 +8,7 @@ from aiogram_dialog.widgets.input import MessageInput
 from aiogram_dialog.widgets.kbd import Button, Keyboard
 from dishka import FromDishka
 from dishka.integrations.aiogram_dialog import inject
-from fluentogram import TranslatorHub
+from fluentogram import TranslatorHub, TranslatorRunner
 from pydantic import EmailStr, TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 from redis.asyncio import Redis
@@ -41,12 +41,14 @@ from app.modules.transactions import (
     CreateCheckoutDto,
     CreateCheckoutUseCase,
     JoinPaymentWaitlistUseCase,
+    ListCheckoutSavedMethodsUseCase,
     ListPaymentMethodsDto,
     ListPaymentMethodsUseCase,
     PaymentMethodDto,
     PriceQuote,
     QuoteCheckoutDto,
     QuoteCheckoutUseCase,
+    SavedMethodOfferDto,
 )
 from app.modules.users import UserDto
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY, selected_subscription_id
@@ -54,6 +56,7 @@ from app.telegram.i18n import get_translator
 from app.telegram.notice import answer_notice
 from app.telegram.recurring import consent_callback_id
 from app.telegram.routers.legal.handlers import send_recurring_terms
+from app.telegram.saved_method_label import saved_method_label
 from app.telegram.states import MainMenu, Purchase, TrialCheck
 
 PAYMENT_URL_KEY: Final[str] = "payment_url"
@@ -69,7 +72,11 @@ RECURRING_ACCEPTED_KEY: Final[str] = "recurring_accepted_terms_id"
 RECURRING_EVENT_KEY: Final[str] = "recurring_consent_event_id"
 # unticked by the customer: a box the shop starts ticked stays off for this purchase
 RECURRING_DECLINED_KEY: Final[str] = "recurring_declined"
+# the saved card this purchase pays with: its id and what names it
+SAVED_CARD_KEY: Final[str] = "saved_card"
 _EMAIL_ADAPTER: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
+# a row the customer can pay with: a card of theirs or a method of the shop
+_PaymentRow = Union[PaymentMethodDto, SavedMethodOfferDto]
 _IN_BOT: Final[ListPaymentMethodsDto] = ListPaymentMethodsDto(in_telegram=True, split_methods=True)
 # the link offered renew-or-new, so its back buttons return there
 LINK_CHOICE_KEY: Final[str] = "link_choice"
@@ -87,6 +94,9 @@ _ERROR_KEYS: Final[dict[ErrorCode, str]] = {
     ErrorCode.PRICE_CHANGED: "ntf-purchase.price-changed",
     ErrorCode.RECURRING_TERMS_CHANGED: "ntf-recurring.terms-changed",
     ErrorCode.RECURRING_CONSENT_REQUIRED: "ntf-recurring.consent-required",
+    ErrorCode.SAVED_METHOD_NOT_AVAILABLE: "ntf-purchase.method-unavailable",
+    ErrorCode.SAVED_METHOD_DECLINED: "ntf-purchase.card-declined",
+    ErrorCode.SAVED_CHARGE_IN_PROGRESS: "ntf-purchase.charge-in-progress",
     ErrorCode.RECURRING_PAYMENT_IN_PROGRESS: "ntf-recurring.payment-in-progress",
 }
 
@@ -98,7 +108,7 @@ def checkout_error_key(error: AppError) -> str:
 class Quoter(Protocol):
     # without a method: the price before one is chosen, no method markup in it
     def __call__(
-        self, days: int, currency: Currency, method: Optional[PaymentMethodDto] = None
+        self, days: int, currency: Currency, method: Optional[_PaymentRow] = None
     ) -> Awaitable[PriceQuote]: ...
 
 
@@ -148,7 +158,7 @@ def checkout_quoter(
     """What checkout would charge for the selected plan, discounts applied."""
 
     async def quote(
-        days: int, currency: Currency, method: Optional[PaymentMethodDto] = None
+        days: int, currency: Currency, method: Optional[_PaymentRow] = None
     ) -> PriceQuote:
         query = catalog_query(manager)
         return await quote_checkout(
@@ -163,7 +173,7 @@ def checkout_quoter(
                 if manager.dialog_data.get("purchase_type") == PurchaseType.CHANGE.value
                 else None,
                 gateway_type=method.gateway_type if method else None,
-                payment_method=method.method if method else None,
+                payment_method=_method_kind(method) if method else None,
             ),
         )
 
@@ -190,6 +200,7 @@ async def start_purchase_steps(
     subscriptions: list[SubscriptionDto],
     methods: Optional[list[PaymentMethodDto]] = None,
     quote: Optional[Quoter] = None,
+    cards: Sequence[SavedMethodOfferDto] = (),
 ) -> Optional[str]:
     """Returns a notification key when the purchase can't start. A retry
     (`methods` and `quote` given) skips to the order's duration instead of the first step."""
@@ -212,7 +223,7 @@ async def start_purchase_steps(
         manager.dialog_data["plan_id"] = target.plan_snapshot.plan_id
         if methods is not None and quote is not None:
             return await select_duration(
-                manager, catalog, start[RETRY_DURATION_KEY], methods, quote
+                manager, catalog, start[RETRY_DURATION_KEY], methods, quote, cards
             )
         await manager.switch_to(Purchase.DURATION)
         return None
@@ -225,7 +236,9 @@ async def start_purchase_steps(
         if not any(plan.id == start[RETRY_PLAN_KEY] for plan in offered):
             return "ntf-purchase.plan-unavailable"
         manager.dialog_data["plan_id"] = start[RETRY_PLAN_KEY]
-        return await select_duration(manager, catalog, start[RETRY_DURATION_KEY], methods, quote)
+        return await select_duration(
+            manager, catalog, start[RETRY_DURATION_KEY], methods, quote, cards
+        )
     if purchase_type is PurchaseType.NEW and manager.dialog_data.get(RENEW_INSTEAD_KEY):
         await manager.switch_to(Purchase.NEW_CHOICE)
         return None
@@ -285,6 +298,7 @@ def checkout_data(manager: DialogManager) -> CreateCheckoutDto:
         recurring_consent=bool(data.get(RECURRING_ACCEPTED_KEY)),
         recurring_terms_id=data.get(RECURRING_ACCEPTED_KEY),
         consent_event_id=data.get(RECURRING_EVENT_KEY),
+        saved_method_id=(data.get(SAVED_CARD_KEY) or {}).get("id"),
     )
 
 
@@ -338,6 +352,7 @@ def _store_method(dialog_data: dict[str, Any], method: dict[str, Any]) -> None:
     dialog_data.pop(PAYMENT_URL_KEY, None)
     dialog_data["gateway_type"] = method["gateway_type"]
     dialog_data["payment_method"] = method.get("payment_method")
+    dialog_data[SAVED_CARD_KEY] = method.get(SAVED_CARD_KEY)
     dialog_data["method_name_key"] = method.get("name_key")
     dialog_data["currency"] = method["currency"]
     dialog_data["price_key"] = price_key(method)
@@ -363,6 +378,7 @@ async def select_duration(
     days: int,
     methods: list[PaymentMethodDto],
     quote: Quoter,
+    cards: Sequence[SavedMethodOfferDto] = (),
 ) -> Optional[str]:
     """Returns a notification key when the duration can't be bought. An order that
     costs nothing has no method to choose: checkout records it in the anchor currency."""
@@ -373,29 +389,28 @@ async def select_duration(
     try:
         anchor = await quote(days, catalog.anchor_currency)
         free = anchor.final_price == 0
-        if not free and not methods:
+        rows: list[_PaymentRow] = [*cards, *methods]
+        if not free and not rows:
             return "ntf-purchase.no-methods"
         # each method's own price: the payment method's markup differs between them
         quotes = (
             {"": anchor}
             if free
-            else {
-                _method_id(method): await quote(days, method.currency, method) for method in methods
-            }
+            else {_method_id(row): await quote(days, row.currency, row) for row in rows}
         )
     except AppError:
         return "ntf-purchase.plan-unavailable"
     if not free:
-        methods = [
+        rows = [
             m
-            for m in methods
+            for m in rows
             if not (
                 m.recurring_required
                 and quotes[_method_id(m)].final_price > 0
                 and (plan.is_trial or days <= 0)
             )
         ]
-        if not methods:
+        if not rows:
             return "ntf-purchase.no-methods"
     first = next(iter(quotes.values()))
     data = manager.dialog_data
@@ -425,17 +440,16 @@ async def select_duration(
             {
                 "id": _method_id(m),
                 "gateway_type": m.gateway_type.value,
-                "payment_method": m.method.value if m.method is not None else None,
-                "name_key": _method_name_key(m, split),
+                "payment_method": _method_kind(m),
+                **_row_name(m, split),
                 "currency": m.currency.value,
                 "markup_percent": str(quotes[_method_id(m)].method_markup_percent),
                 "min_amount": quotes[_method_id(m)].min_amount_raise > 0,
                 "requires_email": m.requires_email,
                 "recurring_available": m.recurring_available,
                 "recurring_required": m.recurring_required,
-                "is_recommended": m.is_recommended,
             }
-            for m in methods
+            for m in rows
         ]
     )
     data["method_skipped"] = len(data["methods"]) == 1
@@ -482,6 +496,7 @@ async def on_purchase_start(
     list_active_plans: FromDishka[ListActivePlansUseCase],
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     list_payment_methods: FromDishka[ListPaymentMethodsUseCase],
+    list_saved_methods: FromDishka[ListCheckoutSavedMethodsUseCase],
     quote_checkout: FromDishka[QuoteCheckoutUseCase],
     get_access_settings: FromDishka[GetAccessSettingsUseCase],
     join_payment_waitlist: FromDishka[JoinPaymentWaitlistUseCase],
@@ -523,7 +538,12 @@ async def on_purchase_start(
         )
     methods = await list_payment_methods(user, _IN_BOT) if retry else None
     key = await start_purchase_steps(
-        manager, catalog, subscriptions, methods, checkout_quoter(user, manager, quote_checkout)
+        manager,
+        catalog,
+        subscriptions,
+        methods,
+        checkout_quoter(user, manager, quote_checkout),
+        await list_saved_methods(user, _IN_BOT) if retry else [],
     )
     if key is None:
         if renew_closed:
@@ -555,6 +575,7 @@ async def on_duration_selected(
     dialog_manager: DialogManager,
     list_active_plans: FromDishka[ListActivePlansUseCase],
     list_payment_methods: FromDishka[ListPaymentMethodsUseCase],
+    list_saved_methods: FromDishka[ListCheckoutSavedMethodsUseCase],
     quote_checkout: FromDishka[QuoteCheckoutUseCase],
     i18n: FromDishka[TranslatorHub],
 ) -> None:
@@ -565,6 +586,7 @@ async def on_duration_selected(
         int(dialog_manager.item_id),  # type: ignore[attr-defined]
         await list_payment_methods(user, _IN_BOT),
         checkout_quoter(user, dialog_manager, quote_checkout),
+        await list_saved_methods(user, _IN_BOT),
     )
     if key is not None:
         await answer_notice(callback, get_translator(i18n, user).get(key))
@@ -650,11 +672,33 @@ async def on_email_input(
     await dialog_manager.switch_to(Purchase.CONFIRM)
 
 
+async def _back_to_methods(manager: DialogManager) -> None:
+    skipped = manager.dialog_data.get("method_skipped")
+    await manager.switch_to(Purchase.DURATION if skipped else Purchase.METHOD)
+
+
 async def on_confirm_back(
     callback: CallbackQuery, widget: Button, dialog_manager: DialogManager
 ) -> None:
-    skipped = dialog_manager.dialog_data.get("method_skipped")
-    await dialog_manager.switch_to(Purchase.DURATION if skipped else Purchase.METHOD)
+    await _back_to_methods(dialog_manager)
+
+
+async def _after_refusal(error: AppError, manager: DialogManager) -> None:
+    """Where a refused checkout leaves the customer; any other refusal stays on the window."""
+    data = manager.dialog_data
+    if error.code is ErrorCode.RECURRING_CONSENT_REQUIRED:
+        data["recurring_available"] = True
+        data["recurring_required"] = True
+        clear_recurring_choice(data)
+    if error.code in {ErrorCode.PRICE_CHANGED, ErrorCode.RECURRING_TERMS_CHANGED}:
+        clear_recurring_choice(data)
+        await manager.switch_to(Purchase.DURATION)
+    if error.code is ErrorCode.SAVED_METHOD_DECLINED:
+        await _back_to_methods(manager)
+    if error.code in {ErrorCode.PURCHASE_DISCOUNT_USED, ErrorCode.SAVED_METHOD_NOT_AVAILABLE}:
+        # the shown price had the spent discount in it, or the methods a card since
+        # removed; picking a duration quotes and lists them again
+        await manager.switch_to(Purchase.DURATION)
 
 
 @inject
@@ -691,19 +735,13 @@ async def on_confirm(
             # the text promises a message once payments are back
             await join_payment_waitlist(user)
         await answer_notice(callback, runner.get(checkout_error_key(error)))
-        if error.code is ErrorCode.RECURRING_CONSENT_REQUIRED:
-            data["recurring_available"] = True
-            data["recurring_required"] = True
-            clear_recurring_choice(data)
-        if error.code in {ErrorCode.PRICE_CHANGED, ErrorCode.RECURRING_TERMS_CHANGED}:
-            clear_recurring_choice(data)
-            await dialog_manager.switch_to(Purchase.DURATION)
-        if error.code is ErrorCode.PURCHASE_DISCOUNT_USED:
-            # the shown price had the spent discount in it; picking a duration quotes again
-            await dialog_manager.switch_to(Purchase.DURATION)
+        await _after_refusal(error, dialog_manager)
         return
     if result.confirmation_url is None:
-        await callback.answer()
+        if data.get(SAVED_CARD_KEY) and selected_price(data) > 0:
+            await answer_notice(callback, runner.get("ntf-purchase.charge-sent"))
+        else:
+            await callback.answer()
         await dialog_manager.start(MainMenu.MAIN, mode=StartMode.RESET_STACK)
         return
     data[ORDER_ID_KEY] = result.order_id
@@ -711,9 +749,22 @@ async def on_confirm(
     await dialog_manager.switch_to(Purchase.PAY)
 
 
-def _method_id(method: PaymentMethodDto) -> str:
-    gateway = method.gateway_type.value
-    return f"{gateway}.{method.method.value}" if method.method is not None else gateway
+def _method_kind(row: _PaymentRow) -> Optional[PaymentMethodKind]:
+    return row.payment_method if isinstance(row, SavedMethodOfferDto) else row.method
+
+
+def _method_id(row: _PaymentRow) -> str:
+    if isinstance(row, SavedMethodOfferDto):
+        return f"card.{row.saved_method_id}"
+    gateway = row.gateway_type.value
+    return f"{gateway}.{row.method.value}" if row.method is not None else gateway
+
+
+def _row_name(row: _PaymentRow, split: set[PaymentGatewayType]) -> dict[str, Any]:
+    if isinstance(row, SavedMethodOfferDto):
+        card = {"id": row.saved_method_id, "kind": row.kind, "last4": row.last4}
+        return {SAVED_CARD_KEY: card}
+    return {"name_key": _method_name_key(row, split), "is_recommended": row.is_recommended}
 
 
 def _method_name_key(method: PaymentMethodDto, split: set[PaymentGatewayType]) -> str:
@@ -728,6 +779,10 @@ def _stored_method_id(method: dict[str, Any]) -> Optional[str]:
     return stored
 
 
-def method_name_key(data: dict[str, Any]) -> str:
-    stored: Optional[str] = data.get("method_name_key")
-    return stored or f"gateway-name.{data['gateway_type']}"
+def method_name(runner: TranslatorRunner, row: dict[str, Any], name_key: Optional[str]) -> str:
+    """The name of a stored method row, or of the method chosen from them."""
+    card = row.get(SAVED_CARD_KEY)
+    if card:
+        kind = PaymentMethodKind(card["kind"]) if card["kind"] else None
+        return saved_method_label(runner, kind, card["last4"])
+    return runner.get(name_key or f"gateway-name.{row['gateway_type']}")

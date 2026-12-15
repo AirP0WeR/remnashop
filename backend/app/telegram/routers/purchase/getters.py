@@ -54,11 +54,12 @@ from app.telegram.routers.purchase.handlers import (
     RECURRING_DECLINED_KEY,
     RECURRING_TERMS_KEY,
     RENEW_TARGET_KEY,
+    SAVED_CARD_KEY,
     catalog_query,
     checkout_data,
     checkout_quoter,
     clear_recurring_choice,
-    method_name_key,
+    method_name,
     plans_for,
     price_in,
     price_key,
@@ -313,9 +314,7 @@ async def method_getter(
                 "label": label_with_icon(
                     runner,
                     "btn-purchase.method",
-                    gateway=runner.get(
-                        method.get("name_key") or f"gateway-name.{method['gateway_type']}"
-                    ),
+                    gateway=method_name(runner, method, method.get("name_key")),
                     price=_price(data["prices"], price_key(method)),
                     currency_symbol=Currency(method["currency"]).symbol,
                     markup=Decimal(method.get("markup_percent", "0")),
@@ -367,6 +366,7 @@ async def confirm_getter(
     # an empty value drops its line, as for a plan gone from the catalog
     traffic_limit: object = plan.traffic_limit if plan is not None else ""
     device_limit: object = plan.device_limit if plan is not None else ""
+    paid_by = method_name(runner, data, data.get("method_name_key")) if data["gateway_type"] else ""
     terms = None
     prechecked = False
     if data.get("recurring_available") and plan is not None:
@@ -421,9 +421,7 @@ async def confirm_getter(
             original_price=_original_price(data),
             currency_symbol=Currency(data["currency"]).symbol,
             # a free order has no method to name: the line drops
-            method=TrustedHtml(plain_to_html(runner.get(method_name_key(data))))
-            if data["gateway_type"]
-            else "",
+            method=TrustedHtml(plain_to_html(paid_by)),
             type_notice=_type_notice(runner, purchase_type, data),
             plan_changed_notice=_plan_changed_notice(runner, plan, renewed) if plan else "",
             terms_notice=terms_notice,
@@ -440,7 +438,9 @@ async def confirm_getter(
         "recurring_on_text": label_with_icon(runner, "btn-recurring.consent-off"),
         "recurring_off_text": label_with_icon(runner, "btn-recurring.consent-on"),
         "recurring_terms_text": label_with_icon(runner, "btn-recurring.terms"),
-        "pay_text": label_with_icon(runner, "btn-purchase.pay"),
+        "pay_text": label_with_icon(runner, "btn-purchase.pay-card", card=paid_by)
+        if data.get(SAVED_CARD_KEY)
+        else label_with_icon(runner, "btn-purchase.pay"),
         "back_text": label_with_icon(
             runner,
             "btn-purchase.back-duration"

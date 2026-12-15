@@ -416,6 +416,9 @@ ntf-purchase =
     .no-plans = ❌ Нет доступных тарифов.
     .no-methods = ❌ Нет доступных способов оплаты.
     .invalid-email = ❌ Это не похоже на адрес почты. Проверьте и отправьте ещё раз.
+    .charge-sent = ⏳ Оплата отправлена. Сообщим, когда она пройдёт.
+    .card-declined = ❌ Банк отклонил оплату. Выберите другой способ.
+    .charge-in-progress = ⏳ Предыдущая оплата ещё обрабатывается. Платить повторно не нужно.
 
 msg-purchase-plan = <b>💳 Выберите тариф</b>
 msg-purchase-duration =
@@ -545,6 +548,8 @@ btn-purchase =
     }
     .pay = Оплатить
     .pay-icon = 💳
+    .pay-card = Оплатить: { $card }
+    .pay-card-icon = 💳
     .go-to-payment = Перейти к оплате
     .go-to-payment-icon = 💳
     .menu = Главное меню
@@ -561,6 +566,29 @@ btn-purchase =
     .renew-instead-icon = 🔄
     .buy-another = Купить ещё одну
     .buy-another-icon = 💸
+
+saved-method =
+    .unnumbered = { $name } (сохранено)
+btn-saved-method =
+    .manage = Мои карты
+    .manage-icon = 💳
+    .item = { $card }
+    .remove = Удалить
+    .remove-icon = 🗑
+ntf-saved-method =
+    .removed = ✅ Карта удалена.
+    .gone = ⚠️ Эта карта уже удалена.
+msg-saved-methods =
+    <b>💳 Мои карты</b>
+
+    { $count ->
+        [0] Сохранённых карт нет.
+       *[other] Этими картами оплачиваются покупки и автопродление. Выберите карту, чтобы удалить её.
+    }
+msg-saved-method-remove =
+    <b>{ $card }: удалить?</b>
+
+    Автопродление выключится: { $subscriptions }.
 
 msg-payment-result-success =
     <b>✅ Оплата прошла успешно!</b>

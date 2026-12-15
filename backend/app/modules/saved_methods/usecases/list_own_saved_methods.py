@@ -24,6 +24,8 @@ class ListOwnSavedMethodsUseCase(UseCase[None, list[OwnSavedMethodDto], UserDto]
     async def _execute(self, actor: UserDto, data: None) -> list[OwnSavedMethodDto]:
         async with self._uow:
             cards = await self._saved_methods.list_by_user(actor.id)
+            if not cards:
+                return []
             renewed = await self._usage.auto_renewed_subscriptions([card.id for card in cards])
         groups: list[list[SavedMethodDto]] = []
         for card in cards:

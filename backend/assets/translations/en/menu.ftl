@@ -408,6 +408,9 @@ ntf-purchase =
     .no-plans = ❌ No plans are available.
     .no-methods = ❌ No payment methods are available.
     .invalid-email = ❌ That doesn't look like an email address. Check it and send it again.
+    .charge-sent = ⏳ Payment sent. We’ll let you know when it goes through.
+    .card-declined = ❌ The bank declined the payment. Choose another method.
+    .charge-in-progress = ⏳ Your previous payment is still being processed. There’s no need to pay again.
 
 msg-purchase-plan = <b>💳 Choose a plan</b>
 msg-purchase-duration =
@@ -537,6 +540,8 @@ btn-purchase =
     }
     .pay = Pay
     .pay-icon = 💳
+    .pay-card = Pay: { $card }
+    .pay-card-icon = 💳
     .go-to-payment = Go to payment
     .go-to-payment-icon = 💳
     .menu = Main menu
@@ -553,6 +558,29 @@ btn-purchase =
     .renew-instead-icon = 🔄
     .buy-another = Buy another one
     .buy-another-icon = 💸
+
+saved-method =
+    .unnumbered = { $name } (saved)
+btn-saved-method =
+    .manage = My cards
+    .manage-icon = 💳
+    .item = { $card }
+    .remove = Remove
+    .remove-icon = 🗑
+ntf-saved-method =
+    .removed = ✅ Card removed.
+    .gone = ⚠️ This card has already been removed.
+msg-saved-methods =
+    <b>💳 My cards</b>
+
+    { $count ->
+        [0] You have no saved cards.
+       *[other] Purchases and auto-renewal are paid with these cards. Choose a card to remove it.
+    }
+msg-saved-method-remove =
+    <b>Remove { $card }?</b>
+
+    Auto-renewal will be turned off: { $subscriptions }.
 
 msg-payment-result-success =
     <b>✅ Payment successful!</b>

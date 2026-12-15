@@ -1,7 +1,7 @@
 from aiogram.enums import ParseMode
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.input import MessageInput
-from aiogram_dialog.widgets.kbd import Button, ListGroup, Url
+from aiogram_dialog.widgets.kbd import Button, ListGroup, Start, Url
 from aiogram_dialog.widgets.media import DynamicMedia
 from aiogram_dialog.widgets.text import Format
 from magic_filter import F
@@ -29,7 +29,7 @@ from app.telegram.routers.subscriptions.handlers import (
     on_device_selected,
     on_subscription_selected,
 )
-from app.telegram.states import Subscriptions
+from app.telegram.states import SavedMethods, Subscriptions
 
 register_subscriptions_catalog()
 
@@ -116,6 +116,13 @@ subscription_card = Window(
         id="auto_renew_terms",
         on_click=on_auto_renew_terms,
         when="auto_renew_terms",
+    ),
+    Start(
+        Format("{saved_methods_text}"),
+        style=LabelIcon("saved_methods_text"),
+        id="saved_methods",
+        state=SavedMethods.LIST,
+        when="has_saved_methods",
     ),
     ConfigKeyboard(window_key="subscriptions.card"),
     parse_mode=ParseMode.HTML,
