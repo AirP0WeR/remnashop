@@ -27,6 +27,7 @@ from app.modules.oauth.repository import OAuthIdentityRepository
 from app.modules.passkeys.dto import CreatePasskeyCredentialDto
 from app.modules.passkeys.repository import PasskeyRepository
 from app.modules.referrals import ReferralInvitations
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.users.dto import (
     BlockUserDto,
     ClearEmailUndeliverableDto,
@@ -77,6 +78,7 @@ from app.modules.users.usecases import (
 )
 from app.modules.users.usecases import promote_to_admin as promote_to_admin_module
 from tests.fakes.events import RecordingEventPublisher
+from tests.modules.saved_methods.factories import save_card
 
 OWNER = UserDto(id=1, login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 ADMIN = UserDto(id=2, login="admin", name="admin", role=Role.ADMIN, language=Locale.EN)
@@ -1400,6 +1402,7 @@ async def test_owner_can_delete_admin(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(OWNER, DeleteAdminDto(user_id=admin.id, client_ip="127.0.0.1"))
 
@@ -1428,6 +1431,7 @@ async def test_delete_admin_unknown_id_raises_not_found(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(NotFoundError):
@@ -1455,6 +1459,7 @@ async def test_delete_admin_rejects_non_admin_target(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(ConflictError):
@@ -1489,6 +1494,7 @@ async def test_delete_admin_rejects_self_delete(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(ConflictError):
@@ -1522,6 +1528,7 @@ async def test_plain_admin_cannot_delete_admin(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(PermissionDeniedError):
@@ -1550,6 +1557,7 @@ async def test_delete_admin_publishes_admin_deleted_event(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(OWNER, DeleteAdminDto(user_id=admin.id, client_ip="127.0.0.1"))
 
@@ -1585,6 +1593,7 @@ async def test_owner_can_delete_regular_user(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(OWNER, DeleteUserDto(user_id=target.id, client_ip="127.0.0.1"))
 
@@ -1637,9 +1646,44 @@ async def test_delete_user_revokes_panel_access_first(
         revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )(OWNER, DeleteUserDto(user_id=target.id, client_ip="127.0.0.1"))
 
     assert revoker.revoked == [target.id]
+
+
+async def test_deleting_an_account_erases_its_saved_cards(
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    session_repository: SessionRepository,
+    passkey_repository: PasskeyRepository,
+) -> None:
+    async with uow:
+        customer = await user_repository.create(CreateUserDto(name="Card owner"))
+        admin = await user_repository.create(CreateUserDto(name="Card admin", role=Role.ADMIN))
+        await save_card(uow.session, customer.id)
+        await save_card(uow.session, admin.id)
+    cards = SavedMethodRepository(uow.session)
+    dependencies = (
+        user_repository,
+        uow,
+        event_publisher,
+        _NoopRevoker(),
+        session_repository,
+        passkey_repository,
+        cards,
+    )
+
+    await DeleteUserUseCase(*dependencies)(
+        OWNER, DeleteUserDto(user_id=customer.id, client_ip="127.0.0.1")
+    )
+    await DeleteAdminUseCase(*dependencies)(
+        OWNER, DeleteAdminDto(user_id=admin.id, client_ip="127.0.0.1")
+    )
+
+    assert await cards.list_by_user(customer.id) == []
+    assert await cards.list_by_user(admin.id) == []
 
 
 async def test_delete_user_keeps_the_user_when_panel_revocation_fails(
@@ -1664,6 +1708,7 @@ async def test_delete_user_keeps_the_user_when_panel_revocation_fails(
             revoker,
             session_repository,
             passkey_repository,
+            SavedMethodRepository(uow.session),
         )(OWNER, DeleteUserDto(user_id=target.id, client_ip="127.0.0.1"))
 
     assert await user_repository.find_by_id(target.id) is not None
@@ -1683,6 +1728,7 @@ async def test_delete_user_unknown_id_raises_not_found(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(NotFoundError):
@@ -1711,6 +1757,7 @@ async def test_delete_user_rejects_admin_target(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(ConflictError):
@@ -1740,6 +1787,7 @@ async def test_delete_user_rejects_self_delete(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(ConflictError):
@@ -1770,6 +1818,7 @@ async def test_admin_without_delete_user_grant_is_denied(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
 
     with pytest.raises(PermissionDeniedError):
@@ -1799,6 +1848,7 @@ async def test_admin_with_delete_user_grant_can_delete_regular_user(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(granted_admin, DeleteUserDto(user_id=target.id, client_ip="127.0.0.1"))
 
@@ -1827,6 +1877,7 @@ async def test_delete_user_publishes_user_deleted_event(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(OWNER, DeleteUserDto(user_id=target.id, client_ip="127.0.0.1"))
 
@@ -1856,6 +1907,7 @@ async def test_delete_admin_twice_raises_not_found_on_second_call(
         subscription_revoker,
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(OWNER, DeleteAdminDto(user_id=admin.id, client_ip="127.0.0.1"))
 
@@ -1883,6 +1935,7 @@ async def test_delete_user_twice_raises_not_found_on_second_call(
         _NoopRevoker(),
         session_repository,
         passkey_repository,
+        SavedMethodRepository(uow.session),
     )
     await delete_use_case(OWNER, DeleteUserDto(user_id=target.id, client_ip="127.0.0.1"))
 
