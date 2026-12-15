@@ -144,7 +144,6 @@ def register_menu_metadata() -> None:
             buttons=(
                 catalog.CatalogButton(
                     key="connect",
-                    required=True,
                     text_key="btn-menu.connect",
                     row=0,
                     column=0,
