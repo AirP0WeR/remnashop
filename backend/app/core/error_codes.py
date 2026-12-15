@@ -322,6 +322,8 @@ class ErrorCode(UpperStrEnum):
     RENEW_PLAN_MISMATCH = auto()
     REQUEST_INVALID = auto()
     REVIEW_ACCOUNT_RESTRICTED = auto()
+    SAVED_CHARGE_IN_PROGRESS = auto()
+    SAVED_METHOD_DECLINED = auto()
     SAVED_METHOD_NOT_AVAILABLE = auto()
     SESSION_AUDIENCE_MISMATCH = auto()
     SESSION_NOT_FOUND = auto()

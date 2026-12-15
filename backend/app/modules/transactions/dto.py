@@ -248,6 +248,8 @@ class CreateCheckoutDto:
     # the customer's earlier unpaid order this one replaces, e.g. after going back
     # to pick another duration: it would otherwise hold the slot and the discount
     replaces_order_id: Optional[int] = None
+    # charge this saved card right away; it decides the gateway and the method
+    saved_method_id: Optional[int] = None
 
 
 @dataclass(frozen=True, kw_only=True)

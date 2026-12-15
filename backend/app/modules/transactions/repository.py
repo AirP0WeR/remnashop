@@ -360,6 +360,8 @@ class TransactionRepository:
                 Transaction.id == order_id,
                 Transaction.user_id == user_id,
                 Transaction.is_recurring.is_(False),
+                # the money may already be on its way
+                Transaction.saved_charge_at.is_(None),
                 Transaction.status == TransactionStatus.PENDING,
             )
             .values(status=TransactionStatus.CANCELED, updated_at=NOW_FUNC)
@@ -392,11 +394,13 @@ class TransactionRepository:
         )
         return [self._to_dto(row) for row in rows.all()]
 
-    async def has_open_saved_charge(self, user_id: int) -> bool:
+    async def has_open_saved_charge(self, user_id: int, order_id: Optional[int] = None) -> bool:
+        one_order = [Transaction.id == order_id] if order_id is not None else []
         return (
             await self.session.scalar(
                 select(Transaction.id)
                 .where(
+                    *one_order,
                     Transaction.user_id == user_id,
                     Transaction.status == TransactionStatus.PENDING,
                     Transaction.saved_charge_at.is_not(None),

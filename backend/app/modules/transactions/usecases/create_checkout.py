@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
 from typing import Final, Optional
@@ -33,7 +33,12 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
-from app.modules.gateways import REQUIRE_PAID_PURCHASE_FIELD_KEY, GatewayRepository, gateway_flags
+from app.modules.gateways import (
+    REQUIRE_PAID_PURCHASE_FIELD_KEY,
+    GatewayRepository,
+    YooKassaSettings,
+    gateway_flags,
+)
 from app.modules.legal import LegalAcceptanceRecorder
 from app.modules.plans import PlanDto
 from app.modules.settings import GetAccessSettingsUseCase, SettingsRepository, bot_username
@@ -62,11 +67,32 @@ from app.modules.transactions.gateways.telegram_stars import with_bot_settings
 from app.modules.transactions.payment_method_check import assert_payment_method_offered
 from app.modules.transactions.ports import PaymentTexts, RecurringCheckout
 from app.modules.transactions.repository import TransactionRepository
+from app.modules.transactions.saved_charge import (
+    SAVED_CHARGE_TTL,
+    SavedChargeOutcome,
+    SavedMethodCharge,
+)
+from app.modules.transactions.saved_method_offer import SavedMethodOffers
 from app.modules.transactions.unpaid_orders import give_back_purchase_discount
 from app.modules.transactions.waitlist_repository import WaitlistRepository
 from app.modules.users import UserDto, UserRepository
 
 _ORDER_TTL: Final[timedelta] = timedelta(minutes=30)
+
+
+def _charge_in_progress(user_id: int) -> ConflictError:
+    return ConflictError(
+        f"User '{user_id}' has a saved-card charge without an outcome yet",
+        code=ErrorCode.SAVED_CHARGE_IN_PROGRESS,
+    )
+
+
+def _assert_price_shown(data: CreateCheckoutDto, quote: PriceQuote) -> None:
+    if data.expected_price is not None and quote.final_price != data.expected_price:
+        raise ConflictError(
+            f"Price changed from {data.expected_price} to {quote.final_price}",
+            code=ErrorCode.PRICE_CHANGED,
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,7 +132,11 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         payment_texts: PaymentTexts,
         recurring_checkout: RecurringCheckout,
         trial_captcha: TrialCaptcha,
+        saved_method_offers: SavedMethodOffers,
+        saved_method_charge: SavedMethodCharge,
     ) -> None:
+        self._saved_method_offers = saved_method_offers
+        self._saved_method_charge = saved_method_charge
         self._recurring_checkout = recurring_checkout
         self._trial_captcha = trial_captcha
         self._pricer = pricer
@@ -210,6 +240,8 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         async with self._uow:
             replaced = await self._transaction_repository.cancel_own_pending(order_id, user_id)
             if replaced is None:
+                if await self._transaction_repository.has_open_saved_charge(user_id, order_id):
+                    raise _charge_in_progress(user_id)
                 return None
             await give_back_purchase_discount(
                 self._user_repository, self._transaction_repository, replaced
@@ -218,6 +250,45 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         logger.info(f"Order '{order_id}' of user '{user_id}' canceled, replaced by a new checkout")
         return order_id
 
+    async def _with_saved_method(self, user_id: int, data: CreateCheckoutDto) -> CreateCheckoutDto:
+        """The order as the card dictates it: priced by the row the card is sold under,
+        whatever the client sent. Unchanged when no card is used."""
+        if data.saved_method_id is None:
+            return data
+        async with self._uow:
+            _, offer = await self._saved_method_offers.require(
+                user_id, data.saved_method_id, in_telegram=data.in_telegram
+            )
+        if data.expected_price is None:
+            # no payment page follows to show the amount
+            raise ConflictError(
+                "A saved card is charged only for a price the customer saw",
+                code=ErrorCode.PRICE_CHANGED,
+            )
+        return replace(data, gateway_type=offer.gateway_type, payment_method=offer.payment_method)
+
+    async def _assert_no_open_charge(
+        self, user_id: int, data: CreateCheckoutDto, *, is_free: bool
+    ) -> None:
+        """Under the per-user lock: a double tap or a second tab finds the first charge."""
+        if (
+            data.saved_method_id is not None
+            and not is_free
+            and await self._transaction_repository.has_open_saved_charge(user_id)
+        ):
+            raise _charge_in_progress(user_id)
+
+    async def _charge_saved_method(self, order_id: int) -> CheckoutResultDto:
+        outcome = await self._saved_method_charge.run(order_id, first_attempt=True)
+        if outcome is SavedChargeOutcome.DECLINED:
+            raise ConflictError(
+                f"The saved card was declined for order '{order_id}'",
+                code=ErrorCode.SAVED_METHOD_DECLINED,
+            )
+        if outcome is SavedChargeOutcome.REFUSED:
+            raise PaymentGatewayError("The payment provider is unavailable")
+        return CheckoutResultDto(order_id=order_id, confirmation_url=None)
+
     async def _execute(self, actor: UserDto, data: CreateCheckoutDto) -> CheckoutResultDto:
         if not (await self._get_access_settings_use_case.system()).payments_enabled:
             # own transaction, so the refusal below doesn't roll it back
@@ -225,6 +296,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 await self._waitlist_repository.add(actor.id)
             raise PermissionDeniedError("Payments are disabled", code=ErrorCode.PAYMENTS_DISABLED)
 
+        data = await self._with_saved_method(actor.id, data)
         replaced_order_id = await self._cancel_replaced(
             actor.id, data.replaces_order_id, data.channel
         )
@@ -246,11 +318,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         previous_plan = await self._validate_provisioning_preconditions(actor.id, data)
         user = await self._pricer.drop_dead_promocode_discounts(user)
         quote = await self._quote(actor.id, plan, data, user, data.currency)
-        if data.expected_price is not None and quote.final_price != data.expected_price:
-            raise ConflictError(
-                f"Price changed from {data.expected_price} to {quote.final_price}",
-                code=ErrorCode.PRICE_CHANGED,
-            )
+        _assert_price_shown(data, quote)
         terms = await self._order_terms(actor.id, plan, data, user, quote)
         quote = terms.quote
         is_free = quote.final_price == 0
@@ -260,6 +328,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             # rechecked under the per-user lock, counting orders not yet
             # provisioned, so concurrent checkouts can't all pass the reads above
             await self._eligibility.lock_user(actor.id)
+            await self._assert_no_open_charge(actor.id, data, is_free=is_free)
             open_orders = await self._transaction_repository.count_open_new_orders(
                 actor.id, datetime_now()
             )
@@ -322,6 +391,9 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                     partial(dispatch_fulfillment, self._purchase_dispatch, order)
                 )
                 return CheckoutResultDto(order_id=order.id, confirmation_url=None)
+
+        if order.saved_charge_at is not None:
+            return await self._charge_saved_method(order.id)
 
         # a free order returned above; a paid one always carries its gateway
         assert terms.gateway_type is not None
@@ -505,6 +577,12 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         recurring_consent_id: Optional[int],
     ) -> TransactionDto:
         quote = terms.quote
+        now = datetime_now()
+        # a free order has no gateway, and nothing to charge the card for
+        charges_card = data.saved_method_id is not None and terms.gateway_type is not None
+        vat_code = (
+            YooKassaSettings.from_values(terms.gateway_settings).vat_code if charges_card else None
+        )
         return await self._transaction_repository.create(
             CreateTransactionDto(
                 user_id=user_id,
@@ -542,8 +620,13 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 customer_email=terms.customer_email,
                 previous_plan_snapshot=previous_plan,
                 idempotency_key=uuid4().hex,
-                expires_at=datetime_now() + _ORDER_TTL,
+                # open as long as the charge may still go through: auto-renewal and the
+                # order limits go by it
+                expires_at=now + (SAVED_CHARGE_TTL if charges_card else _ORDER_TTL),
                 recurring_consent_id=recurring_consent_id,
+                saved_method_id=data.saved_method_id if charges_card else None,
+                saved_charge_at=now if charges_card else None,
+                yookassa_receipt_vat_code=int(vat_code) if vat_code is not None else None,
             )
         )
 

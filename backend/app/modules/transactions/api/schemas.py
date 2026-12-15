@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.core.constants import RECURRING_TERMS_ID_PATTERN
+from app.core.constants import INT32_MAX, RECURRING_TERMS_ID_PATTERN
 from app.core.dto import ResponseModel
 from app.core.enums import (
     Currency,
@@ -37,6 +37,9 @@ class CreateCheckoutRequest(BaseModel):
     legal_locale: Optional[Locale] = None
     expected_price: Optional[Decimal] = None
     replaces_order_id: Optional[int] = None
+    # a card from the checkout methods' saved_methods: charged without the payment page;
+    # gateway_type and payment_method are then ignored and expected_price is required
+    saved_method_id: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
     recurring_consent: bool = False
     recurring_terms_id: Optional[str] = Field(default=None, pattern=RECURRING_TERMS_ID_PATTERN)
 

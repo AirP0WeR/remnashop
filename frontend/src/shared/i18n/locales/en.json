@@ -5276,6 +5276,8 @@
     "REMNAWAVE_UNAVAILABLE": "The Remnawave panel is temporarily unavailable.",
     "RENEW_PLAN_MISMATCH": "Renewing to a different plan is a plan change.",
     "REQUEST_INVALID": "Some fields are filled in incorrectly.",
+    "SAVED_CHARGE_IN_PROGRESS": "The previous payment is still being processed. Don’t pay again: wait for its result.",
+    "SAVED_METHOD_DECLINED": "The bank declined the payment. Choose another payment method.",
     "SAVED_METHOD_NOT_AVAILABLE": "This saved card can’t be used for this payment. Choose another payment method.",
     "SESSION_AUDIENCE_MISMATCH": "This session can’t be used here. Sign in again.",
     "SESSION_NOT_FOUND": "Session not found.",

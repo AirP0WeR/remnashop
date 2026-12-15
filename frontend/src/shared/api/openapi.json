@@ -5880,6 +5880,19 @@
             ],
             "title": "Replaces Order Id"
           },
+          "saved_method_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Method Id"
+          },
           "target_subscription_id": {
             "anyOf": [
               {
@@ -8272,6 +8285,8 @@
           "RENEW_PLAN_MISMATCH",
           "REQUEST_INVALID",
           "REVIEW_ACCOUNT_RESTRICTED",
+          "SAVED_CHARGE_IN_PROGRESS",
+          "SAVED_METHOD_DECLINED",
           "SAVED_METHOD_NOT_AVAILABLE",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",

@@ -59,6 +59,7 @@ class FakeYooKassa:
         self.keys: dict[str, str] = {}
         self.references: dict[str, str] = {}
         self.status = "succeeded"
+        self.amount = "500.00"
         self.lose_response = False
         self.reject = False
         self.reject_code = 400
@@ -92,7 +93,7 @@ class FakeYooKassa:
                 "id": payment_id,
                 "status": self.status,
                 "paid": self.status == "succeeded",
-                "amount": {"value": "500.00", "currency": "RUB"},
+                "amount": {"value": self.amount, "currency": "RUB"},
                 "metadata": {"order_ref": self.references[payment_id]},
                 "payment_method": {
                     "id": "method-token",
