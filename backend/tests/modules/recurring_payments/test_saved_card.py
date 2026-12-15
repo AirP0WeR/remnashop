@@ -6,8 +6,15 @@ import pytest
 from sqlalchemy import update
 
 from app.core.db.models import RecurringPayment, Subscription, Transaction
-from app.core.enums import PaymentMethodKind, TransactionStatus
+from app.core.enums import (
+    PaymentGatewayType,
+    PaymentMethodKind,
+    PurchaseChannel,
+    TransactionStatus,
+)
 from app.core.utils.time import datetime_now
+from app.modules.recurring_payments.dto import SetRecurringPaymentDto
+from app.modules.recurring_payments.policy import ConsentChannel
 from app.modules.saved_methods import CardLabelDto, SavedMethodRepository
 from app.modules.transactions.fulfillment import settle_verified_payment
 from app.modules.transactions.gateways.base import ProviderPayment
@@ -204,3 +211,55 @@ async def test_a_second_subscription_renews_with_the_same_card(
 
     tokens = [json.loads(post.content)["payment_method_id"] for post in case.provider.posts]
     assert tokens == ["method-token", "method-token"]
+
+
+async def _one_tap_shop(case, uow, value: str = "true") -> None:
+    async with uow:
+        await case.gateways.update_settings(PaymentGatewayType.YOOKASSA, {"one_tap_enabled": value})
+
+
+@pytest.mark.parametrize("enabled", ["true", "false"])
+async def test_switching_on_auto_renewal_allows_one_tap_where_the_terms_said_so(
+    case, session, uow, enabled
+) -> None:
+    await _one_tap_shop(case, uow, enabled)
+    off = SetRecurringPaymentDto(
+        subscription_id=case.subscription.id, enabled=False, channel=PurchaseChannel.BOT
+    )
+    await case.set_state(case.user, off)
+    state = await case.get_state(case.user, case.subscription.id)
+
+    await case.set_state(case.user, replace(off, enabled=True, terms_id=state.terms.terms_id))
+
+    card_id = (await case.repository.get(case.subscription.id)).saved_method_id
+    card = await SavedMethodRepository(session).find(card_id)
+    assert state.terms.one_tap is (enabled == "true")
+    assert card.one_tap is (enabled == "true")
+
+
+@pytest.mark.parametrize("revoked", [False, True])
+async def test_a_fulfilled_consent_allows_one_tap_unless_withdrawn(
+    case, transaction_repository, session, uow, revoked
+) -> None:
+    order = await paid_order_with_consent(case, transaction_repository, uow, one_tap=True)
+    async with uow:
+        if revoked:
+            await case.repository.revoke_consent_id(
+                order.recurring_consent_id, channel=ConsentChannel.CABINET
+            )
+        await fulfil(session, order.id, case.subscription.id)
+
+    paid = await transaction_repository.get_by_id(order.id)
+    card = await SavedMethodRepository(session).find(paid.saved_method_id)
+    assert card.one_tap is not revoked
+
+
+async def test_a_consent_without_the_card_line_opens_no_one_tap(
+    case, transaction_repository, session, uow
+) -> None:
+    order = await paid_order_with_consent(case, transaction_repository, uow)
+    async with uow:
+        await fulfil(session, order.id, case.subscription.id)
+
+    paid = await transaction_repository.get_by_id(order.id)
+    assert (await SavedMethodRepository(session).find(paid.saved_method_id)).one_tap is False

@@ -16,6 +16,7 @@ from app.modules.transactions.api.schemas import (
     PaymentMethodListResponse,
     PaymentMethodResponse,
     QuoteCheckoutRequest,
+    SavedMethodOfferResponse,
 )
 from app.modules.transactions.dto import (
     CreateCheckoutDto,
@@ -27,6 +28,7 @@ from app.modules.transactions.usecases import (
     CreateCheckoutUseCase,
     GetOwnTransactionUseCase,
     JoinPaymentWaitlistUseCase,
+    ListCheckoutSavedMethodsUseCase,
     ListOwnTransactionsUseCase,
     ListPaymentMethodsUseCase,
     QuoteCheckoutUseCase,
@@ -119,16 +121,22 @@ async def quote_checkout(
 @inject
 async def list_checkout_methods(
     use_case: FromDishka[ListPaymentMethodsUseCase],
+    saved_methods_use_case: FromDishka[ListCheckoutSavedMethodsUseCase],
     actor: UserDto = Depends(get_current_user),
     auth: AuthContext = Depends(get_auth_context),
     split_methods: bool = False,
 ) -> PaymentMethodListResponse:
-    methods = await use_case(
-        actor,
-        ListPaymentMethodsDto(in_telegram=auth.telegram_mini_app, split_methods=split_methods),
-    )
+    query = ListPaymentMethodsDto(in_telegram=auth.telegram_mini_app, split_methods=split_methods)
+    methods = await use_case(actor, query)
+    saved_methods = await saved_methods_use_case(actor, query)
     items = [PaymentMethodResponse.model_validate(m, from_attributes=True) for m in methods]
-    return PaymentMethodListResponse(items=items, total=len(items))
+    return PaymentMethodListResponse(
+        items=items,
+        total=len(items),
+        saved_methods=[
+            SavedMethodOfferResponse.model_validate(m, from_attributes=True) for m in saved_methods
+        ],
+    )
 
 
 @router.post("/checkout/waitlist", status_code=status.HTTP_204_NO_CONTENT)

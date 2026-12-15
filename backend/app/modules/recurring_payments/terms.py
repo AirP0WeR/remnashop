@@ -79,6 +79,7 @@ async def build_recurring_terms(
             "retry_minutes": policy.retry_minutes,
             "overdue_hours": policy.max_overdue_hours,
             "retention_days": METHOD_RETENTION_DAYS,
+            "one_tap": "yes" if policy.one_tap else "no",
         },
     )
     terms = RecurringTerms(
@@ -94,6 +95,7 @@ async def build_recurring_terms(
         duration_days=duration_days,
         method_markup_percent=method_markup_percent,
         gateway_min_amount=gateway_min_amount,
+        one_tap=policy.one_tap,
         lead_minutes=lead_minutes,
         retry_minutes=policy.retry_minutes,
         max_overdue_hours=policy.max_overdue_hours,

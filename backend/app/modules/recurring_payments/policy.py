@@ -4,7 +4,7 @@ from enum import StrEnum, auto
 from typing import Any, Callable, Final, Mapping, Optional, Protocol, TypeVar
 
 from app.core.enums import UpperStrEnum
-from app.modules.gateways import recurring_timing
+from app.modules.gateways import recurring_timing, yookassa_one_tap_enabled
 
 SAFE_REPOST_WINDOW: Final[timedelta] = timedelta(hours=23)
 RETRY_OFFSETS_HOURS: Final[tuple[int, ...]] = (1, 3, 6, 12, 24, 36, 48, 72)
@@ -24,6 +24,8 @@ class RecurringPolicy:
     retry_minutes: int
     max_overdue_hours: int
     notice_lead_minutes: int
+    # the consent also covers purchases the customer starts with the saved card
+    one_tap: bool
 
 
 def recurring_policy(settings: Mapping[str, Any]) -> RecurringPolicy:
@@ -35,6 +37,7 @@ def recurring_policy(settings: Mapping[str, Any]) -> RecurringPolicy:
         retry_minutes=value("recurring_retry_minutes"),
         max_overdue_hours=value("recurring_max_overdue_hours"),
         notice_lead_minutes=value("recurring_notice_lead_hours") * 60,
+        one_tap=yookassa_one_tap_enabled(settings),
     )
 
 

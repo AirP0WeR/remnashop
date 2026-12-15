@@ -274,6 +274,7 @@ async def paid_order_with_consent(
     consent=True,
     saved=True,
     plan=None,
+    one_tap=False,
 ):
     snapshot = plan or case.source.plan_snapshot
     consent_id = None
@@ -282,7 +283,9 @@ async def paid_order_with_consent(
             consent_id = await case.repository.record_consent(
                 await build_recurring_terms(
                     texts=ShippedRecurringTermsTexts(),
-                    policy=recurring_policy({}),
+                    policy=recurring_policy(
+                        {"payment_mode": "both", "one_tap_enabled": str(one_tap).lower()}
+                    ),
                     user_id=case.user.id,
                     plan_id=snapshot.plan_id,
                     target_subscription_id=case.subscription.id,

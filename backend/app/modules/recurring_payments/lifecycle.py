@@ -124,6 +124,13 @@ class RecurringLifecycle:
             now=now,
         )
         await self._commit(before, after)
+        if enabled:
+            await self._allow_one_tap(consent_id, after.saved_method_id)
+
+    async def _allow_one_tap(self, consent_id: Optional[int], method_id: Optional[int]) -> None:
+        terms = await self._repository.consent_terms(consent_id)
+        if method_id is not None and terms is not None and terms.one_tap:
+            await self._saved_methods.allow_one_tap(method_id)
 
     async def revoke_consent(
         self,
@@ -413,6 +420,7 @@ class RecurringLifecycle:
         if order.is_recurring:
             await self._on_recurring_fulfilled(order, subscription_id, now)
             return
+        await self._allow_one_tap(order.recurring_consent_id, order.saved_method_id)
         await self.retire_pending(subscription_id)
         previous = (
             await self._repository.get(order.target_subscription_id)

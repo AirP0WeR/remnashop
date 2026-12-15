@@ -277,6 +277,24 @@ class PaymentMethodResponse(ResponseModel):
     is_recommended: bool = False
 
 
+class SavedMethodOfferResponse(ResponseModel):
+    saved_method_id: int
+    gateway_type: PaymentGatewayType
+    currency: Currency
+    kind: Optional[PaymentMethodKind]
+    last4: Optional[str]
+    expiry_month: Optional[int]
+    expiry_year: Optional[int]
+    # quote the price with this method; null: the gateway's own page
+    payment_method: Optional[PaymentMethodKind]
+    requires_email: bool
+    asks_email: bool
+    recurring_available: bool
+    recurring_required: bool
+
+
 class PaymentMethodListResponse(ResponseModel):
     items: list[PaymentMethodResponse]
     total: int
+    # cards charged without the payment page; empty unless the shop allows it
+    saved_methods: list[SavedMethodOfferResponse]

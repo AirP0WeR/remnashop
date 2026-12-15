@@ -34,6 +34,8 @@ class RecurringTerms(BaseModel):
     method_markup_percent: Decimal = ZERO_AMOUNT
     # the gateway's minimum payment the customer agreed to; later changes to it don't apply
     gateway_min_amount: Optional[Decimal] = None
+    # the text said the card is saved for later purchases
+    one_tap: bool = False
     lead_minutes: int
     retry_minutes: int
     retry_offsets_hours: tuple[int, ...]

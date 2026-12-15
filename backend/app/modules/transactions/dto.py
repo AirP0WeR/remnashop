@@ -87,6 +87,23 @@ class PaymentMethodDto:
     is_recommended: bool = False
 
 
+@dataclass(frozen=True, kw_only=True)
+class SavedMethodOfferDto:
+    saved_method_id: int
+    gateway_type: PaymentGatewayType
+    currency: Currency
+    kind: Optional[PaymentMethodKind]
+    last4: Optional[str]
+    expiry_month: Optional[int]
+    expiry_year: Optional[int]
+    # the method whose markup applies; None: the gateway's own
+    payment_method: Optional[PaymentMethodKind]
+    requires_email: bool
+    asks_email: bool
+    recurring_available: bool
+    recurring_required: bool
+
+
 class TransactionDto(BaseDto, TimestampMixin):
     user_id: int
     plan_id: Optional[int]
