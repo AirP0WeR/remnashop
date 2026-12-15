@@ -372,9 +372,39 @@ class TransactionRepository:
             select(Transaction).where(
                 Transaction.status == TransactionStatus.PENDING,
                 Transaction.expires_at <= cutoff,
+                # followed by its own sweep: a charge may have gone through
+                Transaction.saved_charge_at.is_(None),
             )
         )
         return [self._to_dto(row) for row in rows.all()]
+
+    async def list_open_saved_charges(
+        self, sent_before: datetime, limit: int
+    ) -> list[TransactionDto]:
+        rows = await self.session.scalars(
+            select(Transaction)
+            .where(
+                Transaction.status == TransactionStatus.PENDING,
+                Transaction.saved_charge_at <= sent_before,
+            )
+            .order_by(Transaction.saved_charge_at)
+            .limit(limit)
+        )
+        return [self._to_dto(row) for row in rows.all()]
+
+    async def has_open_saved_charge(self, user_id: int) -> bool:
+        return (
+            await self.session.scalar(
+                select(Transaction.id)
+                .where(
+                    Transaction.user_id == user_id,
+                    Transaction.status == TransactionStatus.PENDING,
+                    Transaction.saved_charge_at.is_not(None),
+                )
+                .limit(1)
+            )
+            is not None
+        )
 
     async def cancel_expired_pending(
         self, cutoff: datetime, ids: list[int]

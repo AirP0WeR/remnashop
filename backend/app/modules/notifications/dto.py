@@ -92,6 +92,7 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
             "TransactionPartiallyRefundedEvent",
             "TransactionFulfilledManuallyEvent",
             "PaidOrderNotFulfilledEvent",
+            "SavedChargeUnknownEvent",
             "RecurringPaymentPausedEvent",
             "RecurringPaymentExhaustedEvent",
             "SubscriptionChangedEvent",

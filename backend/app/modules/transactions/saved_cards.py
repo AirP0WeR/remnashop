@@ -1,8 +1,22 @@
+from typing import Final, Optional
+
 from app.core.enums import PaymentGatewayType
 from app.modules.saved_methods import CreateSavedMethodDto, SavedMethodRepository
 from app.modules.transactions.dto import TransactionDto
 from app.modules.transactions.gateways.base import ProviderPayment
 from app.modules.transactions.repository import TransactionRepository
+
+# YooKassa's cancellation reasons after which this card can't pay again
+_UNUSABLE_REASONS: Final[frozenset[str]] = frozenset(
+    {"permission_revoked", "card_expired", "payment_method_restricted"}
+)
+
+
+async def withdraw_unusable_card(
+    order: TransactionDto, reason: Optional[str], *, saved_methods: SavedMethodRepository
+) -> None:
+    if order.saved_method_id is not None and reason in _UNUSABLE_REASONS:
+        await saved_methods.disallow_one_tap(order.saved_method_id)
 
 
 async def remember_saved_card(
@@ -24,6 +38,8 @@ async def remember_saved_card(
         or not payment.payment_method_shop_id
         or order.recurring_consent_id is None
         or order.is_recurring
+        # charged to a card the customer removed since: it must not come back
+        or order.saved_charge_at is not None
         or order.is_test
         or order.gateway_type is not PaymentGatewayType.YOOKASSA
     ):

@@ -75,6 +75,9 @@ ntf-transaction-fulfilled-manually = { $actor } issued order #{ $order_id } for 
 ntf-paid-order-not-fulfilled = Order #{ $order_id }: { $money } via { $gateway_type } is paid, but no subscription was issued yet; check it.
     .title = Paid order not issued!
     .emoji = ⚠️
+ntf-saved-charge-unknown = Order #{ $order_id }: YooKassa never confirmed the { $money } charge to a saved card. Check the payment in your YooKassa account: the money may have been taken.
+    .title = Charge outcome unknown!
+    .emoji = ⚠️
 ntf-broadcast-completed = Broadcast #{ $broadcast_id } finished: { $sent } delivered, { $failed } failed, { $blocked } blocked the bot.
     .title = Broadcast finished!
 ntf-daily-report = { $new_users } new users, { $new_payers } new payers, revenue { $revenue_money }.
@@ -720,4 +723,4 @@ recurring-terms-text =
     - After a bank decline: retries at { $retry_hours } hours from the first failure
     - After a provider error: retries every { $retry_minutes } min., until { $overdue_hours } hours after expiry
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
-recurring-terms-saved-card = - The payment method is saved to your account: you can pay for other purchases with it in one tap, without the payment page. Remove it at any time
+recurring-terms-saved-card = - The card is saved to your account: you can pay for purchases with it without entering its details, and you confirm every payment yourself. Remove the card at any time

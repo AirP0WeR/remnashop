@@ -70,7 +70,12 @@ _PAYMENT_MODE: Final[str] = "full_payment"
 def _build_receipt(
     order: TransactionDto, text: PaymentTextDto, settings: YooKassaSettings
 ) -> Optional[dict[str, object]]:
-    vat_code = order.yookassa_receipt_vat_code if order.is_recurring else settings.vat_code
+    # a repeated request must carry the body its key was first sent with
+    vat_code = (
+        order.yookassa_receipt_vat_code
+        if order.is_recurring or order.saved_charge_at is not None
+        else settings.vat_code
+    )
     if not order.customer_email or vat_code is None:
         return None
     item: dict[str, object] = {
@@ -279,13 +284,24 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
         data = await self._post_payment(order, body)
         return PaymentIntent(confirmation_url=None, provider_payment_id=str(data["id"]))
 
-    async def _post_payment(self, order: TransactionDto, body: dict[str, object]) -> dict[str, Any]:
+    async def charge_saved_method(
+        self, order: TransactionDto, text: PaymentTextDto, provider_method_id: str
+    ) -> PaymentIntent:
+        body = self._payment_body(order, text)
+        body["payment_method_id"] = provider_method_id
+        data = await self._post_payment(order, body, timeout=PROVIDER_API_TIMEOUT_S)
+        return PaymentIntent(confirmation_url=None, provider_payment_id=str(data["id"]))
+
+    async def _post_payment(
+        self, order: TransactionDto, body: dict[str, object], timeout: Optional[float] = None
+    ) -> dict[str, Any]:
         data = await self._request(
             "POST",
             "/payments",
             order.gateway_account,
             body=body,
             headers={"Idempotence-Key": order.idempotency_key},
+            timeout=timeout,
         )
         if not isinstance(data, dict) or not isinstance(data.get("id"), str) or not data["id"]:
             raise PaymentGatewayError("YooKassa returned no payment ID")

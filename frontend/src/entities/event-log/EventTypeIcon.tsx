@@ -245,6 +245,7 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   DailyReportEvent: ChartColumn,
   LegalDocumentChangedEvent: FileText,
   PaidOrderNotFulfilledEvent: PackageX,
+  SavedChargeUnknownEvent: TriangleAlert,
   PanelSyncStartedEvent: RefreshCcw,
   PanelSyncCompletedEvent: RefreshCcw,
   SubscriptionConfigSyncedEvent: RefreshCcw,
