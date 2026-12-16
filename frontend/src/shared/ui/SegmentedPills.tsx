@@ -1,3 +1,4 @@
+import { useHorizontalWheelScroll } from "@shared/lib/use-horizontal-wheel-scroll";
 import { ActivePill } from "@shared/ui/ActivePill";
 import { TAB_HOVER_CLASS } from "@shared/ui/classes";
 
@@ -28,6 +29,8 @@ export function SegmentedPills<T extends string | number>({
   panel?: boolean;
   disabled?: boolean;
 }) {
+  const wheelRef = useHorizontalWheelScroll<HTMLDivElement>();
+
   return (
     <div
       className={`flex max-w-full shrink-0 rounded-full ${
@@ -37,7 +40,7 @@ export function SegmentedPills<T extends string | number>({
       } ${stretch ? "w-full" : ""} ${disabled ? "opacity-50" : ""}`}
     >
       {/* scrolls inside the padding, so overflowing labels clip on the inner radius */}
-      <div className="no-scrollbar relative isolate flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-full">
+      <div ref={wheelRef} className="no-scrollbar relative isolate flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-full">
         <ActivePill
           activeIndex={options.findIndex((option) => option.value === value)}
         />

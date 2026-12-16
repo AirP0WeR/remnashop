@@ -29,6 +29,7 @@ import { toast } from "@shared/lib/toast";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { localeLabel } from "@shared/i18n/locale-label";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { useHorizontalWheelScroll } from "@shared/lib/use-horizontal-wheel-scroll";
 import { Spinner } from "@shared/ui/Spinner";
 import { Section } from "@shared/ui/glass/Section";
 import { Pressable } from "@shared/ui/Pressable";
@@ -68,6 +69,7 @@ const isButtonLabelKey = (key: string) => key.startsWith("btn-") && !isIconTextK
 export function TranslationsEditorForm() {
   const { t, i18n } = useTranslation();
   const underlineId = useId();
+  const wheelRef = useHorizontalWheelScroll<HTMLDivElement>();
   const [windowsState] = useAsyncResource(listWindows);
   const [localesState, , setLocalesState] = useAsyncResource(listActiveLocales);
   const [entriesState, reloadEntries, setEntriesData] = useAsyncResource(listTranslations);
@@ -293,7 +295,7 @@ export function TranslationsEditorForm() {
                 )}
               </div>
             </div>
-            <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-white/[0.08] px-1">
+            <div ref={wheelRef} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-white/[0.08] px-1">
               {groups.map((item) => {
                 const isActive = item === group;
                 return (
