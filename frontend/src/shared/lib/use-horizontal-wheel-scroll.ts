@@ -17,10 +17,17 @@ export function useHorizontalWheelScroll<T extends HTMLElement>() {
     if (!el) return;
 
     const onWheel = (event: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return;
-      event.preventDefault();
+      const maxLeft = el.scrollWidth - el.clientWidth;
+      if (maxLeft <= 0) return;
       // a sideways trackpad swipe comes as deltaX, a plain wheel as deltaY
-      el.scrollLeft += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      const delta = isSideways ? event.deltaX : event.deltaY;
+      // at the edge a plain wheel goes on to the page; a sideways swipe doesn't, Safari would navigate back.
+      // 1px: scrollLeft is fractional on scaled displays
+      const isAtEdge = delta < 0 ? el.scrollLeft <= 0 : el.scrollLeft >= maxLeft - 1;
+      if (isAtEdge && !isSideways) return;
+      event.preventDefault();
+      el.scrollLeft += delta;
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
