@@ -20,7 +20,7 @@ def _expired() -> AuthenticationError:
 
 
 class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDto, UserDto]):
-    """The cabinet tab that asked polls here; once the bot is answered, the link is made."""
+    """The tab that asked polls here; once the bot is answered, the link is made."""
 
     required_permission = Permission.PUBLIC
 
@@ -39,7 +39,7 @@ class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDt
     async def _execute(self, user: UserDto, data: CheckTelegramLinkDto) -> TelegramLinkCheckDto:
         async with self._uow:
             cabinet = await self._settings_repository.get_cabinet_auth_settings()
-        if not cabinet.telegram_enabled:
+        if not cabinet.telegram_enabled and not user.is_privileged:
             raise AuthenticationError(
                 "Telegram sign-in is disabled", code=ErrorCode.CABINET_TELEGRAM_DISABLED
             )

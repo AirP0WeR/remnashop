@@ -742,6 +742,7 @@ ntf-cabinet-link =
     .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
     .confirm-title = 🔗 Link request
     .confirm = Someone wants to link this Telegram to a cabinet account. If it's you, tap “Link”.
+    .confirm-staff = Someone wants to link this Telegram to a dashboard account. If it's you, tap “Link”.
     .confirm-merge = Someone wants to link this Telegram to a cabinet account, merging your bot profile into it. If it's you, tap “Link”.
     .account = Account
     .confirm-footer = If you didn't ask to link, tap “Cancel”.

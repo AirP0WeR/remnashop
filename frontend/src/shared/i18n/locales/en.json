@@ -2400,7 +2400,7 @@
     },
     "oauthAccounts": {
       "title": "Sign-in methods",
-      "description": "Sign in without a password — using a linked account or a passkey",
+      "description": "Accounts you use to sign in to the dashboard and the cabinet",
       "github": "GitHub",
       "telegram": "Telegram",
       "oidcFallback": "SSO",
@@ -2412,7 +2412,35 @@
       "google": "Google",
       "yandex": "Yandex",
       "disconnectTelegramTitle": "Disconnect Telegram",
-      "disconnectTelegramWarning": "This also unlinks your Telegram from the bot: your bot account will no longer be tied to this profile."
+      "disconnectTelegramWarning": "This also unlinks your Telegram from the bot: your bot account will no longer be tied to this profile.",
+      "email": "Email",
+      "emailNotConnected": "Not connected",
+      "telegramPurpose": "Not connected, needed for the bot and notifications",
+      "dashboardGroup": "Dashboard",
+      "dashboardGroupHint": "Sign you in to this dashboard",
+      "cabinetGroup": "Cabinet and bot",
+      "cabinetGroupHint": "Don't sign you in to this dashboard",
+      "taken": "This sign-in method is already linked to another account.",
+      "takenHint": "To move it, open that account in “Users” and merge it with yours.",
+      "linkTelegram": {
+        "title": "Connect Telegram",
+        "text": "Open the bot and confirm the link. This window closes once you answer.",
+        "waiting": "Waiting for your answer in the bot…",
+        "openBot": "Open the bot",
+        "retry": "Try again"
+      },
+      "linkEmail": {
+        "title": "Connect email",
+        "address": "Email address",
+        "addressHint": "We'll send a confirmation code to it",
+        "send": "Send code",
+        "sent": "We sent a code to {{email}}. If it isn't there, check your spam folder.",
+        "code": "Code from the email",
+        "confirm": "Confirm",
+        "change": "Another address",
+        "resend": "Send again",
+        "resendIn": "Send again in {{seconds}} s"
+      }
     },
     "passkeys": {
       "title": "Passkeys",

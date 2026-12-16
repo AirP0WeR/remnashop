@@ -96,24 +96,23 @@ async def on_start_webauth(
     if message.from_user is None:
         return
     runner = _runner(i18n, user, message.from_user)
-    if not config.cabinet.url:
-        logger.warning("Bot sign-in link requested, but CABINET_DOMAIN is not set")
-        await answer_notice(message, runner.get("ntf-cabinet-login.unavailable"))
-        return
     start = (message.text or "").split(maxsplit=1)[-1].removeprefix(WEBAUTH_START_PREFIX)
     request = await describe_link.execute(start)
     if request is not None:
         # confirmed here, finished in the cabinet tab that asked: whichever browser
         # Telegram would open a link in plays no part
-        merge = user is not None and user.id != request.user_id
+        if request.is_staff:
+            text = "ntf-cabinet-link.confirm-staff"
+        elif user is not None and user.id != request.user_id:
+            text = "ntf-cabinet-link.confirm-merge"
+        else:
+            text = "ntf-cabinet-link.confirm"
         await _ask(
             message,
             runner,
             telegram_card(
                 runner.get("ntf-cabinet-link.confirm-title"),
-                runner.get(
-                    "ntf-cabinet-link.confirm-merge" if merge else "ntf-cabinet-link.confirm"
-                ),
+                runner.get(text),
                 emoji="",
                 blocks=[
                     ("", "", [(runner.get("ntf-cabinet-link.account"), request.account, False)])
@@ -124,6 +123,10 @@ async def on_start_webauth(
             (TELEGRAM_LINK_CONFIRM_PREFIX, TELEGRAM_LINK_DECLINE_PREFIX),
             start,
         )
+        return
+    if not config.cabinet.url:
+        logger.warning("Bot sign-in link requested, but CABINET_DOMAIN is not set")
+        await answer_notice(message, runner.get("ntf-cabinet-login.unavailable"))
         return
     signin = await describe_signin.execute(start)
     if signin is not None:

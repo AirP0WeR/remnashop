@@ -5855,6 +5855,25 @@ export interface components {
             /** Top Referrers */
             top_referrers: components["schemas"]["TopReferrerResponse"][];
         };
+        /** StaffIdentitiesResponse */
+        StaffIdentitiesResponse: {
+            /** Cabinet Profile Url */
+            cabinet_profile_url: string | null;
+            /** Items */
+            items: components["schemas"]["StaffIdentityResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** StaffIdentityResponse */
+        StaffIdentityResponse: {
+            /** Can Connect */
+            can_connect: boolean;
+            kind: components["schemas"]["IdentityKind"];
+            /** Label */
+            label: string | null;
+            /** Linked */
+            linked: boolean;
+        };
         /** StartS3RestoreRequest */
         StartS3RestoreRequest: {
             /** Etag */

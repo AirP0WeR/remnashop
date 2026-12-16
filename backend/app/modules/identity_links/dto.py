@@ -53,6 +53,22 @@ class IdentityDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class StaffIdentityDto:
+    kind: IdentityKind
+    linked: bool
+    label: Optional[str]
+    # set up, so an unlinked one can be linked now
+    can_connect: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class StaffIdentitiesDto:
+    items: list[StaffIdentityDto]
+    # Google and Yandex are linked there: their redirect goes to the cabinet's domain
+    cabinet_profile_url: Optional[str]
+
+
+@dataclass(frozen=True, kw_only=True)
 class MergePreviewDto:
     subscriptions: int
     transactions: int
@@ -78,6 +94,11 @@ class MergeTicketDto:
 @dataclass(frozen=True, kw_only=True)
 class UnlinkIdentityDto:
     kind: IdentityKind
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnlinkOwnEmailDto:
     client_ip: str
 
 
@@ -118,6 +139,8 @@ class TelegramLinkRequestDto:
 
     user_id: int
     account: str
+    # asked from the dashboard: a taken Telegram is refused there, never merged
+    is_staff: bool
 
 
 @dataclass(frozen=True, kw_only=True)

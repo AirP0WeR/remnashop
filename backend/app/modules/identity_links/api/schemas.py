@@ -30,6 +30,19 @@ class IdentitiesResponse(ResponseModel):
     total: int
 
 
+class StaffIdentityResponse(ResponseModel):
+    kind: IdentityKind
+    linked: bool
+    label: Optional[str]
+    can_connect: bool
+
+
+class StaffIdentitiesResponse(ResponseModel):
+    items: list[StaffIdentityResponse]
+    total: int
+    cabinet_profile_url: Optional[str]
+
+
 class MergeRequest(BaseModel):
     merge_token: str = Field(min_length=1, max_length=128)
 

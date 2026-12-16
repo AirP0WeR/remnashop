@@ -15,5 +15,8 @@ class RequestTelegramLinkUseCase(UseCase[RequestTelegramLinkDto, DeeplinkTicketD
 
     async def _execute(self, user: UserDto, data: RequestTelegramLinkDto) -> DeeplinkTicketDto:
         return await self._request_deeplink_use_case.execute(
-            InviteCodesDto(), link_user_id=user.id, confirm_in_bot=data.confirm_in_bot
+            InviteCodesDto(),
+            link_user_id=user.id,
+            confirm_in_bot=data.confirm_in_bot,
+            for_staff=user.is_privileged,
         )

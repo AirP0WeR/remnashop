@@ -15,7 +15,7 @@ from app.api.errors import error_responses, status_for
 from app.core.config import AppConfig
 from app.core.constants import API_V1, TIME_1M
 from app.core.enums import OAuthProvider, SessionAudience
-from app.core.exceptions import AppError, AuthenticationError, ValidationError
+from app.core.exceptions import AppError
 from app.core.utils.http import resolve_client_ip
 from app.modules.auth import (
     OAUTH_BINDING_COOKIE,
@@ -27,6 +27,7 @@ from app.modules.cabinet_auth import (
     EMAIL_VERIFY_FAILURES,
     OAUTH_CALLBACK_FAILURES,
 )
+from app.modules.identity_links.api.errors import as_input_error
 from app.modules.identity_links.api.schemas import (
     IdentitiesResponse,
     IdentityResponse,
@@ -71,14 +72,6 @@ from app.modules.users import CurrentUserResponse, UserDto, to_current_user_resp
 _OAUTH_BINDING_PATH: Final[str] = f"{API_V1}/users/me/identities/oauth"
 
 router = APIRouter(prefix="/users/me", tags=["identities"])
-
-
-def _as_input_error(error: AppError) -> AppError:
-    # the session is live here: a 401 would make the cabinet refresh, replay a
-    # spent code or state, then sign the customer out
-    if isinstance(error, AuthenticationError):
-        return ValidationError(str(error), code=error.code)
-    return error
 
 
 @router.get("/identities", response_model=IdentitiesResponse, responses=error_responses(403))
@@ -145,7 +138,7 @@ async def request_link_email_code(
     try:
         await use_case(user, RequestLinkEmailCodeDto(email=body.email, locale=body.locale))
     except AppError as error:
-        raise _as_input_error(error) from error
+        raise as_input_error(error) from error
 
 
 @router.post(
@@ -173,7 +166,7 @@ async def verify_link_email_code(
     except AppError as error:
         if error.code in EMAIL_VERIFY_FAILURES:
             await guard.record_failure()
-        raise _as_input_error(error) from error
+        raise as_input_error(error) from error
     return LinkResultResponse.model_validate(result, from_attributes=True)
 
 
@@ -197,7 +190,7 @@ async def request_telegram_link(
             RequestTelegramLinkDto(confirm_in_bot=body is not None and body.confirm_in_bot),
         )
     except AppError as error:
-        raise _as_input_error(error) from error
+        raise as_input_error(error) from error
     return LinkDeeplinkResponse.model_validate(ticket, from_attributes=True)
 
 
@@ -226,7 +219,7 @@ async def check_telegram_link(
     except AppError as error:
         if error.code in BOT_SIGNIN_FAILURES:
             await guard.record_failure()
-        raise _as_input_error(error) from error
+        raise as_input_error(error) from error
     return LinkTelegramCheckResponse.model_validate(result, from_attributes=True)
 
 
@@ -257,7 +250,7 @@ async def telegram_link_signin(
     except AppError as error:
         if error.code in BOT_SIGNIN_FAILURES:
             await guard.record_failure()
-        raise _as_input_error(error) from error
+        raise as_input_error(error) from error
     return LinkResultResponse.model_validate(result, from_attributes=True)
 
 
@@ -280,7 +273,7 @@ async def oauth_link_authorize(
     try:
         url, binding = await use_case(user, provider)
     except AppError as error:
-        raise _as_input_error(error) from error
+        raise as_input_error(error) from error
     set_oauth_binding_cookie(
         response, binding, config.secure_cookies, SessionAudience.CABINET, _OAUTH_BINDING_PATH
     )
@@ -322,7 +315,7 @@ async def oauth_link_callback(
         if error.code in OAUTH_CALLBACK_FAILURES:
             await guard.record_failure()
         # the state is single-use, so the binding is dead on any failure
-        error = _as_input_error(error)
+        error = as_input_error(error)
         error_response = JSONResponse(
             status_code=status_for(error), content={"detail": str(error), "code": error.code.value}
         )

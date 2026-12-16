@@ -267,7 +267,9 @@ async def test_confirm_link_start_asks_in_the_bot(
     store = DeeplinkStore(redis)
     start = await store.create(InviteCodesDto(), link_user_id=42, confirm_in_bot=True)
     message = _Message(f"/start webauth_{start}")
-    describe = _Describe(TelegramLinkRequestDto(user_id=42, account="m***@gmail.com"))
+    describe = _Describe(
+        TelegramLinkRequestDto(user_id=42, account="m***@gmail.com", is_staff=False)
+    )
 
     await on_start_webauth(
         message,
@@ -289,6 +291,28 @@ async def test_confirm_link_start_asks_in_the_bot(
     assert len(confirm.callback_data.encode()) <= 64
     # nothing is spent until the Telegram account answers
     assert await store.peek(start) is not None
+
+
+@pytest.mark.parametrize("user", [None, _USER])
+async def test_staff_link_start_needs_no_cabinet_and_promises_no_merge(
+    redis: Redis, config: AppConfig, monkeypatch: Any, user: Any
+) -> None:
+    monkeypatch.setattr(config.cabinet, "domain", None)
+    store = DeeplinkStore(redis)
+    start = await store.create(InviteCodesDto(), link_user_id=42, confirm_in_bot=True)
+    message = _Message(f"/start webauth_{start}")
+
+    await on_start_webauth(
+        message,
+        IssueBotSignInLinkUseCase(store, config),
+        _Hub(),
+        user,
+        config=config,
+        describe_link=_Describe(TelegramLinkRequestDto(user_id=42, account="boss", is_staff=True)),
+        describe_signin=_NO_SIGNIN,
+    )  # type: ignore[arg-type]
+
+    assert "ntf-cabinet-link.confirm-staff" in message.sent[0]["text"]
 
 
 class _Callback:

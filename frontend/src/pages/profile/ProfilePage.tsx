@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -25,6 +26,8 @@ export function ProfilePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const state = useCurrentUser();
+  // the notification channels depend on a linked Telegram: they load again
+  const [telegramVersion, setTelegramVersion] = useState(0);
 
   const handleLogout = async () => {
     await disablePushOnSignOut();
@@ -66,8 +69,8 @@ export function ProfilePage() {
               )}
             </section>
 
-            <ConnectedAccountsForm />
-            <NotificationChannelsForm />
+            <ConnectedAccountsForm onTelegramChange={() => setTelegramVersion((version) => version + 1)} />
+            <NotificationChannelsForm key={telegramVersion} />
             <SecurityForm />
             <SessionsForm />
           </div>
