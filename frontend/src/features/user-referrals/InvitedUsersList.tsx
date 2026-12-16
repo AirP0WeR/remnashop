@@ -35,7 +35,8 @@ export function InvitedUsersList({ userId }: { userId: number }) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="grid grid-cols-2 items-end gap-2">
+      {/* phone: the level tabs under the search, four don't fit beside it */}
+      <div className="grid grid-cols-1 items-end gap-2 md:grid-cols-2">
         <SearchField
           id={`referral-invited-search-${userId}`}
           placeholder={t("referrals.dialog.searchPlaceholder")}
@@ -87,7 +88,7 @@ export function InvitedUsersPage({
     openUserCard(item.user.id);
   };
 
-  const subtitle = (item: InvitedUser) => (
+  const subtitle = (item: InvitedUser, rewards: string[]) => (
     <span className="flex min-w-0 gap-1">
       {item.via && (
         <>
@@ -98,6 +99,7 @@ export function InvitedUsersPage({
         </>
       )}
       <span className="shrink-0">{formatDate(item.created_at, i18n.language)}</span>
+      {rewards.length > 0 && <span className="truncate md:hidden">· {rewards.join(" · ")}</span>}
     </span>
   );
 
@@ -118,13 +120,14 @@ export function InvitedUsersPage({
                 name={item.user && userName(item.user, t)}
                 id={item.user?.id}
                 unnamed={Boolean(item.user && !item.user.name)}
-                subtitle={subtitle(item)}
+                subtitle={subtitle(item, rewards)}
                 aside={
                   <>
                     <Badge tone={item.level === 1 ? "accent" : "neutral"}>
                       {t("referrals.list.levelBadge", { level: item.level })}
                     </Badge>
-                    <span className="flex w-24 shrink-0 flex-col items-end text-xs leading-tight tabular-nums">
+                    {/* phone: rewards move into the subtitle */}
+                    <span className="flex w-24 shrink-0 flex-col items-end text-xs leading-tight tabular-nums max-md:hidden">
                       {rewards.length === 0 && <span className="text-muted-foreground">{t("common.none")}</span>}
                       {rewards.map((reward) => (
                         <span key={reward} className="max-w-full truncate font-semibold text-foreground">

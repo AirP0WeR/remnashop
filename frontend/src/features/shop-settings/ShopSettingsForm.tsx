@@ -162,6 +162,7 @@ export function ShopSettingsForm() {
               <Row
                 icon={Layers}
                 label={t("settings.shop.maxActiveSubscriptionsLabel")}
+                stackOnPhone
                 hint={t("settings.shop.maxActiveSubscriptionsHint")}
                 description={shown("max") && <span className="text-error">{shown("max")}</span>}
               >
@@ -285,7 +286,13 @@ function ResetRow({
 }: ResetRowProps) {
   const { t } = useTranslation();
   return (
-    <Row icon={icon} label={label} hint={hint} description={error && <span className="text-error">{error}</span>}>
+    <Row
+      icon={icon}
+      label={label}
+      hint={hint}
+      description={error && <span className="text-error">{error}</span>}
+      stackOnPhone
+    >
       <TextWidth text={width}>
         <Input
           size="sm"

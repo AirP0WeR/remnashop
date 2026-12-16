@@ -42,9 +42,18 @@ export function AdLinkUsersList({ adLink }: { adLink: AdLink }) {
             name={user.name || t("users.unnamed")}
             id={user.user_id}
             unnamed={!user.name}
-            subtitle={`${t(`advertising.channel.${user.channel}`)} · ${formatDateTime(user.created_at, i18n.language)}`}
+            subtitle={
+              <>
+                {/* phone: the purchase leads the caption, the name keeps the row's width */}
+                <span className="md:hidden">
+                  {user.has_paid ? t("advertising.stats.hasPaid") : t("advertising.stats.notPaid")}
+                  {" · "}
+                </span>
+                {`${t(`advertising.channel.${user.channel}`)} · ${formatDateTime(user.created_at, i18n.language)}`}
+              </>
+            }
             aside={
-              <Badge tone={user.has_paid ? "success" : "neutral"}>
+              <Badge tone={user.has_paid ? "success" : "neutral"} className="max-md:hidden">
                 {user.has_paid ? t("advertising.stats.hasPaid") : t("advertising.stats.notPaid")}
               </Badge>
             }

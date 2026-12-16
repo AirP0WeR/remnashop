@@ -65,13 +65,15 @@ export function ApiTokensForm() {
       icon={KeyRound}
       title={t("apiTokens.title")}
       description={t("apiTokens.description")}
+      asideFullOnPhone
       aside={
         <>
-          <Button variant="glass" icon={BookOpen} onClick={() => void openDocs()}>
+          {/* phone: both on one full-width line */}
+          <Button variant="glass" icon={BookOpen} onClick={() => void openDocs()} className="max-md:flex-auto">
             {t("apiTokens.docs")}
           </Button>
           {!(state.kind === "ready" && state.data.length === 0) && (
-            <Button variant="glassAccent" icon={Plus} onClick={() => setIsCreating(true)}>
+            <Button variant="glassAccent" icon={Plus} onClick={() => setIsCreating(true)} className="max-md:flex-auto">
               {t("common.create")}
             </Button>
           )}
@@ -154,16 +156,18 @@ function ApiTokenRow({ token, catalog, onRevoke }: ApiTokenRowProps) {
   const isExpired = expiresAt !== null && expiresAt.getTime() <= Date.now();
   const isExpiringSoon = !isExpired && daysLeft !== null && daysLeft <= EXPIRING_SOON_DAYS;
   return (
-    <div className={isOpen ? "rounded-[30px]" : "rounded-full"}>
+    // 30px: a 60px row's full round; taller (stacked on a phone) it keeps the corner, not a pill
+    <div className="rounded-[30px]">
       <Pressable
         as="div"
         onClick={() => setIsOpen((open) => !open)}
-        className={`grid grid-cols-[minmax(0,1fr)_36px] items-start min-h-15 gap-3 rounded-full p-3.5 transition-colors hover:bg-white/[0.04] ${ROW_GRID}`}
+        className={`grid grid-cols-[minmax(0,1fr)_36px] items-start min-h-15 gap-3 rounded-[30px] p-3.5 transition-colors hover:bg-white/[0.04] ${ROW_GRID}`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <IconCircle icon={KeyRound} tone={isExpired ? "error" : isExpiringSoon ? "warning" : "success"} />
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <p className="min-w-0 truncate text-sm font-medium leading-8 text-foreground">{token.name}</p>
+          {/* phone: the preset tag under the name, beside the chevron and trash the name gets ~40px */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-0">
+            <p className="min-w-0 max-w-full truncate text-sm font-medium leading-8 text-foreground">{token.name}</p>
             {preset && <Tag>{t(`apiTokens.${preset}`)}</Tag>}
           </div>
           <span className="flex size-8 shrink-0 items-center justify-center">

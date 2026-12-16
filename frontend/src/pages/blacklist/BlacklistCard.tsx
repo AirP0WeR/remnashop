@@ -18,7 +18,7 @@ export function BlacklistCard({
   children: ReactNode;
 }) {
   return (
-    <Section icon={icon} title={title} description={description} aside={action}>
+    <Section icon={icon} title={title} description={description} aside={action} asideFullOnPhone>
       {children}
     </Section>
   );

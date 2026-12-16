@@ -49,7 +49,9 @@ const STATUS_DOTS: Record<PromocodeStatus, ComponentType<{ className?: string }>
   EXHAUSTED: dotIcon("bg-warning"),
 };
 
-const ROW_GRID_CLASSNAME = "grid grid-cols-[32px_minmax(0,1fr)_minmax(0,170px)_120px_110px_100px_16px] items-center gap-3";
+// phone: no availability and used columns
+const ROW_GRID_CLASSNAME =
+  "grid grid-cols-[32px_minmax(0,1fr)_110px_100px_16px] md:grid-cols-[32px_minmax(0,1fr)_minmax(0,170px)_120px_110px_100px_16px] items-center gap-3";
 
 export function PromocodesPage() {
   const { t, i18n } = useTranslation();
@@ -108,7 +110,8 @@ export function PromocodesPage() {
   return (
     <div data-fills-main className={PAGE_CLASS}>
       <div className={PAGE_TOOLBAR_CLASS}>
-        <div className="min-w-40 flex-1 md:min-w-0">
+        {/* phone: each filter and the create button take a row, so their labels read in full */}
+        <div className="min-w-40 flex-1 max-md:basis-full md:min-w-0">
           <SelectDropdown
             id="promocodes-status"
             value={status}
@@ -123,7 +126,7 @@ export function PromocodesPage() {
             ]}
           />
         </div>
-        <div className="min-w-40 flex-1 md:min-w-0">
+        <div className="min-w-40 flex-1 max-md:basis-full md:min-w-0">
           <SelectDropdown
             id="promocodes-reward-type"
             value={rewardType}
@@ -143,18 +146,18 @@ export function PromocodesPage() {
           />
         </div>
         {canCreate && (
-          <Button variant="glassAccent" type="button" onClick={() => setIsCreateOpen(true)} className="ml-auto">
+          <Button variant="glassAccent" type="button" onClick={() => setIsCreateOpen(true)} className="ml-auto max-md:w-full">
             <Plus className="size-4" />
             {t("promocodes.create.button")}
           </Button>
         )}
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
-      <div className="flex flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 md:gap-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         <KpiTile
           panel
           icon={Ticket}
@@ -200,11 +203,11 @@ export function PromocodesPage() {
         {state.kind === "ready" && visibleItems.length > 0 && (
           <>
             <div className={LIST_SCROLL_X_CLASS}>
-              <div className="min-w-[800px]">
+              <div className="min-w-[520px] md:min-w-[800px]">
                 <div className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}>
                   <span className="col-span-2">{t("promocodes.columns.code")}</span>
-                  <span>{t("promocodes.columns.availability")}</span>
-                  <span>{t("promocodes.columns.used")}</span>
+                  <span className="max-md:hidden">{t("promocodes.columns.availability")}</span>
+                  <span className="max-md:hidden">{t("promocodes.columns.used")}</span>
                   <span>{t("promocodes.details.expires")}</span>
                   <span>{t("promocodes.columns.status")}</span>
                   <span />
@@ -228,10 +231,10 @@ export function PromocodesPage() {
                             <span className="font-medium text-foreground/80">{describeReward(promo, addons, plans, t)}</span>
                           </span>
                         </span>
-                        <span className="truncate text-sm text-foreground">
+                        <span className="truncate text-sm text-foreground max-md:hidden">
                           {t(`promocodes.availability.${promo.availability}`)}
                         </span>
-                        <span className="text-sm tabular-nums text-foreground">
+                        <span className="text-sm tabular-nums text-foreground max-md:hidden">
                           {promo.activations_count}{" "}
                           <span className="text-muted-foreground">
                             {t("promocodes.details.ofMax", { max: promo.max_activations ?? "∞" })}

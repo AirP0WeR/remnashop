@@ -23,10 +23,10 @@ import {
 } from "@shared/ui/classes";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { KpiTile } from "@shared/ui/KpiTile";
-import { PillTabs } from "@shared/ui/PillTabs";
+import { CardSwitch } from "@shared/ui/CardSwitch";
 import { Spinner } from "@shared/ui/Spinner";
 import { Tag } from "@shared/ui/Tag";
-import { Legend } from "@pages/analytics/charts";
+import { Legend, PhoneRow } from "@pages/analytics/charts";
 import { useAnalyticsPeriod } from "@pages/analytics/period";
 import { previousPeriodHint, relativeTrend } from "@pages/analytics/trends";
 import { ListRow } from "@shared/ui/ListRow";
@@ -62,7 +62,7 @@ export function AnalyticsSourcesPage() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -114,7 +114,7 @@ function Overview({ data }: { data: Sources }) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:gap-5 sm:grid-cols-3">
         {KINDS.map((kind) => {
           const row = channel(kind);
           const parts = [
@@ -182,7 +182,33 @@ function Overview({ data }: { data: Sources }) {
             }))}
           />
         </div>
-        <div className="overflow-x-auto">
+        <div className="flex flex-col md:hidden">
+          {tableRows.map(({ row, top, key }) => (
+            <PhoneRow
+              key={key}
+              lead={
+                top ? (
+                  <IconCircle
+                    tone={KIND_TONE[row.source]}
+                    glyph={<span className="text-xs font-bold">{kindLabel(row.source).charAt(0).toUpperCase()}</span>}
+                  />
+                ) : (
+                  <span className="w-8 shrink-0" />
+                )
+              }
+              title={top ? kindLabel(row.source) : (row.name ?? `#${row.ad_link_id}`)}
+              sub={!top && row.name && `#${row.ad_link_id}`}
+              value={formatMoney(row.revenue, currency, language)}
+              stats={[
+                { label: t("analytics.sources.registrations"), value: row.registrations.toLocaleString(language) },
+                { label: t("analytics.sources.paid"), value: row.payers.toLocaleString(language) },
+                { label: t("analytics.sources.conversion"), value: formatPercent(row.conversion_rate, language) },
+                { label: t("analytics.metrics.arppu"), value: formatMoney(row.revenue_per_payer, currency, language) },
+              ]}
+            />
+          ))}
+        </div>
+        <div className="overflow-x-auto max-md:hidden">
           <div className="min-w-[840px]">
             <div className={`${TABLE_GRID} ${GLASS_LIST_HEAD_CLASS}`}>
               <span className="col-span-2">{t("analytics.sources.channel")}</span>
@@ -341,11 +367,12 @@ function TopReferrers({ data }: { data: Sources }) {
       title={t("analytics.sources.topTitle")}
       description={t("analytics.sources.topDescription")}
       aside={
-        <PillTabs
-          activeKey={sort}
-          onSelect={setSort}
-          items={(["revenue", "invited"] as const).map((key) => ({
-            key,
+        <CardSwitch
+          tabs
+          value={sort}
+          onChange={setSort}
+          options={(["revenue", "invited"] as const).map((key) => ({
+            value: key,
             label: t(`analytics.sources.sort.${key}` as ParseKeys),
           }))}
         />
@@ -360,7 +387,7 @@ function TopReferrers({ data }: { data: Sources }) {
             key={row.user_id}
             type="button"
             onClick={() => openUser(row.user_id)}
-            className="grid grid-cols-[32px_minmax(0,1fr)_auto_auto] items-center gap-3"
+            className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[32px_minmax(0,1fr)_auto_auto]"
           >
             <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.06] text-xs font-bold text-foreground">
               {initials(row.name)}
@@ -382,7 +409,8 @@ function TopReferrers({ data }: { data: Sources }) {
             <span className="text-right text-sm font-semibold tabular-nums">
               {formatMoney(row.revenue, data.report_currency, language)}
             </span>
-            <span className="w-16 text-right text-xs tabular-nums text-muted-foreground">
+            {/* phone: the name needs the room; the reward is in the referrer's card */}
+            <span className="w-16 text-right text-xs tabular-nums text-muted-foreground max-md:hidden">
               {t("plans.daysShort", { count: row.reward_days })}
             </span>
           </ListRow>

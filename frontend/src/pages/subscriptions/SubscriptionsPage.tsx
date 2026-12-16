@@ -51,8 +51,9 @@ import { allValues } from "@shared/lib/all-values";
 
 const STATUSES = allValues<SubscriptionStatus>()(["ACTIVE", "LIMITED", "EXPIRED", "DISABLED", "DELETED"]);
 const FILTER_DEBOUNCE_MS = 200;
+// phone: no traffic and devices columns
 const ROW_GRID_CLASSNAME =
-  "grid grid-cols-[32px_minmax(0,1fr)_130px_96px_150px_112px_16px] items-center gap-3";
+  "grid grid-cols-[32px_minmax(0,1fr)_150px_112px_16px] md:grid-cols-[32px_minmax(0,1fr)_130px_96px_150px_112px_16px] items-center gap-3";
 const INACTIVE_STATUSES: ReadonlySet<SubscriptionStatus> = new Set(["EXPIRED", "DISABLED", "DELETED"]);
 
 const STATUS_DOTS: Record<SubscriptionStatus, ComponentType<{ className?: string }>> = {
@@ -180,7 +181,8 @@ export function SubscriptionsPage() {
   return (
     <div data-fills-main className={PAGE_CLASS}>
       <div className={PAGE_TOOLBAR_CLASS}>
-        <div className={PAGE_TOOLBAR_SEARCH_CLASS}>
+        {/* phone: search and the filter take a row each, so their labels read in full */}
+        <div className={`${PAGE_TOOLBAR_SEARCH_CLASS} max-md:basis-full`}>
           <SearchField
             id="subscriptions-search"
             placeholder={t("subscriptions.filters.searchPlaceholder")}
@@ -188,7 +190,7 @@ export function SubscriptionsPage() {
             onChange={setSearchInput}
           />
         </div>
-        <div className="min-w-40 flex-1 md:w-56 md:min-w-0 md:flex-none">
+        <div className="min-w-40 flex-1 max-md:basis-full md:w-56 md:min-w-0 md:flex-none">
           <SelectDropdown
             id="subscriptions-status"
             value={status}
@@ -210,11 +212,11 @@ export function SubscriptionsPage() {
         <PanelSyncButtons onFinished={reload} />
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || statsState.kind === "loading"} />
-      <div className="flex flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 md:gap-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         <KpiTile
           panel
           icon={CircleCheck}
@@ -263,11 +265,11 @@ export function SubscriptionsPage() {
         {state.kind === "ready" && state.items.length > 0 && (
           <>
             <div className={LIST_SCROLL_X_CLASS}>
-              <div className="min-w-[840px]">
+              <div className="min-w-[560px] md:min-w-[840px]">
                 <div className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}>
                   <span className="col-span-2">{sortHeader("created_at", t("subscriptions.columns.subscription"))}</span>
-                  <span>{t("subscriptions.fields.traffic")}</span>
-                  <span>{t("subscriptions.fields.devices")}</span>
+                  <span className="max-md:hidden">{t("subscriptions.fields.traffic")}</span>
+                  <span className="max-md:hidden">{t("subscriptions.fields.devices")}</span>
                   <span>{sortHeader("expire_at", t("subscriptions.fields.expires"))}</span>
                   <span>{t("subscriptions.columns.status")}</span>
                   <span />
@@ -317,7 +319,7 @@ export function SubscriptionsPage() {
                                   <span className="shrink-0 font-mono">#{subscription.user_id}</span>
                                 </span>
                               </span>
-                              <span className="min-w-0">
+                              <span className="min-w-0 max-md:hidden">
                                 <span className="block text-sm font-medium text-foreground">
                                   {formatTraffic(subscription.effective_traffic_limit, unlimitedLabel)}
                                 </span>
@@ -325,7 +327,7 @@ export function SubscriptionsPage() {
                                   {t(`subscriptions.edit.strategy.${subscription.traffic_limit_strategy}`)}
                                 </span>
                               </span>
-                              <span className="text-sm font-medium tabular-nums text-foreground">
+                              <span className="text-sm font-medium tabular-nums text-foreground max-md:hidden">
                                 {formatLimit(subscription.effective_device_limit, unlimitedLabel)}
                               </span>
                               <span className="tabular-nums">

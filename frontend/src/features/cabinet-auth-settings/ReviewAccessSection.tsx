@@ -64,6 +64,7 @@ export function ReviewAccessSection() {
       icon={UserCheck}
       title={t("settings.reviewAccess.title")}
       description={t("settings.reviewAccess.description")}
+      asideFullOnPhone
       aside={
         state.kind === "ready" && (
           <>
@@ -73,6 +74,7 @@ export function ReviewAccessSection() {
               </Button>
             )}
             <StatusSwitch
+              fillOnPhone
               checked={enabled}
               saved={enabled}
               label={t(enabled ? "settings.reviewAccess.status.enabled" : "settings.reviewAccess.status.disabled")}

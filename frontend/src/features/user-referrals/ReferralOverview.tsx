@@ -39,7 +39,8 @@ export function ReferralKpis({ userId, stats }: { userId: number; stats: Referra
   });
 
   return (
-    <div className={`grid gap-3 ${canViewRevenue ? "grid-cols-3" : "grid-cols-2"}`}>
+    // phone: one per row, three labels don't fit side by side
+    <div className={`grid gap-3 max-md:grid-cols-1 ${canViewRevenue ? "grid-cols-3" : "grid-cols-2"}`}>
       <KpiTile
         glass
         label={t("referrals.dialog.invited")}

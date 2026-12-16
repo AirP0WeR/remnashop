@@ -1,4 +1,3 @@
-
 import { ActivePill } from "@shared/ui/ActivePill";
 import { TAB_HOVER_CLASS } from "@shared/ui/classes";
 
@@ -31,31 +30,42 @@ export function SegmentedPills<T extends string | number>({
 }) {
   return (
     <div
-      className={`no-scrollbar relative isolate flex max-w-full shrink-0 gap-1 overflow-x-auto rounded-full ${
-        panel ? "glass-panel h-12 p-1.5" : "border border-glass-border bg-white/[0.03] p-1 backdrop-blur-md"
+      className={`flex max-w-full shrink-0 rounded-full ${
+        panel
+          ? "glass-panel h-12 p-1.5"
+          : "border border-glass-border bg-white/[0.03] p-1 backdrop-blur-md"
       } ${stretch ? "w-full" : ""} ${disabled ? "opacity-50" : ""}`}
     >
-      <ActivePill activeIndex={options.findIndex((option) => option.value === value)} />
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          data-tab
-          disabled={disabled}
-          onClick={() => onChange(option.value)}
-          className={`group relative whitespace-nowrap rounded-full disabled:cursor-not-allowed ${stretch ? "flex-1" : "shrink-0"}`}
-        >
-          {value !== option.value && <span className={TAB_HOVER_CLASS} />}
-          <span
-            className={`relative z-10 text-sm font-medium transition-colors ${
-              panel ? "flex h-9 items-center justify-center px-4" : `block px-3.5 ${compact ? "py-[3px] leading-5" : "py-1"}`
-            } ${value === option.value ? "text-primary" : "text-foreground"}`}
+      {/* scrolls inside the padding, so overflowing labels clip on the inner radius */}
+      <div className="no-scrollbar relative isolate flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-full">
+        <ActivePill
+          activeIndex={options.findIndex((option) => option.value === value)}
+        />
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            data-tab
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={`group relative whitespace-nowrap rounded-full disabled:cursor-not-allowed ${stretch ? "flex-1" : "shrink-0"}`}
           >
-            {option.label}
-          </span>
-          {option.dot && <span className="absolute right-2.5 top-1.5 z-10 size-1.5 rounded-full bg-primary" />}
-        </button>
-      ))}
+            {value !== option.value && <span className={TAB_HOVER_CLASS} />}
+            <span
+              className={`relative z-10 text-sm font-medium transition-colors ${
+                panel
+                  ? "flex h-9 items-center justify-center px-4"
+                  : `block px-3.5 ${compact ? "py-[3px] leading-5" : "py-1"}`
+              } ${value === option.value ? "text-primary" : "text-foreground"}`}
+            >
+              {option.label}
+            </span>
+            {option.dot && (
+              <span className="absolute right-2.5 top-1.5 z-10 size-1.5 rounded-full bg-primary" />
+            )}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

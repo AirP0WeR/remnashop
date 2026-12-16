@@ -128,7 +128,8 @@ function CreateApiTokenDialogBody({ onCreated }: Pick<CreateApiTokenDialogProps,
           </div>
 
           <div className={GLASS_DIALOG_CARD_CLASS}>
-            <div className="flex gap-2">
+            {/* phone: the lifetime goes under the name, beside it the name field is too short */}
+            <div className="flex gap-2 max-md:flex-col">
               <div className="min-w-0 flex-1">
                 <Field label={t("apiTokens.nameLabel")} htmlFor="api-token-name" required>
                   <Input
@@ -140,7 +141,7 @@ function CreateApiTokenDialogBody({ onCreated }: Pick<CreateApiTokenDialogProps,
                   />
                 </Field>
               </div>
-              <div className="w-44 shrink-0">
+              <div className="w-44 shrink-0 max-md:w-full">
                 <Field label={t("apiTokens.lifetimeLabel")} htmlFor="api-token-expiry">
                   <SelectDropdown
                     id="api-token-expiry"

@@ -50,8 +50,9 @@ const REWARD_TYPE_ICONS: Record<ReferralRewardType, ComponentType<{ className?: 
   POINTS: Coins,
 };
 
+// phone: no level and time columns, the day groups carry the time's date
 const ROW_GRID_CLASSNAME =
-  "grid grid-cols-[32px_minmax(0,1fr)_minmax(0,220px)_84px_130px_64px_16px] items-center gap-3";
+  "grid grid-cols-[32px_minmax(0,1fr)_minmax(0,220px)_130px_16px] md:grid-cols-[32px_minmax(0,1fr)_minmax(0,220px)_84px_130px_64px_16px] items-center gap-3";
 
 const LEVEL_BADGE_TONE: Record<number, BadgeTone> = {
   1: "accent",
@@ -128,7 +129,8 @@ export function ReferralsListPage() {
   return (
     <div data-fills-main className={PAGE_CLASS}>
       <div className={PAGE_TOOLBAR_CLASS}>
-        <div className={PAGE_TOOLBAR_SEARCH_CLASS}>
+        {/* phone: search takes a row, the four filters two by two under it */}
+        <div className={`${PAGE_TOOLBAR_SEARCH_CLASS} max-md:basis-full`}>
           <SearchField
             id="referrals-search"
             placeholder={t("referrals.list.searchPlaceholder")}
@@ -208,11 +210,11 @@ export function ReferralsListPage() {
         </div>
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
-      <div className="flex flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 md:gap-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         <KpiTile
           panel
           icon={UserPlus}
@@ -262,15 +264,15 @@ export function ReferralsListPage() {
         {state.kind === "ready" && state.items.length > 0 && (
           <>
             <div className={LIST_SCROLL_X_CLASS}>
-              <div className="min-w-[800px]">
+              <div className="min-w-[640px] md:min-w-[800px]">
                 <div
                   className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}
                 >
                   <span className="col-span-2">{t("referrals.list.columns.referred")}</span>
                   <span>{t("referrals.list.columns.referrer")}</span>
-                  <span>{t("referrals.list.columns.level")}</span>
+                  <span className="max-md:hidden">{t("referrals.list.columns.level")}</span>
                   <span>{t("referrals.list.columns.rewards")}</span>
-                  <span>{t("referrals.list.columns.time")}</span>
+                  <span className="max-md:hidden">{t("referrals.list.columns.time")}</span>
                   <span />
                 </div>
                 <div className="flex flex-col gap-3">
@@ -330,7 +332,7 @@ export function ReferralsListPage() {
                                   </span>
                                 )}
                               </span>
-                              <span>
+                              <span className="max-md:hidden">
                                 <Badge tone={LEVEL_BADGE_TONE[item.level] ?? "neutral"}>
                                   {t("referrals.list.levelBadge", { level: item.level })}
                                 </Badge>
@@ -349,7 +351,7 @@ export function ReferralsListPage() {
                                     : t("referrals.list.noRewards")}
                                 </span>
                               </span>
-                              <span className="text-sm tabular-nums text-foreground">
+                              <span className="text-sm tabular-nums text-foreground max-md:hidden">
                                 {formatTime(item.created_at, i18n.language)}
                               </span>
                               {canOpen ? <ChevronRight className="size-4 text-muted-foreground" /> : <span />}

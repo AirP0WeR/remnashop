@@ -8,8 +8,8 @@ import { FieldHint } from "@shared/ui/FieldHint";
 import { KPI_VALUE_CLASS } from "@shared/ui/classes";
 import { Section } from "@shared/ui/glass/Section";
 import { ErrorState } from "@shared/ui/glass/EmptyState";
-import { SegmentedPills } from "@shared/ui/SegmentedPills";
 import { Spinner } from "@shared/ui/Spinner";
+import { CardSwitch } from "@shared/ui/CardSwitch";
 import { Tag } from "@shared/ui/Tag";
 import { formatChartDay, formatChartDayLong, useChart } from "@pages/dashboard/chart-data";
 import { TrendChart } from "@pages/dashboard/charts";
@@ -36,8 +36,7 @@ export function RevenueCard({ refreshKey }: { refreshKey: number }) {
       }
       description={t("dashboard.revenue.description")}
       aside={
-        <SegmentedPills
-          compact
+        <CardSwitch
           value={days}
           onChange={setDays}
           options={PERIODS.map((value) => ({ value, label: t("dashboard.periodDays", { count: value }) }))}

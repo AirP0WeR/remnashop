@@ -352,7 +352,7 @@
     },
     "revenue": {
       "title": "Revenue",
-      "description": "Paid total for the selected period",
+      "description": "Paid total for the period",
       "orders_one": "{{formatted}} transaction",
       "orders_other": "{{formatted}} transactions",
       "valueName": "Revenue",
@@ -425,7 +425,13 @@
       "empty": "No nodes",
       "connected_one": "{{connected}} of {{nodes}} node",
       "connected_other": "{{connected}} of {{nodes}} nodes",
-      "offlineSince": "offline {{time}}"
+      "online": "Online",
+      "traffic": "Traffic",
+      "onlineShort": "Online {{n}}",
+      "disabled": "disabled",
+      "offline": "offline",
+      "offlineFor": "Offline",
+      "connectedShort": "{{connected}} of {{nodes}}"
     },
     "clientApps": {
       "title": "Apps and platforms",
@@ -1804,6 +1810,7 @@
       "testPaymentTelegram": "Test payment (Telegram)",
       "testPaymentCabinet": "Test payment (Web cabinet)",
       "testPaymentMethod": "Method to test",
+      "docs": "Gateway docs",
       "recommended": "Recommended method",
       "markup": {
         "title": "Payment method markup",
@@ -3172,7 +3179,6 @@
       "durationUnderSecond": "under a second",
       "durationSeconds": "{{seconds}}s",
       "durationMinutes": "{{minutes}}m {{seconds}}s",
-      "downloadButton": "Download",
       "downloadError": "Failed to download the backup.",
       "dequeueButton": "Remove from queue",
       "stopButton": "Stop",
@@ -5598,7 +5604,9 @@
         "others": "Others → get {{locale}}",
         "error": "Failed to count the recipients.",
         "excluded": "Except those who blocked the bot",
-        "excludedMarketing": "Except those who blocked the bot or opted out"
+        "excludedMarketing": "Except those who blocked the bot or opted out",
+        "unit_one": "recipient",
+        "unit_other": "recipients"
       },
       "footer": {
         "sendNow": "Send now",

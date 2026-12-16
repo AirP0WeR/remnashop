@@ -58,7 +58,9 @@ const PURCHASE_TYPE_ICONS: Record<PurchaseType, ComponentType<{ className?: stri
   CHANGE: ArrowLeftRight,
 };
 
-const ROW_GRID_CLASSNAME = "grid grid-cols-[32px_minmax(0,1fr)_140px_150px_80px_112px_16px] items-center gap-3";
+// phone: no type and time columns, the day groups carry the time's date
+const ROW_GRID_CLASSNAME =
+  "grid grid-cols-[32px_minmax(0,1fr)_150px_112px_16px] md:grid-cols-[32px_minmax(0,1fr)_140px_150px_80px_112px_16px] items-center gap-3";
 
 const STATUS_FILTERS: readonly string[] = [...STATUSES, UNFULFILLED_STATUS];
 
@@ -246,11 +248,11 @@ function TransactionsListPage() {
         </div>
       </TransactionsFilters>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
-      <div className="flex flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 md:gap-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         <KpiTile
           panel
           icon={Receipt}
@@ -312,14 +314,14 @@ function TransactionsListPage() {
             {state.items.length > 0 && (
               <>
                 <div className={LIST_SCROLL_X_CLASS}>
-                  <div className="min-w-[850px]">
+                  <div className="min-w-[560px] md:min-w-[850px]">
                     <div
                       className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}
                     >
                       <span className="col-span-2">{t("transactions.columns.order")}</span>
-                      <span>{t("transactions.columns.purchaseType")}</span>
+                      <span className="max-md:hidden">{t("transactions.columns.purchaseType")}</span>
                       <span>{t("transactions.columns.amount")}</span>
-                      <span>{t("transactions.columns.created")}</span>
+                      <span className="max-md:hidden">{t("transactions.columns.created")}</span>
                       <span>{t("transactions.columns.status")}</span>
                       <span />
                     </div>
@@ -373,7 +375,7 @@ function TransactionsListPage() {
                                       {!isFree && <span className="shrink-0">&middot; {gatewayLabel}</span>}
                                     </span>
                                   </span>
-                                  <span className="truncate text-sm text-foreground">
+                                  <span className="truncate text-sm text-foreground max-md:hidden">
                                     {t(`transactions.purchaseType.${order.purchase_type}`)}
                                   </span>
                                   <span className="tabular-nums">
@@ -391,7 +393,7 @@ function TransactionsListPage() {
                                       </span>
                                     )}
                                   </span>
-                                  <span className="text-sm tabular-nums text-foreground">
+                                  <span className="text-sm tabular-nums text-foreground max-md:hidden">
                                     {formatTime(order.created_at, i18n.language)}
                                   </span>
                                   <span>

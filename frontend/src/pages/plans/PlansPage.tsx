@@ -134,7 +134,8 @@ export function PlansPage() {
   return (
     <div data-fills-main className={PAGE_CLASS}>
       <div className={PAGE_TOOLBAR_CLASS}>
-        <div className="min-w-0 flex-1 md:max-w-md">
+        {/* phone: the tabs take the row, the create button goes under them */}
+        <div className="min-w-0 flex-1 max-md:basis-full md:max-w-md">
           <PillTabs
             items={(["all", "active", "inactive"] as const).map((key) => ({ key, label: filterLabel(key) }))}
             activeKey={filter}
@@ -142,7 +143,7 @@ export function PlansPage() {
           />
         </div>
         {canCreate && (
-          <Button variant="glassAccent" type="button" onClick={() => setEditingPlan("new")} className="ml-auto">
+          <Button variant="glassAccent" type="button" onClick={() => setEditingPlan("new")} className="ml-auto max-md:w-full">
             <Plus className="size-4" />
             {t("plans.create.button")}
           </Button>
@@ -166,7 +167,7 @@ export function PlansPage() {
       {state.kind === "ready" && visibleItems.length > 0 && (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>
           <SortableContext items={visibleItems.map((plan) => plan.id)} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-5 xl:grid-cols-3">
               {visibleItems.map((plan) => {
                 const menuItems: ActionMenuItem[] = [];
                 if (canUpdate) {

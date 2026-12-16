@@ -33,7 +33,9 @@ import { TransactionsFilters } from "@pages/transactions/TransactionsLayout";
 
 const FILTER_DEBOUNCE_MS = 300;
 
-const ROW_GRID_CLASSNAME = "grid grid-cols-[32px_minmax(0,1fr)_96px_minmax(0,1.3fr)_150px_16px] items-center gap-3";
+// phone: no limit column
+const ROW_GRID_CLASSNAME =
+  "grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1.3fr)_150px_16px] md:grid-cols-[32px_minmax(0,1fr)_96px_minmax(0,1.3fr)_150px_16px] items-center gap-3";
 
 export function RecurringPaymentsPage() {
   const { t, i18n } = useTranslation();
@@ -62,7 +64,7 @@ export function RecurringPaymentsPage() {
       <TransactionsFilters>
         {/* filters share one glass strip beside the tabs */}
         <div className="glass-panel flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-3xl p-1.5 md:flex-nowrap">
-          <div className="min-w-40 flex-1 md:w-60 md:flex-none">
+          <div className="min-w-40 flex-1 max-md:basis-full md:w-60 md:flex-none">
             <SelectDropdown
               id="recurring-state"
               value={state ?? ""}
@@ -81,7 +83,7 @@ export function RecurringPaymentsPage() {
               ]}
             />
           </div>
-          <div className={PAGE_TOOLBAR_SEARCH_CLASS}>
+          <div className={`${PAGE_TOOLBAR_SEARCH_CLASS} max-md:basis-full`}>
             <SearchField
               id="recurring-search"
               placeholder={t("transactions.recurring.searchPlaceholder")}
@@ -92,11 +94,11 @@ export function RecurringPaymentsPage() {
         </div>
       </TransactionsFilters>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
         <LoadGate>
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3 md:gap-5">
             {summary && (
-              <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+              <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
                 <KpiTile
                   panel
                   icon={Repeat}
@@ -142,10 +144,10 @@ export function RecurringPaymentsPage() {
                 )}
                 {list.kind === "ready" && list.items.length > 0 && (
                   <div className={LIST_SCROLL_X_CLASS}>
-                    <div className="min-w-[760px]">
+                    <div className="min-w-[560px] md:min-w-[760px]">
                       <div className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}>
                         <span className="col-span-2">{t("transactions.recurring.columns.subscription")}</span>
-                        <span>{t("transactions.recurring.limit")}</span>
+                        <span className="max-md:hidden">{t("transactions.recurring.limit")}</span>
                         <span>{t("transactions.recurring.columns.state")}</span>
                         <span className="text-right">{t("transactions.recurring.columns.date")}</span>
                         <span />
@@ -174,7 +176,7 @@ export function RecurringPaymentsPage() {
                                   <span className="shrink-0 font-mono">#{item.user_id}</span>
                                 </span>
                               </span>
-                              <span className="min-w-0">
+                              <span className="min-w-0 max-md:hidden">
                                 <span className="text-sm tabular-nums text-foreground">
                                   {item.amount_limit && item.currency
                                     ? formatMoney(item.amount_limit, item.currency, i18n.language)

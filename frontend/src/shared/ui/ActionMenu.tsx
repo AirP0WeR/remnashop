@@ -27,7 +27,8 @@ export interface ActionMenuItem {
 interface ActionMenuProps {
   items: ActionMenuItem[];
   /** a labelled button instead of the ⋮ icon, e.g. in a dialog footer */
-  trigger?: { label: string; icon: ComponentType<{ className?: string }> };
+  /** labelOnlyOnPhone: no icon or chevron on a phone, where the button has to share a header line */
+  trigger?: { label: string; icon: ComponentType<{ className?: string }>; labelOnlyOnPhone?: boolean };
   /** the ⋮ in a Section's header, among its 36px glass buttons */
   header?: boolean;
 }
@@ -46,9 +47,11 @@ export function ActionMenu({ items, trigger, header = false }: ActionMenuProps) 
     <div ref={ref} className="relative">
       {trigger ? (
         <Button variant="glass" onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen}>
-          <trigger.icon className="size-4" />
+          <trigger.icon className={`size-4 ${trigger.labelOnlyOnPhone ? "max-md:hidden" : ""}`} />
           {trigger.label}
-          <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""} ${trigger.labelOnlyOnPhone ? "max-md:hidden" : ""}`}
+          />
         </Button>
       ) : (
         <IconButton

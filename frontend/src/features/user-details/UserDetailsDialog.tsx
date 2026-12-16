@@ -183,6 +183,15 @@ function UserDetailsDialogBody({
       : []),
   ];
 
+  const badges = (
+    <>
+      {user.role !== "USER" && <Badge tone={ROLE_BADGE_TONE[user.role]}>{t(`roles.${user.role}`)}</Badge>}
+      {isDeleted && <Badge tone="neutral">{t("users.deleted.badge")}</Badge>}
+      {user.is_blocked && !isDeleted && <Badge tone="error">{t("users.status.blocked")}</Badge>}
+    </>
+  );
+  const hasBadges = user.role !== "USER" || isDeleted || user.is_blocked;
+
   return (
     <>
       <DialogHeader
@@ -198,14 +207,16 @@ function UserDetailsDialogBody({
         danger={user.is_blocked && !isDeleted}
         title={userName(user, t)}
         id={user.id}
-        subtitle={contacts || undefined}
-        actions={
-          <>
-            {user.role !== "USER" && <Badge tone={ROLE_BADGE_TONE[user.role]}>{t(`roles.${user.role}`)}</Badge>}
-            {isDeleted && <Badge tone="neutral">{t("users.deleted.badge")}</Badge>}
-            {user.is_blocked && !isDeleted && <Badge tone="error">{t("users.status.blocked")}</Badge>}
-          </>
+        subtitle={
+          (contacts || hasBadges) && (
+            <>
+              {contacts}
+              {/* phone: the badges move under the title, which needs the header's width */}
+              {hasBadges && <span className="mt-1.5 flex gap-1.5 md:hidden">{badges}</span>}
+            </>
+          )
         }
+        actions={hasBadges && <span className="flex items-center gap-2 max-md:hidden">{badges}</span>}
       />
 
       {tabs.length > 1 && (
@@ -249,13 +260,31 @@ function UserDetailsDialogBody({
       </div>
 
       {(available.length > 0 || canGrant || canAttachInvited || (tab === "permissions" && canEditPermissions)) && (
-        <div className={`${GLASS_DIALOG_FOOTER_CLASS} items-center justify-end`}>
+        // phone, permissions tab: reset and save share a row, the actions menu takes the next one
+        <div
+          className={`${GLASS_DIALOG_FOOTER_CLASS} items-center justify-end max-md:flex-wrap ${
+            tab === "permissions" && canEditPermissions
+              ? "max-md:[&>div:last-child]:basis-full max-md:[&>div:last-child>button]:w-full"
+              : ""
+          }`}
+        >
           {tab === "permissions" && canEditPermissions && (
             <>
-              <Button variant="glass" type="button" onClick={() => setPermissionsRevision((value) => value + 1)}>
+              <Button
+                variant="glass"
+                type="button"
+                onClick={() => setPermissionsRevision((value) => value + 1)}
+                className="max-md:flex-1"
+              >
                 {t("common.reset")}
               </Button>
-              <Button variant="glassAccent" type="submit" form={ADMIN_PERMISSIONS_FORM_ID} isLoading={isSavingPermissions}>
+              <Button
+                variant="glassAccent"
+                type="submit"
+                form={ADMIN_PERMISSIONS_FORM_ID}
+                isLoading={isSavingPermissions}
+                className="max-md:flex-1"
+              >
                 {t("common.save")}
               </Button>
             </>

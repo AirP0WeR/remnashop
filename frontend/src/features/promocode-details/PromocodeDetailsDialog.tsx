@@ -178,10 +178,20 @@ function PromocodeDetailsDialogBody({
       <DialogHeader
         icon={Ticket}
         title={promocode.code}
-        subtitle={t(`promocodes.rewardType.${promocode.reward_type}`)}
+        subtitle={
+          <>
+            <span className="block truncate">{t(`promocodes.rewardType.${promocode.reward_type}`)}</span>
+            {/* phone: the status moves under the title, which needs the header's width */}
+            <span className="mt-1.5 flex md:hidden">
+              <Badge tone={PROMOCODE_STATUS_BADGE_TONE[status]}>{t(`promocodes.status.${status}`)}</Badge>
+            </span>
+          </>
+        }
         actions={
           <>
-            <Badge tone={PROMOCODE_STATUS_BADGE_TONE[status]}>{t(`promocodes.status.${status}`)}</Badge>
+            <Badge tone={PROMOCODE_STATUS_BADGE_TONE[status]} className="max-md:hidden">
+              {t(`promocodes.status.${status}`)}
+            </Badge>
             <IconButton size="9" onClick={handleCopy}>
               {isCopied ? <Check className="size-4 text-primary" /> : <Copy className="size-4" />}
             </IconButton>

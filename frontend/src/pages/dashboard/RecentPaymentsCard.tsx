@@ -1,4 +1,4 @@
-import { Receipt } from "lucide-react";
+import { ArrowRight, Receipt } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -46,8 +46,10 @@ export function RecentPaymentsCard({
         revenue ? t("dashboard.payments.description", { today: formatMoney(revenue.today, revenue.report_currency, language) }) : undefined
       }
       aside={
+        // phone: the arrow alone keeps the button beside the title
         <Button variant="glass" onClick={() => navigate("/dashboard/transactions")}>
-          {t("dashboard.payments.all")}
+          <span className="max-md:hidden">{t("dashboard.payments.all")}</span>
+          <ArrowRight className="size-4 md:hidden" />
         </Button>
       }
     >
@@ -89,7 +91,10 @@ export function RecentPaymentsCard({
                   {formatMoney(payment.amount, payment.currency, language, true)}
                 </span>
                 <span className="whitespace-nowrap text-xs text-muted-foreground">
-                  {t(`transactions.purchaseType.${payment.purchase_type}`)} &middot; {formatPaidAt(payment.paid_at, language)}
+                  <span className="max-md:hidden">
+                    {t(`transactions.purchaseType.${payment.purchase_type}`)} &middot;{" "}
+                  </span>
+                  {formatPaidAt(payment.paid_at, language)}
                 </span>
               </span>
             </ListRow>

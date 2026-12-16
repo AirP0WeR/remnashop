@@ -105,6 +105,16 @@ export function BlacklistMatchesCard({ reloadKey, canUnblockAll, onUnblocked }: 
     setPage(1);
   };
 
+  const statusBadge = (match: BlacklistMatch) =>
+    match.user.is_blocked ? (
+      <Badge tone="error">{t("blacklist.matches.blocked")}</Badge>
+    ) : (
+      <Badge tone="warning">
+        {t("blacklist.matches.pending")}
+        <FieldHint text={t("blacklist.matches.pendingHint")} />
+      </Badge>
+    );
+
   return (
     <BlacklistCard
       icon={UserX}
@@ -116,7 +126,9 @@ export function BlacklistMatchesCard({ reloadKey, canUnblockAll, onUnblocked }: 
           <>
             <StatusPill tone="error">{t("blacklist.matches.count", { count: data.all_total })}</StatusPill>
             {canUnblockAll && (
-              <Button variant="glass" icon={Unlock} onClick={() => setIsUnblockConfirmOpen(true)}>
+              // phone: beside the count on one line, so no icon and the rest of the width
+              <Button variant="glass" onClick={() => setIsUnblockConfirmOpen(true)} className="max-md:flex-1">
+                <Unlock className="size-4 max-md:hidden" />
                 {t("blacklist.matches.unblockAll.button")}
               </Button>
             )}
@@ -160,13 +172,14 @@ export function BlacklistMatchesCard({ reloadKey, canUnblockAll, onUnblocked }: 
           </SectionFields>
 
           <div className="-mx-2 mt-2 -mb-1 overflow-x-auto px-2 py-1">
-            <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
+            {/* phone: no scroll, only the user column; status and the hit's kind go under the name */}
+            <table className="w-full border-separate max-md:table-fixed md:min-w-[640px] border-spacing-0 text-sm">
               <thead>
                 <tr className={`text-left ${EYEBROW_CLASS} [&>th]:border-b [&>th]:border-border`}>
                   <th scope="col" className="px-3 py-2 font-semibold">{t("blacklist.matches.columnUser")}</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">{t("blacklist.matches.columnHit")}</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">{t("blacklist.matches.columnOrigin")}</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">{t("blacklist.matches.columnStatus")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold max-md:hidden">{t("blacklist.matches.columnHit")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold max-md:hidden">{t("blacklist.matches.columnOrigin")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold max-md:hidden">{t("blacklist.matches.columnStatus")}</th>
                   <th scope="col" className="w-10 px-3 py-2" />
                 </tr>
                 <tr className="h-1" />
@@ -191,13 +204,26 @@ export function BlacklistMatchesCard({ reloadKey, canUnblockAll, onUnblocked }: 
                         />
                         <div className="min-w-0">
                           <p className="truncate font-medium text-foreground">{userLabel(match.user, match.user.id, t)}</p>
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p className="truncate text-xs text-muted-foreground max-md:hidden">
                             {match.user.username ? `@${match.user.username}` : `#${match.user.id}`}
                           </p>
+                          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground md:hidden">
+                            {statusBadge(match)}
+                            <span className="truncate">
+                              {[
+                                `#${match.user.id}`,
+                                ...match.hits.map((hit) =>
+                                  hit.kind === "TELEGRAM_ID"
+                                    ? t("blacklist.manual.kindTelegramId")
+                                    : t("blacklist.manual.kindEmail"),
+                                ),
+                              ].join(" · ")}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </td>
-                    <td className="h-15 px-3">
+                    <td className="h-15 px-3 max-md:hidden">
                       <div className="flex flex-col gap-1">
                         {match.hits.map((hit) => (
                           <div key={hit.kind} className="flex items-center gap-2">
@@ -214,20 +240,11 @@ export function BlacklistMatchesCard({ reloadKey, canUnblockAll, onUnblocked }: 
                         ))}
                       </div>
                     </td>
-                    <td className="h-15 px-3 text-foreground/80">
+                    <td className="h-15 px-3 text-foreground/80 max-md:hidden">
                       {matchOrigins(match).map(originLabel).join(", ")}
                     </td>
-                    <td className="h-15 px-3">
-                      {match.user.is_blocked ? (
-                        <Badge tone="error">
-                          {t("blacklist.matches.blocked")}
-                        </Badge>
-                      ) : (
-                        <Badge tone="warning">
-                          {t("blacklist.matches.pending")}
-                          <FieldHint text={t("blacklist.matches.pendingHint")} />
-                        </Badge>
-                      )}
+                    <td className="h-15 px-3 max-md:hidden">
+                      {statusBadge(match)}
                     </td>
                     <td className="h-15 px-3 text-right">
                       <IconButton size="8"

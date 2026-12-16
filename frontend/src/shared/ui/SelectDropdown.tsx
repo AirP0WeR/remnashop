@@ -25,7 +25,8 @@ interface SelectDropdownProps {
   options: SelectOption[];
   placeholder: string;
   onChange: (value: string) => void;
-  icon: ComponentType<{ className?: string }>;
+  /** left of the label; without one the label starts at the edge */
+  icon?: ComponentType<{ className?: string }>;
   disabled?: boolean;
   // compact: the dialog editor's panels, 36px like its PillTabs; lg: 40px, next to DialogTabs
   size?: "default" | "compact" | "lg";
@@ -33,6 +34,8 @@ interface SelectDropdownProps {
   variant?: "glass" | "well";
   /** the open list in the glass design's material; variant "well" always has it */
   glassPopover?: boolean;
+  /** right: the list grows leftwards from the trigger's right edge, for a trigger narrower than the list at the screen's edge */
+  align?: "stretch" | "right";
 }
 
 export function SelectDropdown({
@@ -46,6 +49,7 @@ export function SelectDropdown({
   size = "default",
   variant = "glass",
   glassPopover = false,
+  align = "stretch",
 }: SelectDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -130,10 +134,10 @@ export function SelectDropdown({
         onClick={toggleOpen}
         onKeyDown={handleTriggerKeyDown}
         disabled={disabled}
-        className={`group relative flex w-full items-center rounded-full ${SURFACE_CLASS[variant]} pl-9 pr-8 text-left ${size === "compact" ? "h-9 text-sm" : size === "lg" ? "h-10 text-sm" : "py-2 text-sm"} ${variant === "well" ? "" : "font-medium"} text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-50`}
+        className={`group relative flex w-full items-center rounded-full ${SURFACE_CLASS[variant]} ${TriggerIcon ? "pl-9" : "pl-3.5"} pr-8 text-left ${size === "compact" ? "h-9 text-sm" : size === "lg" ? "h-10 text-sm" : "py-2 text-sm"} ${variant === "well" ? "" : "font-medium"} text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-50`}
       >
         <Ripple />
-        <TriggerIcon className={PICKER_ICON_CLASS} />
+        {TriggerIcon && <TriggerIcon className={PICKER_ICON_CLASS} />}
         <span className="truncate">{selectedLabel}</span>
         <ChevronDown
           className={`pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground transition-transform group-not-focus:group-hover:text-foreground group-focus:text-primary ${isOpen ? "rotate-180" : ""}`}
@@ -145,7 +149,7 @@ export function SelectDropdown({
         triggerRef={triggerRef}
         popoverRef={popoverRef}
         glass={glassPopover || variant === "well"}
-        align="stretch"
+        align={align}
         maxHeight={POPOVER_MAX_HEIGHT}
         initial={{ opacity: 0, scale: 0.96, y: -4 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

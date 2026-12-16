@@ -170,8 +170,9 @@ function AdLinkDetailsDialogBody({
       </div>
 
       {tab === "settings" ? (
-        <div className={`${GLASS_DIALOG_FOOTER_CLASS} shrink-0 items-center justify-between`}>
-          <div className="flex gap-2">
+        // phone: save takes its own row under the other two
+        <div className={`${GLASS_DIALOG_FOOTER_CLASS} shrink-0 items-center justify-between max-md:flex-wrap`}>
+          <div className="flex gap-2 max-md:basis-full max-md:[&>*]:flex-1">
             {deleteButton}
             <Button variant="glass" onClick={() => void handleToggleActive()} isLoading={isToggling}>
               {adLink.is_active ? <Pause className="size-4" /> : <Play className="size-4" />}
@@ -184,6 +185,7 @@ function AdLinkDetailsDialogBody({
             form={AD_LINK_EDIT_FORM_ID}
             disabled={!editForm.canSubmit}
             isLoading={editForm.isSubmitting}
+            className="max-md:w-full"
           >
             {t("common.save")}
           </Button>

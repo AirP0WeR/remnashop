@@ -24,8 +24,9 @@ import { useAnalyticsPeriod } from "@pages/analytics/period";
 import { countTrend, ppTrend, previousPeriodHint, relativeTrend } from "@pages/analytics/trends";
 import { ListRow } from "@shared/ui/ListRow";
 
+// phone: icon (its tone is the status), code and revenue; the rest is in the promocode's card
 const TABLE_GRID =
-  "grid grid-cols-[32px_minmax(120px,1fr)_120px_120px_120px_104px_84px] items-center gap-3";
+  "grid grid-cols-[32px_minmax(0,1fr)_auto] md:grid-cols-[32px_minmax(120px,1fr)_120px_120px_120px_104px_84px] items-center gap-3";
 
 export function AnalyticsPromocodesPage() {
   const { t } = useTranslation();
@@ -36,7 +37,7 @@ export function AnalyticsPromocodesPage() {
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -82,7 +83,7 @@ function Overview({ data }: { data: PromocodeStats }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-5 xl:grid-cols-4">
         <KpiTile
           panel
           icon={Ticket}
@@ -154,18 +155,18 @@ function Overview({ data }: { data: PromocodeStats }) {
           <EmptyState text={t("analytics.promocodes.empty")} />
         ) : (
           <div className="overflow-x-auto pt-4">
-            <div className="min-w-[780px]">
+            <div className="md:min-w-[780px]">
               <div className={`${TABLE_GRID} ${GLASS_LIST_HEAD_CLASS}`}>
                 <span className="col-span-2">{t("analytics.promocodes.code")}</span>
-                <span>{t("analytics.promocodes.reward")}</span>
-                <span>{t("analytics.promocodes.activationsColumn")}</span>
+                <span className="max-md:hidden">{t("analytics.promocodes.reward")}</span>
+                <span className="max-md:hidden">{t("analytics.promocodes.activationsColumn")}</span>
                 <span className="text-right">
                   {t("analytics.promocodes.revenueColumn")}
                 </span>
-                <span className="text-right">
+                <span className="text-right max-md:hidden">
                   {t("analytics.promocodes.toPayment")}
                 </span>
-                <span className="text-right">
+                <span className="text-right max-md:hidden">
                   {t("promocodes.columns.status")}
                 </span>
               </div>
@@ -181,10 +182,10 @@ function Overview({ data }: { data: PromocodeStats }) {
                     <span className="truncate font-mono text-xs text-muted-foreground">
                       {row.code}
                     </span>
-                    <span>
+                    <span className="max-md:hidden">
                       <Tag>{rewardLabel(row)}</Tag>
                     </span>
-                    <span className="text-sm tabular-nums text-foreground">
+                    <span className="text-sm tabular-nums text-foreground max-md:hidden">
                       {row.total_activations.toLocaleString(language)}
                       <span className="text-muted-foreground">
                         {" / "}
@@ -194,12 +195,12 @@ function Overview({ data }: { data: PromocodeStats }) {
                     <span className="text-right text-sm font-semibold tabular-nums">
                       {formatMoney(row.revenue_after, currency, language)}
                     </span>
-                    <span className="text-right text-sm font-semibold tabular-nums">
+                    <span className="text-right text-sm font-semibold tabular-nums max-md:hidden">
                       {row.conversion_rate === null
                         ? t("common.none")
                         : formatPercent(row.conversion_rate, language)}
                     </span>
-                    <span className="text-right">
+                    <span className="text-right max-md:hidden">
                       <Badge tone={PROMOCODE_STATUS_BADGE_TONE[row.status]}>
                         {t(`promocodes.status.${row.status}` as ParseKeys)}
                       </Badge>

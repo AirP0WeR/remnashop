@@ -378,7 +378,7 @@
     },
     "revenue": {
       "title": "Выручка",
-      "description": "Сумма оплат за выбранный период",
+      "description": "Сумма оплат за период",
       "orders_one": "{{formatted}} транзакция",
       "orders_few": "{{formatted}} транзакции",
       "orders_many": "{{formatted}} транзакций",
@@ -475,7 +475,13 @@
       "connected_few": "{{connected}} из {{nodes}} узлов",
       "connected_many": "{{connected}} из {{nodes}} узлов",
       "connected_other": "{{connected}} из {{nodes}} узла",
-      "offlineSince": "офлайн {{time}}"
+      "online": "Онлайн",
+      "traffic": "Трафик",
+      "onlineShort": "Онлайн {{n}}",
+      "disabled": "отключён",
+      "offline": "офлайн",
+      "offlineFor": "Не в сети",
+      "connectedShort": "{{connected}} из {{nodes}}"
     },
     "clientApps": {
       "title": "Приложения и платформы",
@@ -1892,6 +1898,7 @@
       "testPaymentTelegram": "Тестовый платёж (Telegram)",
       "testPaymentCabinet": "Тестовый платёж (Веб-кабинет)",
       "testPaymentMethod": "Способ для теста",
+      "docs": "Документация шлюза",
       "recommended": "Рекомендуемый способ",
       "markup": {
         "title": "Наценка на способ оплаты",
@@ -3272,7 +3279,6 @@
       "durationUnderSecond": "менее секунды",
       "durationSeconds": "{{seconds}} с",
       "durationMinutes": "{{minutes}} мин {{seconds}} с",
-      "downloadButton": "Скачать",
       "downloadError": "Не удалось скачать резервную копию.",
       "dequeueButton": "Убрать из очереди",
       "stopButton": "Остановить",
@@ -5746,7 +5752,11 @@
         "others": "Другие → получат {{locale}}",
         "error": "Не удалось посчитать получателей.",
         "excluded": "Кроме заблокировавших бота",
-        "excludedMarketing": "Кроме заблокировавших бота и отписавшихся"
+        "excludedMarketing": "Кроме заблокировавших бота и отписавшихся",
+        "unit_one": "получатель",
+        "unit_few": "получателя",
+        "unit_many": "получателей",
+        "unit_other": "получателя"
       },
       "footer": {
         "sendNow": "Отправить сейчас",

@@ -296,7 +296,8 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
           disabled={!canEdit}
           placeholder={broadcastTitle({ ...form, title: null }, t("broadcasts.untitled"))}
           onChange={(event) => setForm({ ...form, title: event.target.value || null })}
-          className="min-w-40 flex-1"
+          className="min-w-40 flex-1 max-md:basis-[calc(100%-2.75rem)]"
+          // phone: the rest of the back button's row, the actions under it
           // the status inside the field's end: a ~20px badge 8px in, on the 36px well's curve
           end={
             <span className="flex shrink-0 pr-1">
@@ -318,7 +319,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
         />
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       {/* full width: the rows read better long, and both columns follow from them */}
       <Section
         icon={Settings2}
@@ -340,7 +341,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
           />
         </SectionRows>
       </Section>
-      <div className="flex flex-wrap items-start gap-5">
+      <div className="flex flex-wrap items-start gap-3 md:gap-5">
         {/* cards that come and go (delivery, the content tabs) fold like the settings' spoilers: height
             and opacity together; their 20px gap rides inside them, so it folds away too */}
         <div className="flex min-w-0 flex-[999_1_560px] flex-col">

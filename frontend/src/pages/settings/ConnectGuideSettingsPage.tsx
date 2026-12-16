@@ -336,7 +336,7 @@ function StepEditor({
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-white/[0.03] text-sm font-semibold">
           {index + 1}
         </span>
-        <div className="w-44">
+        <div className="w-44 min-w-0">
           <SelectDropdown
             value={step.icon}
             onChange={(icon) => onChange({ ...step, icon: icon as ConnectStep["icon"] })}
@@ -693,7 +693,8 @@ export function ConnectGuideSettingsPage() {
   }
 
   const guidePicker = (value: number | undefined, onChange: (id: number) => void, isDisabled: boolean) => (
-    <div className="w-56">
+    // phone: fills the header's line, beside the ⋮
+    <div className="w-56 max-md:w-auto max-md:min-w-0 max-md:flex-1">
       <SelectDropdown
         value={value === undefined ? "" : String(value)}
         onChange={(next) => onChange(Number(next))}
@@ -723,6 +724,7 @@ export function ConnectGuideSettingsPage() {
         icon={Smartphone}
         title={title}
         description={description}
+        asideFullOnPhone
         aside={guidePicker(guides.find((g) => g.is_primary)?.id, (id) => void handleOpen(id), !canDetail || isSaving)}
       >
         {switchRows}
@@ -799,6 +801,7 @@ export function ConnectGuideSettingsPage() {
           icon={Smartphone}
           title={title}
           description={description}
+          asideFullOnPhone
           aside={
             <>
               {guidePicker(saved.id, (id) => leaveDraft(() => void handleOpen(id)), isSaving)}
@@ -882,7 +885,7 @@ export function ConnectGuideSettingsPage() {
               )}
             </div>
 
-            <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
               <div className="flex flex-col gap-1">
                 <span className="px-3 pb-1 text-sm font-medium text-foreground">{t("connectGuide.apps")}</span>
                 {apps.map((candidate, index) => (
