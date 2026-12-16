@@ -5,7 +5,11 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 
-from app.api.dependencies.public import get_cabinet_customer, get_cabinet_user
+from app.api.dependencies.public import (
+    get_cabinet_customer,
+    get_cabinet_user,
+    get_linkable_cabinet_user,
+)
 from app.api.dependencies.rate_limit import FailureLimit, failure_rate_limit, rate_limit
 from app.api.errors import error_responses, status_for
 from app.core.config import AppConfig
@@ -136,7 +140,7 @@ async def confirm_merge(
 async def request_link_email_code(
     body: LinkEmailCodeRequest,
     use_case: FromDishka[RequestLinkEmailCodeUseCase],
-    user: UserDto = Depends(get_cabinet_customer),
+    user: UserDto = Depends(get_linkable_cabinet_user),
 ) -> None:
     try:
         await use_case(user, RequestLinkEmailCodeDto(email=body.email, locale=body.locale))
@@ -154,7 +158,7 @@ async def verify_link_email_code(
     body: LinkEmailVerifyRequest,
     request: Request,
     use_case: FromDishka[VerifyLinkEmailCodeUseCase],
-    user: UserDto = Depends(get_cabinet_customer),
+    user: UserDto = Depends(get_linkable_cabinet_user),
     guard: FailureLimit = Depends(
         failure_rate_limit(key="cabinet_link_email_verify_fail", limit=20, window_seconds=TIME_1M)
     ),

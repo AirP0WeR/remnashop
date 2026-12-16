@@ -26,7 +26,7 @@ def identity_kind_for(provider: OAuthProvider) -> IdentityKind:
 
 # no dashboard sign-in behind them: the only methods staff change from the cabinet
 STAFF_EDITABLE_KINDS: Final[frozenset[IdentityKind]] = frozenset(
-    identity_kind_for(provider) for provider in CABINET_ONLY_PROVIDERS
+    {IdentityKind.EMAIL, *(identity_kind_for(provider) for provider in CABINET_ONLY_PROVIDERS)}
 )
 
 
@@ -48,7 +48,7 @@ class IdentityDto:
     kind: IdentityKind
     linked: bool
     label: Optional[str]
-    # staff: Telegram and email are the dashboard's
+    # staff: Telegram is the dashboard's
     editable: bool = True
 
 

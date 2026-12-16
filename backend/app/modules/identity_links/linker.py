@@ -171,7 +171,7 @@ class IdentityLinker:
 
     async def _adopt_provider_email(self, user: UserDto, profile: OAuthProfile) -> None:
         # a proven address fills an empty slot; someone else's is ignored, never merged;
-        # a staff member's email is the dashboard's
+        # staff link an email only by its own code
         if (
             user.is_privileged
             or user.email is not None

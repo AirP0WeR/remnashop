@@ -214,21 +214,26 @@ def get_cabinet_user(
     return user
 
 
-def get_cabinet_customer(user: UserDto = Depends(get_cabinet_user)) -> UserDto:
-    """Customer self-service in the cabinet: staff manage their sign-in from the
-    dashboard. A blocked account never gets here, get_current_actor refuses it."""
-    if user.is_privileged:
-        raise ApiError(
-            status.HTTP_403_FORBIDDEN,
-            "This endpoint is available to customers only",
-            code=ErrorCode.PERMISSION_DENIED,
-        )
-    # the site-review account signs in with its issued login only
+def get_linkable_cabinet_user(user: UserDto = Depends(get_cabinet_user)) -> UserDto:
+    """Customers and staff alike, but not the site-review account: it signs in
+    with its issued login only."""
     if user.is_review_account:
         raise ApiError(
             status.HTTP_403_FORBIDDEN,
             "Not available to the site review account",
             code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED,
+        )
+    return user
+
+
+def get_cabinet_customer(user: UserDto = Depends(get_linkable_cabinet_user)) -> UserDto:
+    """Customer self-service in the cabinet: staff link Telegram and merge accounts
+    from the dashboard. A blocked account never gets here, get_current_actor refuses it."""
+    if user.is_privileged:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "This endpoint is available to customers only",
+            code=ErrorCode.PERMISSION_DENIED,
         )
     return user
 

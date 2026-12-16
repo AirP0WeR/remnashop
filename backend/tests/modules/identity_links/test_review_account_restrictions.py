@@ -16,17 +16,26 @@ from app.modules.users.repository import UserRepository
 from tests.modules.identity_links.conftest import bearer
 
 
-async def test_review_account_cannot_request_an_email_link_code(
+@pytest.mark.parametrize(
+    ("step", "body"),
+    [
+        ("code", {"email": "a@gmail.com"}),
+        ("verify", {"email": "a@gmail.com", "code": "123456"}),
+    ],
+)
+async def test_review_account_cannot_link_an_email(
     client: httpx.AsyncClient,
     user_repository: UserRepository,
     session_repository: SessionRepository,
     config: AppConfig,
+    step: str,
+    body: dict[str, str],
 ) -> None:
     user = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
     headers = await bearer(user.id, session_repository, config)
 
     response = await client.post(
-        f"{API_V1}/users/me/identities/email/code", json={"email": "a@gmail.com"}, headers=headers
+        f"{API_V1}/users/me/identities/email/{step}", json=body, headers=headers
     )
 
     assert (response.status_code, response.json()["code"]) == (403, "REVIEW_ACCOUNT_RESTRICTED")
