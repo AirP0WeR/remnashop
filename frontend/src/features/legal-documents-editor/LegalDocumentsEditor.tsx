@@ -1,4 +1,4 @@
-import { Scale } from "lucide-react";
+import { Pencil, Scale } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +9,7 @@ import { KIND_ICONS } from "@features/legal-documents-editor/legal-drafts";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
 import { ErrorState } from "@shared/ui/glass/EmptyState";
+import { IconButton } from "@shared/ui/IconButton";
 import { Row } from "@shared/ui/glass/Row";
 import { Section, SectionRows } from "@shared/ui/glass/Section";
 import { Spinner } from "@shared/ui/Spinner";
@@ -40,9 +41,13 @@ export function LegalDocumentsEditor() {
             if (!document) return null;
             return (
               <Row key={kind} icon={KIND_ICONS[kind]} label={t(`settings.legal.kinds.${kind}`)} description={status(document)}>
-                <Button variant="glass" size="sm" onClick={() => setEditing(kind)}>
+                <Button variant="glass" size="sm" onClick={() => setEditing(kind)} className="max-md:hidden">
                   {t("common.edit")}
                 </Button>
+                {/* phone: beside a two-word title the labeled button doesn't fit */}
+                <IconButton size="8" onClick={() => setEditing(kind)} className="md:hidden">
+                  <Pencil className="size-4" />
+                </IconButton>
               </Row>
             );
           })}

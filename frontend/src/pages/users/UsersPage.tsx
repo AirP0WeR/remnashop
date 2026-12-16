@@ -48,8 +48,9 @@ type Kpi = "all" | "subscribed" | "churned" | "blocked";
 const KPIS: Kpi[] = ["all", "subscribed", "churned", "blocked"];
 const FILTER_DEBOUNCE_MS = 200;
 
+// phone: no channels and subscriptions columns
 const ROW_GRID_CLASSNAME =
-  "grid grid-cols-[32px_minmax(0,1fr)_100px_110px_130px_130px_32px] items-center gap-3";
+  "grid grid-cols-[32px_minmax(0,1fr)_130px_130px_32px] md:grid-cols-[32px_minmax(0,1fr)_100px_110px_130px_130px_32px] items-center gap-3";
 
 const YES_DOT = dotIcon("bg-success");
 const NO_DOT = dotIcon("bg-muted-foreground");
@@ -202,7 +203,8 @@ export function UsersPage() {
   return (
     <div data-fills-main className={PAGE_CLASS}>
       <div className={PAGE_TOOLBAR_CLASS}>
-        <div className={PAGE_TOOLBAR_SEARCH_CLASS}>
+        {/* phone: search and each filter take a row, so their labels read in full */}
+        <div className={`${PAGE_TOOLBAR_SEARCH_CLASS} max-md:basis-full`}>
           <SearchField
             id="users-search"
             placeholder={t("users.filters.searchPlaceholder")}
@@ -210,7 +212,7 @@ export function UsersPage() {
             onChange={setSearchInput}
           />
         </div>
-        <div className="min-w-40 flex-1 md:w-56 md:min-w-0 md:flex-none">
+        <div className="min-w-40 flex-1 max-md:basis-full md:w-56 md:min-w-0 md:flex-none">
           <SelectDropdown
             id="users-blocked-by"
             value={blockedBy}
@@ -227,7 +229,7 @@ export function UsersPage() {
             ]}
           />
         </div>
-        <div className="min-w-40 flex-1 md:w-56 md:min-w-0 md:flex-none">
+        <div className="min-w-40 flex-1 max-md:basis-full md:w-56 md:min-w-0 md:flex-none">
           <SelectDropdown
             id="users-subscription"
             value={subscription}
@@ -243,7 +245,7 @@ export function UsersPage() {
             ]}
           />
         </div>
-        <div className="min-w-40 flex-1 md:w-56 md:min-w-0 md:flex-none">
+        <div className="min-w-40 flex-1 max-md:basis-full md:w-56 md:min-w-0 md:flex-none">
           <SelectDropdown
             id="users-trial"
             value={trial}
@@ -261,11 +263,11 @@ export function UsersPage() {
         </div>
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || statsState.kind === "loading"} />
-      <div className="flex flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 md:gap-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         {KPIS.map((value) => (
           <KpiTile
             panel
@@ -301,13 +303,13 @@ export function UsersPage() {
         {state.kind === "ready" && state.items.length === 0 && <EmptyState text={t(hasFilters ? "users.noMatches" : "users.empty")} size="page" />}
         {state.kind === "ready" && state.items.length > 0 && (
           <div className={LIST_SCROLL_X_CLASS}>
-            <div className="min-w-[860px]">
+            <div className="min-w-[620px] md:min-w-[860px]">
               <div
                 className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}
               >
                 <span className="col-span-2">{sortHeader("name", t("users.columns.user"))}</span>
-                {sortHeader("channels", t("users.columns.channels"))}
-                {sortHeader("subscriptions", t("users.columns.subscriptions"))}
+                <span className="max-md:hidden">{sortHeader("channels", t("users.columns.channels"))}</span>
+                <span className="max-md:hidden">{sortHeader("subscriptions", t("users.columns.subscriptions"))}</span>
                 {sortHeader("created_at", t("users.columns.registered"))}
                 {sortHeader("last_seen", t("users.columns.lastSeen"))}
                 <span />
@@ -444,7 +446,7 @@ export function UsersPage() {
                           {userContacts(user, t)}
                         </span>
                       </span>
-                      <span className="flex flex-wrap gap-1">
+                      <span className="flex flex-wrap gap-1 max-md:hidden">
                         {channels(user).map(({ key, icon: Icon }) => (
                           <span
                             key={key}
@@ -454,7 +456,7 @@ export function UsersPage() {
                           </span>
                         ))}
                       </span>
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-1 max-md:hidden">
                         {subscriptionCounts(user).map(({ status, count }) => (
                           <Badge key={status} tone={SUBSCRIPTION_STATUS_BADGE_TONE[status]} shape="count">
                             {count}

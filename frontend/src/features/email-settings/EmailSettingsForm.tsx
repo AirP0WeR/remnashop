@@ -281,10 +281,12 @@ function EmailSettingsBody({ settings, onSaved }: { settings: EmailSettings; onS
           icon={Mail}
           title={t("settings.email.title")}
           description={t("settings.email.description")}
+          asideFullOnPhone
           aside={
             <>
-              {/* w-max: the capsule hugs its tabs, so the status pill stays on the same line */}
-              <div className="w-max">
+              {/* w-max: the capsule hugs its tabs, so the status pill stays on the same line;
+                  phone: the tabs fill the line beside the pill, 10px in to leave it room */}
+              <div className="w-max max-md:min-w-0 max-md:flex-1 max-md:basis-0 max-md:[&_[data-tab]>span:last-child]:px-2.5">
                 <PillTabs
                   items={PROFILES.map((profile) => ({ key: profile, label: t(`settings.email.tabs.${profile}`) }))}
                   activeKey={tab}
@@ -303,7 +305,14 @@ function EmailSettingsBody({ settings, onSaved }: { settings: EmailSettings; onS
                 saving={isSaving}
                 beside={
                   <>
-                    {canTest && <TestButton profile={tab} disabled={!(showsBulk ? bulk : main).isConfigured} />}
+                    {/* phone: save and reset share the first line, the test email takes the next one whole */}
+                    {canTest && (
+                      <TestButton
+                        profile={tab}
+                        disabled={!(showsBulk ? bulk : main).isConfigured}
+                        className="max-md:order-last max-md:w-full"
+                      />
+                    )}
                     {/* until set up, broadcasts go through the main server; turning off brings that back */}
                     {!showsBulk && canResetMain && (
                       <Button
@@ -382,6 +391,7 @@ function RateRow({ profile, value, error, onChange }: RateRowProps) {
           t(profile === "bulk" ? "settings.emailBulk.rateHint" : "settings.email.rateHint")
         )
       }
+      stackOnPhone
     >
       <Input
         id={`${profile}-email-rate`}
@@ -401,7 +411,7 @@ function RateRow({ profile, value, error, onChange }: RateRowProps) {
 }
 
 /** Sends with the saved settings, not the draft. */
-function TestButton({ profile, disabled }: { profile: Profile; disabled: boolean }) {
+function TestButton({ profile, disabled, className }: { profile: Profile; disabled: boolean; className?: string }) {
   const { t } = useTranslation();
   const [isTesting, setIsTesting] = useState(false);
 
@@ -418,7 +428,7 @@ function TestButton({ profile, disabled }: { profile: Profile; disabled: boolean
   };
 
   return (
-    <Button variant="glass" onClick={() => void handleTest()} isLoading={isTesting} disabled={disabled}>
+    <Button variant="glass" onClick={() => void handleTest()} isLoading={isTesting} disabled={disabled} className={className}>
       {t("settings.email.testButton")}
     </Button>
   );

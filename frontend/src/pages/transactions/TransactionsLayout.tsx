@@ -13,9 +13,10 @@ export function TransactionsLayout() {
 
   return (
     <div data-fills-main className={PAGE_CLASS}>
-      <div className={`${PAGE_BAR_CLASS} flex flex-wrap items-center gap-5 md:flex-nowrap`}>
+      <div className={`${PAGE_BAR_CLASS} flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-5`}>
         <TransactionsTabs active={isRecurring ? "recurring" : "orders"} />
-        <div ref={setFiltersSlot} className="flex min-w-0 flex-1" />
+        {/* phone: the filters under the tabs, beside them there is no room */}
+        <div ref={setFiltersSlot} className="flex min-w-0 flex-1 max-md:basis-full" />
       </div>
       <Suspense fallback={null}>
         <Outlet context={filtersSlot} />

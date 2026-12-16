@@ -67,7 +67,7 @@ export function RecipientsPreview({ state, category, defaultLocale, contentLocal
         <>
           <div className="flex items-baseline gap-2">
             <span className={`${KPI_VALUE_CLASS} text-foreground`}>{format(total)}</span>
-            <span className="text-sm text-muted-foreground">{t("broadcasts.editor.recipients.title").toLowerCase()}</span>
+            <span className="text-sm text-muted-foreground">{t("broadcasts.editor.recipients.unit", { count: total })}</span>
           </div>
           {/* a share bar each, of the total: one customer can be counted on both channels */}
           {channelCounts.length > 0 && (

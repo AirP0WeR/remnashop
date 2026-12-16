@@ -545,7 +545,8 @@ function PlanEditDialogBody({
                   </Button>
                 )}
                 {canAddDuration && (
-                  <div className="flex items-center gap-1.5">
+                  // phone: three a row, six don't fit the dialog's width
+                  <div className="grid grid-cols-3 gap-1.5 md:flex md:items-center">
                     {presets.map((days) => (
                       <PresetButton key={days} onClick={() => addDuration(String(days))}>
                         {days}

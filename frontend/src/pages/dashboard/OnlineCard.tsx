@@ -9,8 +9,8 @@ import { MIN_CHART_POINTS } from "@shared/ui/chart";
 import { KPI_VALUE_CLASS } from "@shared/ui/classes";
 import { Section } from "@shared/ui/glass/Section";
 import { ErrorState } from "@shared/ui/glass/EmptyState";
-import { SegmentedPills } from "@shared/ui/SegmentedPills";
 import { Spinner } from "@shared/ui/Spinner";
+import { CardSwitch } from "@shared/ui/CardSwitch";
 import { Tag } from "@shared/ui/Tag";
 import { formatChartDay, formatChartDayLong, useChart } from "@pages/dashboard/chart-data";
 import { TrendChart } from "@pages/dashboard/charts";
@@ -123,7 +123,7 @@ export function OnlineCard({
       icon={Wifi}
       title={t("dashboard.online.title")}
       description={t("dashboard.online.description")}
-      aside={<SegmentedPills compact value={view} onChange={setView} options={options} />}
+      aside={<CardSwitch value={view} onChange={setView} options={options} />}
     >
       {view === "hours" ? <HourlyBody state={hourlyState} /> : <DailyBody days={view} refreshKey={refreshKey} />}
     </Section>

@@ -354,6 +354,20 @@ function BlacklistSourcesCard({ state, setSources, permissions, onSynced }: Blac
     }
   };
 
+  const sourceErrorBadge = (source: BlacklistSource) =>
+    source.last_error && (
+      <FieldHint
+        text={source.last_error}
+        side="bottom"
+        error
+        trigger={
+          <Badge tone="error" className="cursor-help">
+            {t("blacklist.sources.errorBadge")}
+          </Badge>
+        }
+      />
+    );
+
   return (
     <BlacklistCard
       icon={Globe}
@@ -361,7 +375,7 @@ function BlacklistSourcesCard({ state, setSources, permissions, onSynced }: Blac
       description={t("blacklist.sources.description")}
       action={
         permissions.includes("BLACKLIST_SYNC") && (
-          <Button variant="glass" icon={RefreshCw} onClick={() => void handleSync()} isLoading={isSyncing}>
+          <Button variant="glass" icon={RefreshCw} onClick={() => void handleSync()} isLoading={isSyncing} className="max-md:flex-1">
             {t("blacklist.sources.syncNow")}
           </Button>
         )
@@ -434,30 +448,23 @@ function BlacklistSourcesCard({ state, setSources, permissions, onSynced }: Blac
                       className="min-w-0"
                       trigger={<span className="min-w-0 cursor-help truncate">{source.name ?? source.url}</span>}
                     />
-                    {source.last_error && (
-                      <FieldHint
-                        text={source.last_error}
-                        side="bottom"
-                        error
-                        trigger={
-                          <Badge tone="error" className="cursor-help">
-                            {t("blacklist.sources.errorBadge")}
-                          </Badge>
-                        }
-                      />
-                    )}
+                    <span className="contents max-md:hidden">{sourceErrorBadge(source)}</span>
                   </>
                 }
                 description={
-                  <p className="truncate">
-                    {t("blacklist.sources.entriesCount", { count: source.entries_count })}
-                    {" · "}
-                    {source.last_synced_at
-                      ? t("blacklist.sources.lastSynced", {
-                          date: formatDateTime(source.last_synced_at, i18n.language),
-                        })
-                      : t("blacklist.sources.neverSynced")}
-                  </p>
+                  <>
+                    {/* phone: the badge under the name, beside it the name got ~70px */}
+                    {source.last_error && <span className="my-1 flex md:hidden">{sourceErrorBadge(source)}</span>}
+                    <p className="truncate">
+                      {t("blacklist.sources.entriesCount", { count: source.entries_count })}
+                      {" · "}
+                      {source.last_synced_at
+                        ? t("blacklist.sources.lastSynced", {
+                            date: formatDateTime(source.last_synced_at, i18n.language),
+                          })
+                        : t("blacklist.sources.neverSynced")}
+                    </p>
+                  </>
                 }
               >
                 {permissions.includes("BLACKLIST_SOURCE_REMOVE") && (

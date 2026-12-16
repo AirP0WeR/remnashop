@@ -131,10 +131,12 @@ export function PanelSyncButtons({ onFinished }: { onFinished: () => void }) {
   const confirmKey = DIRECTIONS.find((d) => d.direction === confirming)?.key;
 
   return (
-    <div className="flex items-center gap-2">
+    // phone: a row of its own under the filters, the buttons sharing it
+    <div className="flex items-center gap-2 max-md:w-full">
       {allowed.map(({ direction, key, icon }) => (
         <Button
           key={direction}
+          className="max-md:flex-1"
           variant="glass"
           icon={icon}
           isLoading={isRunning(status, direction)}

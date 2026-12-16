@@ -13,8 +13,9 @@ export interface TabBarItem {
   isActive: boolean;
 }
 
-/** Route tabs in a 48px glass-panel capsule: 36px tabs 6px in, 14px medium. */
-export function TabBar({ items }: { items: TabBarItem[] }) {
+/** Route tabs in a 48px glass-panel capsule: 36px tabs 6px in, 14px medium.
+ *  stretchOnPhone: below md the capsule fills its container and the tabs share the width equally. */
+export function TabBar({ items, stretchOnPhone = false }: { items: TabBarItem[]; stretchOnPhone?: boolean }) {
   const tabsRef = useHorizontalWheelScroll<HTMLDivElement>();
   const navRef = useRef<HTMLElement>(null);
   const activeKey = items.find((item) => item.isActive)?.key;
@@ -31,8 +32,14 @@ export function TabBar({ items }: { items: TabBarItem[] }) {
   }, [shownKey]);
 
   return (
-    <nav ref={navRef} className="glass-panel inline-flex h-12 max-w-full rounded-full p-1.5">
-      <div ref={tabsRef} className="no-scrollbar relative isolate flex gap-1 overflow-x-auto rounded-full">
+    <nav
+      ref={navRef}
+      className={`glass-panel inline-flex h-12 max-w-full rounded-full p-1.5 ${stretchOnPhone ? "max-md:flex max-md:w-full" : ""}`}
+    >
+      <div
+        ref={tabsRef}
+        className={`no-scrollbar relative isolate flex gap-1 overflow-x-auto rounded-full ${stretchOnPhone ? "max-md:flex-1" : ""}`}
+      >
         <ActivePill activeIndex={items.findIndex((item) => item.key === shownKey)} />
         {items.map(({ key, to, icon: Icon, label, isActive }) => (
           <MotionLink
@@ -46,7 +53,9 @@ export function TabBar({ items }: { items: TabBarItem[] }) {
               if (isActive) event.preventDefault();
               else setPressed({ key, from: activeKey });
             }}
-            className="group relative flex h-9 shrink-0 items-center rounded-full text-sm font-medium"
+            className={`group relative flex h-9 shrink-0 items-center justify-center rounded-full text-sm font-medium ${
+              stretchOnPhone ? "max-md:flex-1" : ""
+            }`}
           >
             {key !== shownKey && <span className={TAB_HOVER_CLASS} />}
             <span

@@ -200,7 +200,10 @@ function ImageSlot({ target, kind, hasImage, label, hint, canUpload, canDelete, 
               onChange={(event) => void handleFileChange(event)}
             />
             <Upload className="size-4" />
-            {hasImage ? t("settings.appearance.replace") : t("settings.appearance.upload")}
+            {/* phone: three slots abreast leave the button too narrow for its label */}
+            <span className="max-md:hidden">
+              {hasImage ? t("settings.appearance.replace") : t("settings.appearance.upload")}
+            </span>
           </motion.label>
         )}
       </div>
@@ -636,7 +639,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         className="h-4 w-full rounded-full ring-1 ring-white/10"
                         style={{ background: `linear-gradient(to right, ${shaderStops.join(", ")})` }}
                       />
-                      <div className="grid grid-cols-2 gap-2">
+                      {/* phone: a tile per line, two abreast cut the names */}
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className={ownShaderBase ? "" : "pointer-events-none opacity-40"}>
                           <ShaderSwatch
                             label={t("settings.appearance.shaderBase")}

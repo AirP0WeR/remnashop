@@ -78,6 +78,7 @@ export function TranslationsEditorForm() {
   const [pendingImport, setPendingImport] = useState<TranslationsExportPayload | null>(null);
   const [isResetAllConfirmOpen, setIsResetAllConfirmOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
   const permissions = usePermissions();
 
   const entries = entriesState.kind === "ready" ? entriesState.data : [];
@@ -211,23 +212,25 @@ export function TranslationsEditorForm() {
     <Section
       flush
       className="min-h-0 flex-1"
+      asideFullOnPhone
       icon={Languages}
       title={t("dialogs.texts.title")}
       description={t("dialogs.texts.description")}
       aside={
         <>
           {permissions.includes("TRANSLATIONS_EXPORT") && (
-            <Button variant="glass" icon={Download} onClick={() => void handleExport()}>
-              {t("dialogs.toolbar.export")}
+            // phone: one full-width line, export and import as icons, reset keeps its words
+            <Button variant="glass" icon={Download} onClick={() => void handleExport()} className="max-md:flex-1">
+              <span className="max-md:hidden">{t("dialogs.toolbar.export")}</span>
             </Button>
           )}
           {permissions.includes("TRANSLATIONS_IMPORT") && (
-            <Button variant="glass" icon={Upload} onClick={() => fileInputRef.current?.click()}>
-              {t("dialogs.toolbar.import")}
+            <Button variant="glass" icon={Upload} onClick={() => fileInputRef.current?.click()} className="max-md:flex-1">
+              <span className="max-md:hidden">{t("dialogs.toolbar.import")}</span>
             </Button>
           )}
           {permissions.includes("TRANSLATIONS_RESET_ALL") && (
-            <Button variant="glassDanger" icon={RotateCcw} onClick={() => setIsResetAllConfirmOpen(true)}>
+            <Button variant="glassDanger" icon={RotateCcw} onClick={() => setIsResetAllConfirmOpen(true)} className="max-md:flex-[3]">
               {t("dialogs.inspector.resetAll")}
             </Button>
           )}
@@ -251,7 +254,8 @@ export function TranslationsEditorForm() {
       {entriesState.kind === "ready" && (
         <div className="flex flex-col gap-4 p-4">
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* phone: each control on a full-width line, pill options sharing it equally */}
+            <div className="flex flex-wrap items-center justify-between gap-3 max-md:gap-2 max-md:[&>*]:basis-full max-md:[&>div>div>button]:flex-1">
               <SegmentedPills
                 compact
                 value={area}
@@ -266,7 +270,7 @@ export function TranslationsEditorForm() {
                   dot: groupsIn(item).some(hasUntranslated),
                 }))}
               />
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-md:[&>*]:basis-full max-md:[&>div>div>button]:flex-1">
                 {activeLocales.length > 1 && activeLocale !== null && (
                   <SegmentedPills
                     compact
@@ -324,7 +328,7 @@ export function TranslationsEditorForm() {
             </div>
           </div>
 
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
             {/* the scroll sits inside the card: on the card itself the scrollbar squares its rounded corners */}
             <div className={`${GLASS_INNER_CARD_CLASS} overflow-hidden`}>
               <div className="flex max-h-[560px] flex-col gap-0.5 overflow-y-auto p-1.5">
@@ -334,7 +338,13 @@ export function TranslationsEditorForm() {
                     <Pressable
                       key={key}
                       type="button"
-                      onClick={() => setPickedKey(key)}
+                      onClick={() => {
+                        setPickedKey(key);
+                        // phone: the editor sits under the list, out of sight; bring it up once it has rendered
+                        if (window.matchMedia("(width < 768px)").matches) {
+                          requestAnimationFrame(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                        }
+                      }}
                       className={`flex min-w-0 items-center gap-2 rounded-full px-2.5 text-left font-mono text-xs transition-colors ${
                         key === selectedKey ? "bg-accent font-medium text-primary" : "text-foreground/80 hover:bg-white/[0.04]"
                       }`}
@@ -348,7 +358,7 @@ export function TranslationsEditorForm() {
             </div>
 
             {selected !== null && selectedKey !== null && activeLocale !== null && (
-              <div className={`${GLASS_INNER_CARD_CLASS} flex flex-col gap-4 p-4`}>
+              <div ref={editorRef} className={`${GLASS_INNER_CARD_CLASS} flex scroll-mt-24 flex-col gap-4 p-4`}>
                 <InspectorHeader title={keyTail(selectedKey)} subtitle={<span className="font-mono">{selectedKey}</span>} />
                 <InspectorDivider />
                 <TextEditorPanel

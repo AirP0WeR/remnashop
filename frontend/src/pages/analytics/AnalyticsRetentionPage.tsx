@@ -33,7 +33,9 @@ const DARK_TEXT_FROM = 0.45;
 const SOON_DAYS = 7;
 const CURVE_COHORTS = 3;
 const CURVE_MIN_MONTHS = 6;
-const EXPIRING_GRID = "grid grid-cols-[32px_minmax(0,1.4fr)_minmax(0,1fr)_110px_120px_80px] items-center gap-3";
+// phone: avatar, name with its expiry under it, and the total; plans and renewals are in the customer's card
+const EXPIRING_GRID =
+  "grid grid-cols-[32px_minmax(0,1fr)_auto] md:grid-cols-[32px_minmax(0,1.4fr)_minmax(0,1fr)_110px_120px_80px] items-center gap-3";
 
 // theme tokens, not hex: --color-primary follows the dashboard's appearance settings
 const CHART_TICK = { fill: "var(--color-muted-foreground)", fontSize: 12 };
@@ -56,7 +58,7 @@ export function AnalyticsRetentionPage() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading" || cohorts.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -95,7 +97,7 @@ function Overview({ data, cohorts }: { data: Retention; cohorts: AsyncState<Coho
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-5 xl:grid-cols-4">
         {data.points.map((point) => (
           <KpiTile
             panel
@@ -124,7 +126,7 @@ function Overview({ data, cohorts }: { data: Retention; cohorts: AsyncState<Coho
 
       <ExpiringCard data={data} />
 
-      <div className={`grid grid-cols-1 gap-5 ${cohortData ? "lg:grid-cols-2" : ""}`}>
+      <div className={`grid grid-cols-1 gap-3 md:gap-5 ${cohortData ? "lg:grid-cols-2" : ""}`}>
         {cohortData && <CurveCard data={cohortData} />}
         <Section
           stretched
@@ -241,7 +243,7 @@ function CurveCard({ data }: { data: Cohorts }) {
                 tick={CHART_TICK}
                 axisLine={false}
                 tickLine={false}
-                width={40}
+                width={48}
               />
               <Tooltip
                 cursor={CHART_CURSOR}
@@ -377,13 +379,13 @@ function ExpiringList({ currency }: { currency: Retention["report_currency"] }) 
   return (
     <div>
       <div className="overflow-x-auto">
-        <div className="min-w-[640px]">
+        <div className="md:min-w-[640px]">
           <div className={`${EXPIRING_GRID} ${GLASS_LIST_HEAD_CLASS}`}>
             <span className="col-span-2">{t("analytics.retention.customer")}</span>
-            <span>{t("analytics.retention.subscriptionsColumn")}</span>
-            <span>{t("analytics.retention.expires")}</span>
+            <span className="max-md:hidden">{t("analytics.retention.subscriptionsColumn")}</span>
+            <span className="max-md:hidden">{t("analytics.retention.expires")}</span>
             <span className="text-right">{t("analytics.totalPaid")}</span>
-            <span className="text-right">{t("analytics.retention.renewals")}</span>
+            <span className="text-right max-md:hidden">{t("analytics.retention.renewals")}</span>
           </div>
           <div className={LIST_BODY_CLASS}>
             {state.items.map((row) => {
@@ -407,14 +409,17 @@ function ExpiringList({ currency }: { currency: Retention["report_currency"] }) 
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">#{row.user_id}</span>
                     </span>
                     {row.username && (
-                      <span className="block truncate font-mono text-xs text-muted-foreground">@{row.username}</span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground max-md:hidden">@{row.username}</span>
                     )}
+                    <span className={`block text-xs md:hidden ${days <= SOON_DAYS ? "text-warning" : "text-muted-foreground"}`}>
+                      {inDays}
+                    </span>
                   </span>
-                  <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
+                  <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground max-md:hidden">
                     <span className="truncate">{row.plan_names[0]}</span>
                     {row.plan_names.length > 1 && <Tag>+{row.plan_names.length - 1}</Tag>}
                   </span>
-                  <span>
+                  <span className="max-md:hidden">
                     <Badge tone={days <= SOON_DAYS ? "warning" : "neutral"}>
                       {inDays}
                     </Badge>
@@ -422,7 +427,7 @@ function ExpiringList({ currency }: { currency: Retention["report_currency"] }) 
                   <span className="text-right text-sm font-semibold tabular-nums text-foreground">
                     {formatMoney(row.spent, currency, language)}
                   </span>
-                  <span className="text-right text-xs tabular-nums text-muted-foreground">
+                  <span className="text-right text-xs tabular-nums text-muted-foreground max-md:hidden">
                     {row.renewals.toLocaleString(language)}
                   </span>
                 </ListRow>

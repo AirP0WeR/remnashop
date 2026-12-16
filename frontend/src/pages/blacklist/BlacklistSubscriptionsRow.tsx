@@ -48,15 +48,19 @@ export function BlacklistSubscriptionsRow({ canUpdate }: { canUpdate: boolean })
     <SectionRows>
       <Row
         icon={CreditCard}
+        stackOnPhone="always"
         label={t("blacklist.subscriptions.label")}
         description={t(`blacklist.subscriptions.hints.${state.data.subscription_action}`)}
       >
-        <PillTabs
-          items={ACTIONS.map((action) => ({ key: action, label: t(`blacklist.subscriptions.${action}`) }))}
-          activeKey={state.data.subscription_action}
-          onSelect={handleSelect}
-          disabled={!canUpdate || isSaving}
-        />
+        {/* phone: under the text and the icon too (44px circle + 12px gap), the label column alone is too narrow for three */}
+        <div className="max-md:-ml-14 max-md:w-[calc(100%+3.5rem)]">
+          <PillTabs
+            items={ACTIONS.map((action) => ({ key: action, label: t(`blacklist.subscriptions.${action}`) }))}
+            activeKey={state.data.subscription_action}
+            onSelect={handleSelect}
+            disabled={!canUpdate || isSaving}
+          />
+        </div>
       </Row>
 
       {confirmDelete && (

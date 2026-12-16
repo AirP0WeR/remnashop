@@ -54,7 +54,9 @@ import { ListRow } from "@shared/ui/ListRow";
 import type { ApiSchema } from "@shared/api/schemas";
 import { allValues } from "@shared/lib/all-values";
 
-const ROW_GRID_CLASSNAME = "grid grid-cols-[32px_minmax(0,2fr)_64px_minmax(0,1fr)_140px_16px] items-center gap-3";
+// phone: no participants and IP columns, the participants go under the event's title
+const ROW_GRID_CLASSNAME =
+  "grid grid-cols-[32px_minmax(0,1fr)_auto_16px] md:grid-cols-[32px_minmax(0,2fr)_64px_minmax(0,1fr)_140px_16px] items-center gap-3";
 
 // in sidebar order
 const CATEGORIES = allValues<ApiSchema<"EventCategory">>()([
@@ -143,7 +145,8 @@ export function EventLogPage() {
   return (
     <div data-fills-main className={PAGE_CLASS}>
       <div className={PAGE_TOOLBAR_CLASS}>
-        <div className={PAGE_TOOLBAR_SEARCH_CLASS}>
+        {/* phone: search and category take a row each, the two dates share one */}
+        <div className={`${PAGE_TOOLBAR_SEARCH_CLASS} max-md:basis-full`}>
           <SearchField
             id="event-log-actor"
             placeholder={t("eventLog.filters.actorPlaceholder")}
@@ -152,7 +155,7 @@ export function EventLogPage() {
           />
         </div>
 
-        <div className="min-w-40 flex-1 md:w-48 md:min-w-0 md:flex-none">
+        <div className="min-w-40 flex-1 max-md:basis-full md:w-48 md:min-w-0 md:flex-none">
           <SelectDropdown
             id="event-log-category"
             value={category}
@@ -172,7 +175,7 @@ export function EventLogPage() {
           />
         </div>
 
-        <div className="min-w-40 flex-1 md:w-40 md:min-w-0 md:flex-none">
+        <div className="min-w-0 flex-1 md:w-40 md:flex-none">
           <DatePickerField
             id="event-log-date-from"
             value={dateFromInput}
@@ -181,7 +184,7 @@ export function EventLogPage() {
           />
         </div>
 
-        <div className="min-w-40 flex-1 md:w-40 md:min-w-0 md:flex-none">
+        <div className="min-w-0 flex-1 md:w-40 md:flex-none">
           <DatePickerField
             id="event-log-date-to"
             value={dateToInput}
@@ -209,12 +212,12 @@ export function EventLogPage() {
             {state.items.length > 0 && (
               <>
                 <div className={LIST_SCROLL_X_CLASS}>
-                  <div className="min-w-[640px]">
+                  <div className="md:min-w-[640px]">
                     <div className={`${ROW_GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}>
                       <span className="col-span-2">{t("eventLog.columns.eventType")}</span>
                       <span>{t("eventLog.columns.occurredAt")}</span>
-                      <span>{t("eventLog.columns.actor")}</span>
-                      <span>{t("eventLog.detail.ip")}</span>
+                      <span className="max-md:hidden">{t("eventLog.columns.actor")}</span>
+                      <span className="max-md:hidden">{t("eventLog.detail.ip")}</span>
                     </div>
                     <div className="flex flex-col gap-3">
                       {groups.map((group) => (
@@ -236,14 +239,21 @@ export function EventLogPage() {
                               className={ROW_GRID_CLASSNAME}
                             >
                               <IconCircle glyph={<EventTypeIcon entry={entry} className="size-4" />} />
-                              <span className="truncate text-sm font-medium text-foreground/90">{eventTitle(entry, t)}</span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium text-foreground/90">
+                                  {eventTitle(entry, t)}
+                                </span>
+                                <span className="block truncate text-xs text-muted-foreground md:hidden">
+                                  <EntryParticipants entry={entry} />
+                                </span>
+                              </span>
                               <span className="text-sm tabular-nums text-foreground">
                                 {formatTime(entry.occurred_at, i18n.language)}
                               </span>
-                              <span className="truncate text-sm text-foreground">
+                              <span className="truncate text-sm text-foreground max-md:hidden">
                                 <EntryParticipants entry={entry} />
                               </span>
-                              <span className="truncate font-mono text-xs text-muted-foreground">
+                              <span className="truncate font-mono text-xs text-muted-foreground max-md:hidden">
                                 {entry.ip_address ?? "—"}
                               </span>
                               <ChevronRight className="size-4 text-muted-foreground" />

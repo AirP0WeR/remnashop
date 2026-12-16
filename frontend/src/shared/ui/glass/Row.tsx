@@ -34,6 +34,10 @@ interface RowProps {
   /** sm: a 48px row in a dialog's DialogCard list: the 32px circle 8px in, a 20px badge 14px from the end,
    *  a 32px end button (data-row-button) 8px */
   size?: "md" | "sm";
+  /** on a phone, controls wrap under the label once it has less than 160px, not 96px: for wide controls
+   *  (a field, a button) that would squeeze the label into three lines; "always": under it in every row,
+   *  so rows with fewer controls line up with the rest */
+  stackOnPhone?: boolean | "always";
 }
 
 const HEAD_CLASS = {
@@ -43,14 +47,14 @@ const HEAD_CLASS = {
 
 /** A 60px settings row in SectionRows: icon, label, controls. Every end item sits as far from the
  *  side as from top and bottom, on the pill's 30px curve: 32px items 14px in, the 28px switch 16px. */
-export function Row({ icon, tone, glyph, label, description, hint, children, onClick, expanded, chevron = true, panel, onSubmit, size = "md" }: RowProps) {
+export function Row({ icon, tone, glyph, label, description, hint, children, onClick, expanded, chevron = true, panel, onSubmit, size = "md", stackOnPhone = false }: RowProps) {
   const small = size === "sm";
   const head = (
     <>
       {(icon || glyph) && <IconCircle icon={icon} glyph={glyph} tone={tone} />}
       <div className={`flex min-w-0 flex-1 items-center gap-x-3 gap-y-2 ${small ? "" : "flex-wrap"}`}>
-        {/* basis: controls too wide to leave the text 96px wrap under it */}
-        <div className={`min-w-0 flex-1 ${small ? "" : "basis-24"}`}>
+        {/* basis: controls too wide to leave the text 96px (stackOnPhone: 160px on a phone) wrap under it */}
+        <div className={`min-w-0 flex-1 ${small ? "" : stackOnPhone ? "basis-40 md:basis-24" : "basis-24"}`}>
           <p className={`flex items-center gap-1.5 text-sm font-medium text-foreground ${small ? "min-w-0 leading-tight" : "leading-5"}`}>
             {small && typeof label === "string" ? <span className="truncate">{label}</span> : label}
             {hint && <FieldHint text={hint} />}
@@ -67,8 +71,9 @@ export function Row({ icon, tone, glyph, label, description, hint, children, onC
         )}
         {children && (
           // a control's click stays its own, not the row's; a badge or a date presses the row
+          // stackOnPhone: wrapped under the label, the controls keep to the end, in line with the other rows' switches
           <div
-            className="flex max-w-full shrink-0 items-center gap-2"
+            className={`flex max-w-full shrink-0 items-center gap-2 ${stackOnPhone === "always" ? "max-md:basis-full max-md:justify-end" : stackOnPhone ? "max-md:ml-auto" : ""}`}
             onClick={(event) => {
               const control = (event.target as Element).closest(INTERACTIVE_SELECTOR);
               if (control && event.currentTarget.contains(control)) event.stopPropagation();
@@ -80,13 +85,16 @@ export function Row({ icon, tone, glyph, label, description, hint, children, onC
       </div>
     </>
   );
-  const corner = expanded && panel ? "rounded-[30px]" : "rounded-full";
+  // 30px: a 60px row's full round; a row grown taller (a wrapped label) keeps it instead of bending into a pill
+  const headCorner = small ? "rounded-full" : "rounded-[30px]";
+  const corner = expanded && panel ? "rounded-[30px]" : headCorner;
   // a line under an sm row followed by another, as a page table's: an inset shadow takes no height
   const divider = small
     ? "[&:has(+[data-row-sm])]:shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-border)_50%,transparent)]"
     : "";
   // group/row: an end item can react to the row's hover (a revoke button reddens)
-  const headClass = `group/row flex items-center gap-3 rounded-full ${HEAD_CLASS[size]}`;
+  // "always" on a phone: the icon by the label, not centred on the controls' line below it
+  const headClass = `group/row flex items-center gap-3 ${stackOnPhone === "always" ? "max-md:items-start" : ""} ${headCorner} ${HEAD_CLASS[size]}`;
   const body = (
     <>
       {onClick ? (

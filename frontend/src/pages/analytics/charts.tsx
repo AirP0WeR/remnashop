@@ -8,6 +8,11 @@ import { EmptyState } from "@shared/ui/glass/EmptyState";
 
 const FILL_CLASS = { primary: "bg-primary", warning: "bg-warning", success: "bg-success" } as const;
 const MAX_LABELED_COLUMNS = 14;
+// a phone's chart is ~300px wide; a 12px label takes ~6.5px a character
+const PHONE_CHART_WIDTH = 300;
+const LABEL_CHAR_WIDTH = 6.5;
+// room between two labels, the left one may be pinned to the edge
+const LABEL_GAP = 16;
 // bars grow from zero as the page fades in, and ease to new values
 const GROW_CLASS = "duration-500 ease-out";
 
@@ -38,10 +43,46 @@ export function BarRows({
   const cellCount = Math.max(head ? head.length - 2 : 0, ...rows.map((row) => row.cells.length));
   const gridTemplateColumns = `minmax(0,1.4fr) minmax(0,${compact ? "1.4fr" : "2fr"})${cellCount > 0 ? ` repeat(${cellCount}, auto)` : ""}`;
 
+  const bar = (row: BarRow) => (
+    <div className="h-2 rounded-full glass-track">
+      <div
+        className={`h-full rounded-full transition-[width] ${GROW_CLASS} ${FILL_CLASS[row.tone ?? "primary"]}`}
+        style={{ width: `${entered && max > 0 ? (row.value / max) * 100 : 0}%` }}
+      />
+    </div>
+  );
+
   return (
-    // pt-4: under a Section's header line
-    // @container: a cell can drop a word once the card is narrow
-    <div className="@container overflow-x-auto pt-4">
+    <>
+      {/* phone: the name on a line of its own, the bar and the numbers under it, so nothing scrolls sideways */}
+      <div
+        className="grid gap-x-3 pt-4 md:hidden"
+        style={{ gridTemplateColumns: `minmax(0,1fr)${cellCount > 0 ? ` repeat(${cellCount}, auto)` : ""}` }}
+      >
+        {head && (
+          <div className={`col-span-full grid grid-cols-subgrid ${GLASS_LIST_HEAD_CLASS}`}>
+            {head.filter((_, index) => index !== 1).map((label, index) => (
+              <span key={index} className={index > 0 ? "text-right" : ""}>
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
+        {rows.map((row) => (
+          <div key={row.key} className="col-span-full grid grid-cols-subgrid items-center gap-y-1 px-3.5 py-2 text-sm">
+            <span className="col-span-full truncate text-foreground">{row.label}</span>
+            {bar(row)}
+            {row.cells.map((cell, index) => (
+              <span key={index} className="text-right tabular-nums text-foreground">
+                {cell}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    {/* pt-4: under a Section's header line
+        @container: a cell can drop a word once the card is narrow */}
+    <div className="@container overflow-x-auto pt-4 max-md:hidden">
       {/* one grid, rows on its tracks: a long number in one row moves the same column in all of them */}
       <div className={`grid gap-x-4 ${compact ? "min-w-[320px]" : "min-w-[480px]"}`} style={{ gridTemplateColumns }}>
         {head && (
@@ -56,12 +97,7 @@ export function BarRows({
         {rows.map((row) => (
           <div key={row.key} className="col-span-full grid grid-cols-subgrid items-center px-3.5 py-2 text-sm">
             <span className="truncate text-foreground">{row.label}</span>
-            <div className="h-2 rounded-full glass-track">
-              <div
-                className={`h-full rounded-full transition-[width] ${GROW_CLASS} ${FILL_CLASS[row.tone ?? "primary"]}`}
-                style={{ width: `${entered && max > 0 ? (row.value / max) * 100 : 0}%` }}
-              />
-            </div>
+            {bar(row)}
             {row.cells.map((cell, index) => (
               <span key={index} className="text-right tabular-nums text-foreground">
                 {cell}
@@ -69,6 +105,42 @@ export function BarRows({
             ))}
           </div>
         ))}
+      </div>
+    </div>
+    </>
+  );
+}
+
+/** A wide table's row on a phone: the name and its main number, the other columns as "label value" under them. */
+export function PhoneRow({
+  lead,
+  title,
+  sub,
+  value,
+  stats,
+}: {
+  lead?: ReactNode;
+  title: ReactNode;
+  sub?: ReactNode;
+  value: ReactNode;
+  stats: { label: string; value: ReactNode }[];
+}) {
+  return (
+    <div className="flex items-center gap-3 px-3.5 py-2.5">
+      {lead}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="truncate text-sm font-medium text-foreground">{title}</span>
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{value}</span>
+        </div>
+        {sub && <span className="truncate font-mono text-xs text-muted-foreground">{sub}</span>}
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+          {stats.map((stat) => (
+            <span key={stat.label}>
+              {stat.label} <span className="tabular-nums text-foreground">{stat.value}</span>
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -96,12 +168,16 @@ export function ColumnChart({ columns, empty, height = 200 }: { columns: Column[
   const max = Math.max(...columns.map((column) => Math.max(total(column), column.marker ?? 0)));
   const scale = (value: number) => (entered && max > 0 ? (value / max) * height : 0);
   const labelEvery = Math.ceil(columns.length / MAX_LABELED_COLUMNS);
+  // ponytail: label width guessed from its length, measure it if a font change makes them collide
+  const longestLabel = Math.max(...columns.map((column) => column.label.length));
+  const phoneLabelEvery = Math.ceil(columns.length / Math.max(1, Math.floor(PHONE_CHART_WIDTH / (longestLabel * LABEL_CHAR_WIDTH + LABEL_GAP))));
 
   return (
     <div className="overflow-x-auto">
-      <div className="flex items-end gap-1.5">
+      {/* phone: a month of days fits the card instead of scrolling */}
+      <div className="flex items-end gap-1.5 max-md:gap-0.5">
         {columns.map((column, index) => (
-          <div key={column.key} className="flex min-w-6 flex-1 flex-col items-center gap-1.5">
+          <div key={column.key} className="flex min-w-6 flex-1 flex-col items-center gap-1.5 max-md:min-w-0">
             {column.caption !== undefined && (
               <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-foreground">
                 {column.caption}
@@ -122,8 +198,15 @@ export function ColumnChart({ columns, empty, height = 200 }: { columns: Column[
                 />
               ))}
             </div>
-            <span className="h-4 whitespace-nowrap text-xs text-muted-foreground">
-              {index % labelEvery === 0 ? column.label : ""}
+            <span
+              // the edge labels hug the chart's edges, centred they'd be cut by its overflow
+              className={`h-4 whitespace-nowrap text-xs text-muted-foreground ${
+                index === 0 ? "self-start" : index === columns.length - 1 ? "self-end" : ""
+              } ${index % labelEvery === 0 ? "" : "md:invisible"} ${
+                index % phoneLabelEvery === 0 ? "" : "max-md:invisible"
+              }`}
+            >
+              {column.label}
             </span>
           </div>
         ))}

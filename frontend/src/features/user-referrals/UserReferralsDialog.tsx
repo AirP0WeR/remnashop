@@ -59,26 +59,28 @@ function UserReferralsDialogBody({
 
   const stats = state.kind === "ready" ? state.data : null;
   const code = stats?.referral_code;
+  // a long referrer's name is cut, the badge stays inside the header
+  const referrerBadge = stats?.referrer && (
+    <Badge tone="accent">
+      <UserPlus className="size-3" />
+      <span className="max-w-48 truncate">{userLabel(stats.referrer, stats.referrer.id, t)}</span>
+    </Badge>
+  );
 
   return (
     <>
       <DialogHeader
         glyph={<span className="text-xs font-bold">{initials(userName)}</span>}
         title={userName}
-        actions={
-          stats?.referrer && (
-            <Badge tone="accent">
-              <UserPlus className="size-3" />
-              {userLabel(stats.referrer, stats.referrer.id, t)}
-            </Badge>
-          )
-        }
+        actions={referrerBadge && <span className="flex max-md:hidden">{referrerBadge}</span>}
         subtitle={
-          (username || code) && (
+          (username || code || referrerBadge) && (
             <>
               {username && `@${username}`}
               {username && code && " · "}
               {code && <span className="font-mono">{code}</span>}
+              {/* phone: the referrer moves under the title, which needs the header's width */}
+              {referrerBadge && <span className="mt-1.5 flex md:hidden">{referrerBadge}</span>}
             </>
           )
         }

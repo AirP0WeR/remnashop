@@ -506,12 +506,12 @@ export function AttentionCard({ refreshKey }: { refreshKey: number }) {
         (critical > 0 || warning > 0) && (
           <>
             {critical > 0 && (
-              <StatusPill tone="error">
+              <StatusPill tone="error" short={critical.toLocaleString(i18n.language)}>
                 {t("dashboard.attention.critical", { value: critical.toLocaleString(i18n.language) })}
               </StatusPill>
             )}
             {warning > 0 && (
-              <StatusPill tone="warning">
+              <StatusPill tone="warning" short={warning.toLocaleString(i18n.language)}>
                 {t("dashboard.attention.warning", { value: warning.toLocaleString(i18n.language) })}
               </StatusPill>
             )}

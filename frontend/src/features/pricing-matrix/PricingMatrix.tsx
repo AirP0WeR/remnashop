@@ -157,6 +157,7 @@ export function PricingMatrix({ book, onChanged, onSaved }: PricingMatrixProps) 
       icon={Table2}
       title={t("pricing.matrix.title")}
       description={t("pricing.matrix.description")}
+      asideFullOnPhone
       aside={
         <>
           <PricingGuideDialog />

@@ -63,7 +63,7 @@ export function CurrencyRatesPanel({ book, onChanged }: CurrencyRatesPanelProps)
           {(canSwitchAnchor || canRateUnrated) && (
             <SectionRows>
               {canSwitchAnchor && (
-                <Row icon={Anchor} label={t("pricing.anchor.title")} description={t("pricing.anchor.description")}>
+                <Row icon={Anchor} label={t("pricing.anchor.title")} description={t("pricing.anchor.description")} stackOnPhone="always">
                   <AnchorSwitcher anchorCurrency={book.settings.anchor_currency} onChanged={onChanged} />
                 </Row>
               )}
@@ -341,7 +341,8 @@ function AnchorSwitcher({ anchorCurrency, onChanged }: { anchorCurrency: Currenc
 
   return (
     <>
-      <div className="w-36">
+      {/* phone: under the text, the full width */}
+      <div className="w-36 max-md:w-full">
         <PillTabs
           items={ANCHOR_CURRENCIES.map((currency) => ({ key: currency, label: currency }))}
           activeKey={anchorCurrency}
@@ -407,8 +408,9 @@ function UnratedAnchorRow() {
       icon={History}
       label={t("pricing.unrated.title")}
       description={t("pricing.unrated.description", { count, currencies })}
+      stackOnPhone="always"
     >
-      <Button variant="glass" size="sm" isLoading={isSubmitting} onClick={() => setIsConfirming(true)}>
+      <Button variant="glass" size="sm" isLoading={isSubmitting} onClick={() => setIsConfirming(true)} className="max-md:flex-1">
         {t("pricing.unrated.button")}
       </Button>
       {isConfirming && (

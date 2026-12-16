@@ -314,9 +314,11 @@ export function ReferralSettingsPage() {
           </>
         }
         description={t("referrals.settings.programDescription")}
+        asideFullOnPhone
         aside={
           saved !== null && (
             <StatusSwitch
+              fillOnPhone
               checked={enabled}
               onChange={setEnabled}
               saved={saved.enabled}

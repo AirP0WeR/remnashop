@@ -25,7 +25,7 @@ export function AnalyticsTrialPage() {
   const [state] = useAsyncResource((signal) => getTrial(period, signal), { deps: [period], keepData: true });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -82,7 +82,7 @@ function Overview({ data, isAll }: { data: Trial; isAll: boolean }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-5 xl:grid-cols-4">
         <KpiTile
           panel
           icon={Timer}
@@ -136,7 +136,7 @@ function Overview({ data, isAll }: { data: Trial; isAll: boolean }) {
         </div>
       </Section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:gap-5 lg:grid-cols-2">
         <Section
           stretched
           icon={BarChart3}
@@ -153,9 +153,14 @@ function Overview({ data, isAll }: { data: Trial; isAll: boolean }) {
                     { className: "bg-success", label: t("analytics.trial.afterEnd") },
                   ]}
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-md:hidden">
                   <Tag>{t("analytics.trial.lastDay", { share: share(lastDay?.count ?? 0) })}</Tag>
                   <Tag>{t("analytics.trial.afterEndShare", { share: share(afterTotal) })}</Tag>
+                </div>
+                {/* phone: a tag doesn't wrap and runs past the card */}
+                <div className="flex flex-col gap-1 text-xs text-muted-foreground md:hidden">
+                  <span>{t("analytics.trial.lastDay", { share: share(lastDay?.count ?? 0) })}</span>
+                  <span>{t("analytics.trial.afterEndShare", { share: share(afterTotal) })}</span>
                 </div>
               </>
             )}

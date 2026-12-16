@@ -20,7 +20,9 @@ import type { BarRow, Column } from "@pages/analytics/charts";
 import { ListRow } from "@shared/ui/ListRow";
 import { Tag } from "@shared/ui/Tag";
 
-const TOP_GRID = "grid grid-cols-[32px_minmax(0,1.4fr)_minmax(0,1fr)_80px_120px_140px] items-center gap-3";
+// phone: avatar, name and total; the rest is in the customer's card
+const TOP_GRID =
+  "grid grid-cols-[32px_minmax(0,1fr)_auto] md:grid-cols-[32px_minmax(0,1.4fr)_minmax(0,1fr)_80px_120px_140px] items-center gap-3";
 
 export function AnalyticsLtvPage() {
   const { t } = useTranslation();
@@ -31,7 +33,7 @@ export function AnalyticsLtvPage() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading" || breakdown.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -62,7 +64,7 @@ function Distribution({ data }: { data: LtvDistribution }) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:gap-5 sm:grid-cols-3">
         <KpiTile
           panel
           icon={Wallet}
@@ -86,7 +88,7 @@ function Distribution({ data }: { data: LtvDistribution }) {
         />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-3 md:gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Section stretched icon={BarChart3} title={t("analytics.ltv.title")} description={t("analytics.ltv.titleHint")}>
           <div className="px-3.5 pt-4">
           <ColumnChart columns={total > 0 ? columns : []} empty={t("analytics.empty")} height={240} />
@@ -154,7 +156,7 @@ function Breakdown({ data }: { data: LtvBreakdown }) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:gap-5 lg:grid-cols-2">
         <Section
           stretched
           icon={Package}
@@ -178,13 +180,13 @@ function Breakdown({ data }: { data: LtvBreakdown }) {
           <EmptyState text={t("analytics.empty")} />
         ) : (
           <div className="overflow-x-auto pt-4">
-            <div className="min-w-[720px]">
+            <div className="md:min-w-[720px]">
               <div className={`${TOP_GRID} ${GLASS_LIST_HEAD_CLASS}`}>
                 <span className="col-span-2">{t("analytics.ltv.customer")}</span>
-                <span>{t("analytics.ltv.subscriptionsColumn")}</span>
-                <span className="text-right">{t("analytics.ltv.payments")}</span>
+                <span className="max-md:hidden">{t("analytics.ltv.subscriptionsColumn")}</span>
+                <span className="text-right max-md:hidden">{t("analytics.ltv.payments")}</span>
                 <span className="text-right">{t("analytics.totalPaid")}</span>
-                <span className="text-right">{t("analytics.ltv.lastPayment")}</span>
+                <span className="text-right max-md:hidden">{t("analytics.ltv.lastPayment")}</span>
               </div>
               <div className={LIST_BODY_CLASS}>
                 {data.top_payers.map((payer) => (
@@ -208,17 +210,17 @@ function Breakdown({ data }: { data: LtvBreakdown }) {
                         <span className="block truncate font-mono text-xs text-muted-foreground">@{payer.username}</span>
                       )}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground max-md:hidden">
                       <span className="truncate">{payer.current_plans[0] ?? t("common.none")}</span>
                       {payer.current_plans.length > 1 && <Tag>+{payer.current_plans.length - 1}</Tag>}
                     </span>
-                    <span className="text-right text-xs tabular-nums text-muted-foreground">
+                    <span className="text-right text-xs tabular-nums text-muted-foreground max-md:hidden">
                       {payer.payments.toLocaleString(language)}
                     </span>
                     <span className="text-right text-sm font-semibold tabular-nums text-foreground">
                       {formatMoney(payer.spent, currency, language)}
                     </span>
-                    <span className="text-right text-xs tabular-nums text-muted-foreground">
+                    <span className="text-right text-xs tabular-nums text-muted-foreground max-md:hidden">
                       {formatDate(payer.last_paid_at, language)}
                     </span>
                   </ListRow>

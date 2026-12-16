@@ -32,8 +32,9 @@ import { Badge } from "@shared/ui/Badge";
 import { GLASS_LIST_HEAD_CLASS, LIST_BODY_CLASS, LIST_SCROLL_X_CLASS, PAGE_CLASS, PAGE_SCROLL_UNDER_BAR_CLASS, PAGE_TOOLBAR_CLASS } from "@shared/ui/classes";
 import { ListRow } from "@shared/ui/ListRow";
 
+// phone: no conversion and status columns, the icon's tone shows a paused link
 const GRID_CLASSNAME =
-  "grid grid-cols-[32px_minmax(0,1fr)_88px_80px_104px_104px_80px_104px_16px] items-center gap-3";
+  "grid grid-cols-[32px_minmax(0,1fr)_88px_80px_104px_80px_16px] md:grid-cols-[32px_minmax(0,1fr)_88px_80px_104px_104px_80px_104px_16px] items-center gap-3";
 
 // mirrors AdLinkRepository.list_paginated: active first, then newest
 function compareAdLinks(a: AdLink, b: AdLink): number {
@@ -176,18 +177,18 @@ export function AdvertisingPage() {
           />
         </div>
         {canCreate && (
-          <Button variant="glassAccent" type="button" onClick={() => setIsCreateOpen(true)} className="ml-auto">
+          <Button variant="glassAccent" type="button" onClick={() => setIsCreateOpen(true)} className="ml-auto max-md:w-full">
             <Plus className="size-4" />
             {t("advertising.create.button")}
           </Button>
         )}
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-5`}>
+      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
-      <div className="flex flex-col gap-5">
-      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 md:gap-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
         <KpiTile
           panel
           icon={UserPlus}
@@ -257,17 +258,17 @@ export function AdvertisingPage() {
         {state.kind === "ready" && state.items.length > 0 && (
           <>
             <div className={LIST_SCROLL_X_CLASS}>
-              <div className="min-w-[900px]">
+              <div className="min-w-[620px] md:min-w-[900px]">
                 <div className={`${GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}>
                   <span className="col-span-2">{t("advertising.columns.link")}</span>
                   <>
                     <span className="text-right">{t("advertising.stats.attributions")}</span>
                     <span className="text-right">{t("advertising.columns.paid")}</span>
-                    <span className="text-right">{t("advertising.stats.conversionRate")}</span>
+                    <span className="text-right max-md:hidden">{t("advertising.stats.conversionRate")}</span>
                   </>
                   <span className="text-right">{t("advertising.stats.cost")}</span>
                   <span className="text-right">{t("advertising.stats.roi")}</span>
-                  <span>{t("advertising.columns.status")}</span>
+                  <span className="max-md:hidden">{t("advertising.columns.status")}</span>
                   <span />
                 </div>
 
@@ -293,7 +294,7 @@ export function AdvertisingPage() {
                           <span className="text-right text-sm tabular-nums text-foreground">
                             {metrics?.paid_count ?? none}
                           </span>
-                          <span className="flex flex-col items-end gap-1">
+                          <span className="flex flex-col items-end gap-1 max-md:hidden">
                             <span className="text-sm tabular-nums text-foreground">
                               {conversion !== null ? formatPercent(String(conversion), i18n.language) : none}
                             </span>
@@ -313,7 +314,7 @@ export function AdvertisingPage() {
                         >
                           {metrics?.roi != null ? formatPercent(metrics.roi, i18n.language, true) : none}
                         </span>
-                        <span>
+                        <span className="max-md:hidden">
                           <Badge tone={link.is_active ? "success" : "neutral"}>
                             {link.is_active ? t("advertising.status.active") : t("advertising.status.paused")}
                           </Badge>
