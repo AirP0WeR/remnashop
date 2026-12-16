@@ -75,8 +75,11 @@ export function Row({ icon, tone, glyph, label, description, hint, children, onC
           <div
             className={`flex max-w-full shrink-0 items-center gap-2 ${stackOnPhone === "always" ? "max-md:basis-full max-md:justify-end" : stackOnPhone ? "max-md:ml-auto" : ""}`}
             onClick={(event) => {
-              const control = (event.target as Element).closest(INTERACTIVE_SELECTOR);
-              if (control && event.currentTarget.contains(control)) event.stopPropagation();
+              const target = event.target as Element;
+              const control = target.closest(INTERACTIVE_SELECTOR);
+              // a menu's popover is portalled out of the row, but its clicks still bubble here through React
+              const isPortalled = !event.currentTarget.contains(target);
+              if (isPortalled || (control && event.currentTarget.contains(control))) event.stopPropagation();
             }}
           >
             {children}
