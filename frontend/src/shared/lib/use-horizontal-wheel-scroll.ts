@@ -19,7 +19,8 @@ export function useHorizontalWheelScroll<T extends HTMLElement>() {
     const onWheel = (event: WheelEvent) => {
       if (el.scrollWidth <= el.clientWidth) return;
       event.preventDefault();
-      el.scrollLeft += event.deltaY;
+      // a sideways trackpad swipe comes as deltaX, a plain wheel as deltaY
+      el.scrollLeft += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
