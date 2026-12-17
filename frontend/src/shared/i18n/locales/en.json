@@ -2400,7 +2400,7 @@
     },
     "oauthAccounts": {
       "title": "Sign-in methods",
-      "description": "Accounts you use to sign in to the dashboard and the cabinet",
+      "description": "Sign-in to the dashboard and the cabinet, Telegram for the bot and notifications",
       "github": "GitHub",
       "telegram": "Telegram",
       "oidcFallback": "SSO",
@@ -2417,10 +2417,9 @@
       "emailNotConnected": "Not connected",
       "telegramPurpose": "Not connected, needed for the bot and notifications",
       "dashboardGroup": "Dashboard",
-      "dashboardGroupHint": "Sign you in to this dashboard",
+      "dashboardGroupHint": "Sign in to the dashboard",
       "cabinetGroup": "Cabinet and bot",
-      "cabinetGroupHint": "Don't sign you in to this dashboard",
-      "taken": "This sign-in method is already linked to another account.",
+      "cabinetGroupHint": "For the cabinet, the bot and notifications",
       "takenHint": "To move it, open that account in “Users” and merge it with yours.",
       "linkTelegram": {
         "title": "Connect Telegram",
@@ -2432,9 +2431,9 @@
       "linkEmail": {
         "title": "Connect email",
         "address": "Email address",
-        "addressHint": "We'll send a confirmation code to it",
+        "addressHint": "We’ll send a confirmation code to it",
         "send": "Send code",
-        "sent": "We sent a code to {{email}}. If it isn't there, check your spam folder.",
+        "sent": "We sent a code to {{email}}. If it isn’t there, check your spam folder.",
         "code": "Code from the email",
         "confirm": "Confirm",
         "change": "Another address",
@@ -2443,10 +2442,13 @@
       },
       "takenAskOwner": "Ask the shop owner to merge that account with yours.",
       "cabinetLink": {
-        "title": "Connect {{provider}}",
-        "text": "The cabinet's profile opens. Sign in there with this account's email or Telegram, not with {{provider}}, or a new account is created. Then tap “Connect” next to {{provider}}.",
+        "title": "Connect {{provider}} in the cabinet?",
+        "text": "This opens your cabinet profile. Sign in there with the email or Telegram linked here, not with {{provider}}, or a new account is created. Then tap “Connect” next to {{provider}}.",
         "open": "Open the cabinet"
-      }
+      },
+      "emailConnectedAs": "Connected as {{login}}",
+      "takenTelegram": "This Telegram is already linked to another account.",
+      "takenEmail": "This email is already linked to another account."
     },
     "passkeys": {
       "title": "Passkeys",

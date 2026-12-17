@@ -212,7 +212,9 @@ export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFor
       icon: IDENTITY_ICONS[kind],
       label: t(`profile.oauthAccounts.${id}`),
       description: linked
-        ? t("profile.oauthAccounts.connectedAs", { login: label ?? "" })
+        ? kind === "EMAIL"
+          ? t("profile.oauthAccounts.emailConnectedAs", { login: label ?? "" })
+          : t("profile.oauthAccounts.connectedAs", { login: label ?? "" })
         : kind === "TELEGRAM"
           ? t("profile.oauthAccounts.telegramPurpose")
           : kind === "EMAIL"
@@ -311,7 +313,7 @@ interface MethodGroupProps {
 
 function MethodGroup({ title, description, divided = false, children }: MethodGroupProps) {
   return (
-    <div className={divided ? "-mx-4 mt-2 border-t border-white/[0.08] px-4 pt-4" : "mt-4"}>
+    <div className={divided ? "mt-2 border-t border-white/[0.08] pt-4" : "mt-4"}>
       <div className="px-3.5 pb-1">
         <p className={EYEBROW_CLASS}>{title}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>

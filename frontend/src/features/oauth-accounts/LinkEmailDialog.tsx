@@ -5,14 +5,17 @@ import { useTranslation } from "react-i18next";
 import { sendEmailLinkCode, verifyEmailLinkCode } from "@entities/auth/identities";
 import type { SupportedLanguage } from "@shared/i18n";
 import { Button } from "@shared/ui/Button";
-import { GLASS_DIALOG_FOOTER_CLASS } from "@shared/ui/classes";
+import { GLASS_DIALOG_FOOTER_CLASS, GLASS_DIALOG_PAD_CLASS } from "@shared/ui/classes";
+import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { Field } from "@shared/ui/glass/Field";
 import { Input } from "@shared/ui/glass/Input";
 import { Modal } from "@shared/ui/Modal";
 import { useModalClose } from "@shared/ui/modal-hooks";
 
-import { LinkError } from "./LinkError";
+import { getErrorMessage } from "@shared/api/http";
+
+import { isTakenError, LinkError } from "./LinkError";
 
 const RESEND_SECONDS = 60;
 const CODE_LENGTH = 6;
@@ -80,6 +83,17 @@ function LinkEmailDialogBody({ onLinked }: Pick<LinkEmailDialogProps, "onLinked"
     void (step === "email" ? send() : verify());
   };
 
+  // a refused address or code is said under its field; a taken one needs the whole explanation
+  const fieldError = error !== null && !isTakenError(error) ? getErrorMessage(error, t("common.errors.generic")) : undefined;
+  const resendHint =
+    cooldown > 0 ? (
+      t("profile.oauthAccounts.linkEmail.resendIn", { seconds: cooldown })
+    ) : (
+      <button type="button" className="text-primary hover:underline disabled:opacity-50" disabled={pending !== null} onClick={() => void send()}>
+        {t("profile.oauthAccounts.linkEmail.resend")}
+      </button>
+    );
+
   const changeEmail = () => {
     setStep("email");
     setError(null);
@@ -89,42 +103,59 @@ function LinkEmailDialogBody({ onLinked }: Pick<LinkEmailDialogProps, "onLinked"
     <>
       <DialogHeader icon={Mail} title={t("profile.oauthAccounts.linkEmail.title")} />
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-col gap-3 p-4">
-          {step === "email" ? (
-            <Field label={t("profile.oauthAccounts.linkEmail.address")} htmlFor="link-email" hint={t("profile.oauthAccounts.linkEmail.addressHint")} required>
-              <Input
-                key="email"
-                id="link-email"
-                type="email"
-                autoComplete="email"
-                maxLength={255}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoFocus
-              />
-            </Field>
-          ) : (
-            <>
-              <p className="text-sm text-foreground/90">{t("profile.oauthAccounts.linkEmail.sent", { email: email.trim() })}</p>
-              <Field label={t("profile.oauthAccounts.linkEmail.code")} htmlFor="link-email-code" required>
+        <div className={`flex flex-col gap-3 ${GLASS_DIALOG_PAD_CLASS}`}>
+          <DialogCard variant="form">
+            {step === "email" ? (
+              <Field
+                label={t("profile.oauthAccounts.linkEmail.address")}
+                htmlFor="link-email"
+                hint={t("profile.oauthAccounts.linkEmail.addressHint")}
+                error={fieldError}
+                required
+              >
                 <Input
-                  key="code"
-                  id="link-email-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
+                  key="email"
+                  id="link-email"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={255}
+                  value={email}
+                  aria-invalid={fieldError !== undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setError(null);
+                  }}
                   autoFocus
                 />
               </Field>
-              <Button variant="glass" onClick={() => void send()} isLoading={pending === "send"} disabled={cooldown > 0 || pending !== null}>
-                {cooldown > 0
-                  ? t("profile.oauthAccounts.linkEmail.resendIn", { seconds: cooldown })
-                  : t("profile.oauthAccounts.linkEmail.resend")}
-              </Button>
-            </>
-          )}
-          {error !== null && <LinkError error={error} />}
+            ) : (
+              <>
+                <p className="text-sm leading-relaxed text-foreground/80">{t("profile.oauthAccounts.linkEmail.sent", { email: email.trim() })}</p>
+                <Field
+                  label={t("profile.oauthAccounts.linkEmail.code")}
+                  htmlFor="link-email-code"
+                  hint={resendHint}
+                  error={fieldError}
+                  required
+                >
+                  <Input
+                    key="code"
+                    id="link-email-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={code}
+                    aria-invalid={fieldError !== undefined}
+                    onChange={(event) => {
+                      setCode(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH));
+                      setError(null);
+                    }}
+                    autoFocus
+                  />
+                </Field>
+              </>
+            )}
+            {isTakenError(error) && <LinkError error={error} kind="email" />}
+          </DialogCard>
         </div>
         <div className={`${GLASS_DIALOG_FOOTER_CLASS} shrink-0 justify-end`}>
           <Button variant="glass" onClick={step === "email" ? close : changeEmail}>

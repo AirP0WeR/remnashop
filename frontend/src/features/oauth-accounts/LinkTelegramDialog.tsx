@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,7 +11,6 @@ import { GLASS_DIALOG_FOOTER_CLASS } from "@shared/ui/classes";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { Modal } from "@shared/ui/Modal";
 import { useModalClose } from "@shared/ui/modal-hooks";
-import { Spinner } from "@shared/ui/Spinner";
 
 import { LinkError } from "./LinkError";
 
@@ -90,14 +89,14 @@ function LinkTelegramDialogBody({ onLinked }: Pick<LinkTelegramDialogProps, "onL
   return (
     <>
       <DialogHeader icon={TelegramIcon} title={t("profile.oauthAccounts.linkTelegram.title")} />
-      <div className="flex flex-col gap-3 p-4 text-sm text-foreground/90">
+      <div className="flex flex-col gap-3 p-4">
         {error ? (
-          <LinkError error={error} />
+          <LinkError error={error} kind="telegram" />
         ) : (
           <>
-            <p>{t("profile.oauthAccounts.linkTelegram.text")}</p>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Spinner />
+            <p className="text-sm leading-relaxed text-foreground/80">{t("profile.oauthAccounts.linkTelegram.text")}</p>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 shrink-0 animate-spin" />
               {t("profile.oauthAccounts.linkTelegram.waiting")}
             </div>
           </>
