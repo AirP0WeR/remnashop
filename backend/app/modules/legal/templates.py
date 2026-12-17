@@ -279,7 +279,7 @@ its processing. Write to {contacts}.
 """
 
 _PERSONAL_DATA_CONSENT_RU: Final[str] = """\
-Нажимая кнопку «Принимаю» под этим документом, я свободно, своей волей и в своём интересе даю \
+Нажимая кнопку «Даю согласие» под этим документом, я свободно, своей волей и в своём интересе даю \
 {Исполнитель}, ИНН {ИНН}, адрес: {адрес} (далее — Оператор) согласие на обработку моих \
 персональных данных в сервисе {Название сервиса}.
 
@@ -320,9 +320,9 @@ _PERSONAL_DATA_CONSENT_RU: Final[str] = """\
 """
 
 _PERSONAL_DATA_CONSENT_EN: Final[str] = """\
-By pressing “I accept” under this document, I freely and of my own will give {Provider}, tax ID \
-{tax ID}, address: {address} (the "Controller") my consent to the processing of my personal data \
-in {Service name}.
+By pressing “I give my consent” under this document, I freely and of my own will give \
+{Provider}, tax ID {tax ID}, address: {address} (the "Controller") my consent to the processing of \
+my personal data in {Service name}.
 
 ## 1. Purposes
 
