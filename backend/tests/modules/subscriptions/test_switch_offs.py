@@ -29,7 +29,7 @@ from tests.fakes.remnawave import FakeUserStore, _user_payload
 from tests.modules.subscriptions.factories import admin_hold, create_subscription
 
 _MIGRATION: Final[ModuleType] = importlib.import_module(
-    "app.core.db.migrations.versions.1073_subscription_switch_offs"
+    "app.core.db.migrations.versions.1075_subscription_switch_offs"
 )
 _ids: Iterator[int] = count(930_000)
 
@@ -397,7 +397,7 @@ async def test_migration_round_trip_keeps_disabled_rows(
         subscription_repository, user_repository, SubscriptionStatus.DELETED
     )
     ruled_at = datetime_now() - timedelta(days=1)
-    # the 1072 shape, rolled back with the test
+    # the 1074 shape, rolled back with the test
     await session.execute(
         text(
             "ALTER TABLE subscriptions ADD COLUMN paused_by_channel_leave boolean "
