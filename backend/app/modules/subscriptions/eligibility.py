@@ -77,9 +77,19 @@ class PurchaseEligibility:
                 code=ErrorCode.SUBSCRIPTION_LIMIT_REACHED,
             )
 
+    async def known_squads(self) -> Optional[frozenset[UUID]]:
+        """For `purchasable`, read before the caller's transaction: a cache miss asks the panel."""
+        return await self._squad_catalog.known()
+
     async def purchasable(
-        self, plans: Sequence[PlanDto], user: Actor, *, has_open_order: bool = False
+        self,
+        plans: Sequence[PlanDto],
+        user: Actor,
+        *,
+        known_squads: Optional[frozenset[UUID]],
+        has_open_order: bool = False,
     ) -> list[PlanDto]:
+        """`known_squads` None checks no squads."""
         if not plans:
             return []
         has_purchase_history = (
@@ -94,11 +104,6 @@ class PurchaseEligibility:
         if any(plan.is_trial for plan in plans):
             account = await self._user_repository.find_by_id(user.id)
             trial_available = account is not None and account.is_trial_available
-        known_squads = (
-            await self._squad_catalog.known()
-            if any(plan.internal_squads or plan.external_squad for plan in plans)
-            else None
-        )
         return [
             plan
             for plan in plans
@@ -113,9 +118,18 @@ class PurchaseEligibility:
         ]
 
     async def is_purchasable(
-        self, plan: PlanDto, user: Actor, *, has_open_order: bool = False
+        self,
+        plan: PlanDto,
+        user: Actor,
+        *,
+        known_squads: Optional[frozenset[UUID]],
+        has_open_order: bool = False,
     ) -> bool:
-        return bool(await self.purchasable([plan], user, has_open_order=has_open_order))
+        return bool(
+            await self.purchasable(
+                [plan], user, known_squads=known_squads, has_open_order=has_open_order
+            )
+        )
 
     async def renewable(
         self, plans: Sequence[PlanDto], user_id: int, subscription_id: int

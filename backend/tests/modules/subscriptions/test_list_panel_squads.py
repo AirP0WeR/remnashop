@@ -40,7 +40,7 @@ def test_missing_squads_keeps_the_ones_the_panel_lacks() -> None:
     assert missing_squads([kept], None, frozenset({kept})) == []
 
 
-async def test_known_squads_are_cached_and_an_outage_checks_nothing(redis: Redis) -> None:
+async def test_known_squads_and_an_outage_are_cached(redis: Redis) -> None:
     await redis.delete("subscriptions:panel_squads")
     squad = SimpleNamespace(uuid=uuid4(), name="ALL")
     get_internal = AsyncMock(return_value=SimpleNamespace(internal_squads=[squad]))
@@ -60,3 +60,4 @@ async def test_known_squads_are_cached_and_an_outage_checks_nothing(redis: Redis
     get_internal.side_effect = RuntimeError("panel down")
     assert await catalog.known() is None
     assert await catalog.missing([uuid4()], None) == []
+    assert get_internal.await_count == 2  # the outage is cached, nobody waits for the panel again

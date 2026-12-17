@@ -50,6 +50,7 @@ class GetCheckoutRecurringTermsUseCase(
             or data.currency is not Currency.RUB
         ):
             return None
+        known_squads = await self._pricer.known_squads()
         async with self._uow:
             gateway = await self._gateways.get_by_type(data.gateway_type)
             settings = await self._gateways.get_raw_settings(data.gateway_type)
@@ -64,6 +65,7 @@ class GetCheckoutRecurringTermsUseCase(
                 data.plan_id,
                 data.plan_code,
                 data.target_subscription_id if data.purchase_type is PurchaseType.RENEW else None,
+                known_squads=known_squads,
             )
         user = await self._pricer.drop_dead_promocode_discounts(user)
         quote = await self._pricer.quote(

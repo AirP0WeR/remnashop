@@ -95,8 +95,9 @@ class RecurringReservation:
             return
         try:
             async with self._uow:
+                # a renewal, which squads don't decide
                 plan, user = await self._pricer.load_purchasable_plan(
-                    user.id, source.plan_snapshot.plan_id, None, subscription.id
+                    user.id, source.plan_snapshot.plan_id, None, subscription.id, known_squads=None
                 )
                 agreed = await self._recurring.consent_terms(mandate.consent_id)
             user = await self._pricer.drop_dead_promocode_discounts(user)
