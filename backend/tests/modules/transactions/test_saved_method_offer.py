@@ -1,13 +1,15 @@
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, update
 
+from app.core.db.models import Transaction
 from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.core.exceptions import ValidationError
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings.repository import SettingsRepository
+from app.modules.transactions.repository import TransactionRepository
 from app.modules.transactions.saved_method_offer import SavedMethodOffers
-from tests.modules.loyalty.factories import make_user
+from tests.modules.loyalty.factories import make_user, paid_order
 from tests.modules.saved_methods.factories import save_card
 
 _SETTINGS = {
@@ -21,7 +23,10 @@ _SETTINGS = {
 @pytest.fixture
 def offers(session) -> SavedMethodOffers:
     return SavedMethodOffers(
-        SavedMethodRepository(session), GatewayRepository(session), SettingsRepository(session)
+        SavedMethodRepository(session),
+        GatewayRepository(session),
+        SettingsRepository(session),
+        TransactionRepository(session),
     )
 
 
@@ -50,6 +55,24 @@ async def test_a_card_the_customer_agreed_to_pay_with_is_offered(
     assert (offered[0].kind, offered[0].last4) == (PaymentMethodKind.BANK_CARD, "4444")
     assert offered[0].payment_method is None
     assert offered[0].recurring_available and not offered[0].recurring_required
+
+
+async def test_the_card_paid_with_last_comes_first(
+    offers, buyer, gateway_repository, session
+) -> None:
+    await _configure(gateway_repository)
+    used = await save_card(session, buyer, one_tap=True)
+    newer = await save_card(session, buyer, one_tap=True, last4="5555")
+    never = await save_card(session, buyer, one_tap=True, last4="6666")
+    for method_id, days_ago in ((newer.id, 5), (used.id, 2), (newer.id, 9)):
+        order_id = await paid_order(session, buyer, "100", days_ago=days_ago)
+        await session.execute(
+            update(Transaction).where(Transaction.id == order_id).values(saved_method_id=method_id)
+        )
+
+    offered = await offers.available(buyer, in_telegram=True)
+
+    assert [offer.saved_method_id for offer in offered] == [used.id, newer.id, never.id]
 
 
 @pytest.mark.parametrize(

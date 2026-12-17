@@ -522,6 +522,22 @@ class TransactionRepository:
             .values(saved_method_id=saved_method_id)
         )
 
+    async def last_paid_by_saved_method(self, user_id: int) -> dict[int, datetime]:
+        rows = await self.session.execute(
+            select(Transaction.saved_method_id, func.max(Transaction.paid_at))
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.saved_method_id.is_not(None),
+                Transaction.paid_at.is_not(None),
+            )
+            .group_by(Transaction.saved_method_id)
+        )
+        return {
+            method_id: paid_at
+            for method_id, paid_at in rows.tuples()
+            if method_id is not None and paid_at is not None
+        }
+
     async def fill_payment_method(self, order_id: int, method: PaymentMethodKind) -> None:
         # a method chosen at checkout stays: it is what the customer picked
         await self.session.execute(

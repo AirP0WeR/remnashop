@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+from typing import Final
+
 from app.core.enums import PaymentGatewayType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
@@ -11,6 +14,9 @@ from app.modules.saved_methods import SavedMethodDto, SavedMethodRepository, sam
 from app.modules.settings import SettingsRepository
 from app.modules.transactions.dto import SavedMethodOfferDto
 from app.modules.transactions.gateways.yookassa import YooKassaGateway
+from app.modules.transactions.repository import TransactionRepository
+
+_NEVER: Final[datetime] = datetime.min.replace(tzinfo=UTC)
 
 
 class SavedMethodOffers:
@@ -21,15 +27,25 @@ class SavedMethodOffers:
         saved_method_repository: SavedMethodRepository,
         gateway_repository: GatewayRepository,
         settings_repository: SettingsRepository,
+        transaction_repository: TransactionRepository,
     ) -> None:
         self._saved_methods = saved_method_repository
         self._gateways = gateway_repository
         self._settings = settings_repository
+        self._transactions = transaction_repository
 
     async def available(self, user_id: int, *, in_telegram: bool) -> list[SavedMethodOfferDto]:
+        chargeable = await self._chargeable(user_id, in_telegram=in_telegram)
+        if len(chargeable) > 1:
+            # paid with last first: checkout starts on it; never used ones keep newest first
+            last_paid = await self._transactions.last_paid_by_saved_method(user_id)
+            chargeable.sort(
+                key=lambda pair: last_paid.get(pair[0].id, _NEVER),
+                reverse=True,
+            )
         shown: list[SavedMethodDto] = []
         offers: list[SavedMethodOfferDto] = []
-        for card, offer in await self._chargeable(user_id, in_telegram=in_telegram):
+        for card, offer in chargeable:
             if not any(same_card(card, other) for other in shown):
                 shown.append(card)
                 offers.append(offer)
