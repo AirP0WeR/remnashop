@@ -5855,6 +5855,31 @@ export interface components {
             /** Top Referrers */
             top_referrers: components["schemas"]["TopReferrerResponse"][];
         };
+        /** StaffIdentitiesResponse */
+        StaffIdentitiesResponse: {
+            /** Cabinet Profile Url */
+            cabinet_profile_url: string | null;
+            /** Items */
+            items: components["schemas"]["StaffIdentityResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** StaffIdentityResponse */
+        StaffIdentityResponse: {
+            /** Dashboard Sign In */
+            dashboard_sign_in: boolean;
+            kind: components["schemas"]["IdentityKind"];
+            /** Label */
+            label: string | null;
+            link_flow: components["schemas"]["StaffLinkFlow"] | null;
+            /** Linked */
+            linked: boolean;
+        };
+        /**
+         * StaffLinkFlow
+         * @enum {string}
+         */
+        StaffLinkFlow: "BOT" | "OAUTH" | "CODE" | "CABINET";
         /** StartS3RestoreRequest */
         StartS3RestoreRequest: {
             /** Etag */

@@ -9,5 +9,7 @@ class AnswerTelegramLinkUseCase:
     def __init__(self, store: DeeplinkStore) -> None:
         self._store = store
 
-    async def execute(self, start_token: str, profile: Optional[TelegramProfileDto]) -> bool:
-        return await self._store.answer(start_token, profile, link=True)
+    async def execute(
+        self, start_token: str, profile: Optional[TelegramProfileDto], *, taken: bool = False
+    ) -> bool:
+        return await self._store.answer(start_token, profile, link=True, taken=taken)

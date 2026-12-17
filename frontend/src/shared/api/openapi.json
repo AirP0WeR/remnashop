@@ -19070,6 +19070,94 @@
         "title": "SourcesResponse",
         "type": "object"
       },
+      "StaffIdentitiesResponse": {
+        "properties": {
+          "cabinet_profile_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cabinet Profile Url"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffIdentityResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "cabinet_profile_url"
+        ],
+        "title": "StaffIdentitiesResponse",
+        "type": "object"
+      },
+      "StaffIdentityResponse": {
+        "properties": {
+          "dashboard_sign_in": {
+            "title": "Dashboard Sign In",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/IdentityKind"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "link_flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffLinkFlow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "linked",
+          "label",
+          "link_flow",
+          "dashboard_sign_in"
+        ],
+        "title": "StaffIdentityResponse",
+        "type": "object"
+      },
+      "StaffLinkFlow": {
+        "enum": [
+          "BOT",
+          "OAUTH",
+          "CODE",
+          "CABINET"
+        ],
+        "title": "StaffLinkFlow",
+        "type": "string"
+      },
       "StartS3RestoreRequest": {
         "properties": {
           "etag": {

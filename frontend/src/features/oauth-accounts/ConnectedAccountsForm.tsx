@@ -1,10 +1,11 @@
-import { GLASS_DIALOG_FOOTER_CLASS, GLASS_DIALOG_PAD_CLASS } from "@shared/ui/classes";
+import { EYEBROW_CLASS, GLASS_DIALOG_FOOTER_CLASS, GLASS_DIALOG_PAD_CLASS } from "@shared/ui/classes";
 import { startRegistration } from "@simplewebauthn/browser";
-import { Fingerprint, KeyRound, Link2, Pencil, Trash2 } from "lucide-react";
-import { useState, type ComponentType, type FormEvent } from "react";
+import { Fingerprint, KeyRound, Link2, Mail, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getAuthStatus } from "@entities/auth/api";
+import { getStaffIdentities, unlinkEmail, type StaffIdentities, type StaffIdentity } from "@entities/auth/identities";
 import {
   disconnectOAuth,
   getOAuthConnectAuthorizeUrl,
@@ -25,7 +26,7 @@ import { isHttpsUrl } from "@shared/lib/external-links";
 import { setOAuthFlow } from "@shared/lib/oauth-flow";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
-import { GithubIcon, TelegramIcon } from "@shared/ui/BrandIcons";
+import { GithubIcon, GoogleIcon, TelegramIcon, YandexIcon } from "@shared/ui/BrandIcons";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
@@ -41,7 +42,11 @@ import { Button } from "@shared/ui/Button";
 import { formatDate } from "@shared/lib/relative-time";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
-const PROVIDERS: OAuthProvider[] = ["github", "telegram", "oidc"];
+import { LinkEmailDialog } from "./LinkEmailDialog";
+import { LinkTelegramDialog } from "./LinkTelegramDialog";
+
+// Telegram comes with the staff identities: they say how it links and where it sits
+const PROVIDERS: OAuthProvider[] = ["github", "oidc"];
 
 const PROVIDER_ICONS: Record<OAuthProvider, ComponentType<{ className?: string }>> = {
   github: GithubIcon,
@@ -49,8 +54,19 @@ const PROVIDER_ICONS: Record<OAuthProvider, ComponentType<{ className?: string }
   oidc: KeyRound,
 };
 
+const IDENTITY_ICONS: Record<StaffIdentity["kind"], ComponentType<{ className?: string }>> = {
+  TELEGRAM: TelegramIcon,
+  EMAIL: Mail,
+  GOOGLE: GoogleIcon,
+  YANDEX: YandexIcon,
+};
+
+// every row's button, whatever its word
+const ROW_BUTTON_CLASS = "w-29";
+
 interface ConnectedAccountsData {
   identities: OAuthIdentity[];
+  staffIdentities: StaffIdentities;
   oidcDisplayName: string | null;
   passkeys: Passkey[];
   /** providers an admin can sign in with now: only those get a row */
@@ -59,13 +75,15 @@ interface ConnectedAccountsData {
 }
 
 async function loadConnectedAccountsData(signal?: AbortSignal): Promise<ConnectedAccountsData> {
-  const [identities, status, passkeys] = await Promise.all([
+  const [identities, staffIdentities, status, passkeys] = await Promise.all([
     listConnectedAccounts(signal),
+    getStaffIdentities(signal),
     getAuthStatus(signal),
     getPasskeys(signal),
   ]);
   return {
     identities,
+    staffIdentities,
     oidcDisplayName: status.oidc_display_name,
     passkeys,
     usableProviders: PROVIDERS.filter((provider) => status.oauth_providers[provider]),
@@ -73,40 +91,58 @@ async function loadConnectedAccountsData(signal?: AbortSignal): Promise<Connecte
   };
 }
 
-export function ConnectedAccountsForm() {
+interface ConnectedAccountsFormProps {
+  /** Telegram linked or unlinked without leaving the page */
+  onTelegramChange: () => void;
+}
+
+export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFormProps) {
   const { t } = useTranslation();
   const [state, reload] = useAsyncResource(loadConnectedAccountsData);
   // a successful connect keeps it set: the page is navigating away to the provider
-  const [pendingProvider, setPendingProvider] = useState<OAuthProvider | null>(null);
-  const [confirmTelegram, setConfirmTelegram] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"linkTelegram" | "unlinkTelegram" | "linkEmail" | null>(null);
+  const [cabinetLink, setCabinetLink] = useState<{ label: string; url: string } | null>(null);
+  const cabinetOpened = useRef(false);
+
+  // Google and Yandex are linked in the cabinet's tab: back here, the rows catch up
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible" || !cabinetOpened.current) return;
+      cabinetOpened.current = false;
+      reload();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [reload]);
 
   const handleConnect = async (provider: OAuthProvider) => {
-    setPendingProvider(provider);
+    setPending(provider);
     try {
       const { url } = await getOAuthConnectAuthorizeUrl(provider);
       if (!isHttpsUrl(url)) {
         toast.error(t("auth.errors.unsafeAuthorizationUrl"));
-        setPendingProvider(null);
+        setPending(null);
         return;
       }
       setOAuthFlow("connect");
       window.location.href = url;
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
-      setPendingProvider(null);
+      setPending(null);
     }
   };
 
-  const handleDisconnect = async (provider: OAuthProvider) => {
-    setConfirmTelegram(false);
-    setPendingProvider(provider);
+  const handleDisconnect = async (key: string, disconnect: () => Promise<void>) => {
+    setPending(key);
     try {
-      await disconnectOAuth(provider);
+      await disconnect();
       reload();
+      if (key === "telegram") onTelegramChange();
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
     } finally {
-      setPendingProvider(null);
+      setPending(null);
     }
   };
 
@@ -118,71 +154,172 @@ export function ConnectedAccountsForm() {
       t("profile.oauthAccounts.oidcFallback"),
   };
 
-  // no sign-in without a password is set up: nothing to link
-  if (
-    state.kind === "ready" &&
-    state.data.usableProviders.length === 0 &&
-    !state.data.isPasskeyEnabled &&
-    state.data.passkeys.length === 0
-  ) {
-    return null;
-  }
+  const renderRow = (row: {
+    id: string;
+    icon: ComponentType<{ className?: string }>;
+    label: string;
+    description: string;
+    linked: boolean;
+    onConnect: () => void;
+    onDisconnect: () => void;
+  }) => (
+    <Row key={row.id} icon={row.icon} label={row.label} description={row.description}>
+      <Button
+        variant={row.linked ? "glassDanger" : "glass"}
+        size="sm"
+        className={ROW_BUTTON_CLASS}
+        onClick={row.linked ? row.onDisconnect : row.onConnect}
+        isLoading={pending === row.id}
+        disabled={pending !== null}
+      >
+        {row.linked ? t("profile.oauthAccounts.disconnect") : t("profile.oauthAccounts.connect")}
+      </Button>
+    </Row>
+  );
+
+  const renderProvider = (provider: OAuthProvider, identity: OAuthIdentity | undefined) =>
+    renderRow({
+      id: provider,
+      icon: PROVIDER_ICONS[provider],
+      label: providerLabels[provider],
+      description: identity
+        ? identity.external_login
+          ? t("profile.oauthAccounts.connectedAs", { login: identity.external_login })
+          : t("profile.oauthAccounts.connected")
+        : t("profile.oauthAccounts.notConnected"),
+      linked: identity !== undefined,
+      onConnect: () => void handleConnect(provider),
+      onDisconnect: () =>
+        provider === "telegram" ? setDialog("unlinkTelegram") : void handleDisconnect(provider, () => disconnectOAuth(provider)),
+    });
+
+  const renderStaffIdentity = ({ kind, linked, label, link_flow }: StaffIdentity, cabinetProfileUrl: string | null) => {
+    const id = kind.toLowerCase() as Lowercase<typeof kind>;
+    const openCabinet = () => {
+      if (cabinetProfileUrl) setCabinetLink({ label: t(`profile.oauthAccounts.${id}`), url: cabinetProfileUrl });
+    };
+    const actions = {
+      TELEGRAM: {
+        onConnect: () => (link_flow === "OAUTH" ? void handleConnect("telegram") : setDialog("linkTelegram")),
+        onDisconnect: () => setDialog("unlinkTelegram"),
+      },
+      EMAIL: { onConnect: () => setDialog("linkEmail"), onDisconnect: () => void handleDisconnect("email", unlinkEmail) },
+      GOOGLE: { onConnect: openCabinet, onDisconnect: () => void handleDisconnect("google", () => disconnectOAuth("google")) },
+      YANDEX: { onConnect: openCabinet, onDisconnect: () => void handleDisconnect("yandex", () => disconnectOAuth("yandex")) },
+    }[kind];
+    return renderRow({
+      id,
+      icon: IDENTITY_ICONS[kind],
+      label: t(`profile.oauthAccounts.${id}`),
+      description: linked
+        ? kind === "EMAIL"
+          ? t("profile.oauthAccounts.emailConnectedAs", { login: label ?? "" })
+          : t("profile.oauthAccounts.connectedAs", { login: label ?? "" })
+        : kind === "TELEGRAM"
+          ? t("profile.oauthAccounts.telegramPurpose")
+          : kind === "EMAIL"
+            ? t("profile.oauthAccounts.emailNotConnected")
+            : t("profile.oauthAccounts.notConnected"),
+      linked,
+      ...actions,
+    });
+  };
+
+  const data = state.kind === "ready" ? state.data : null;
+  // switched off, keys already added can still be renamed or deleted
+  const hasPasskeyRow = data !== null && (data.isPasskeyEnabled || data.passkeys.length > 0);
+  const dashboardIdentities = data?.staffIdentities.items.filter((item) => item.dashboard_sign_in) ?? [];
+  const cabinetIdentities = data?.staffIdentities.items.filter((item) => !item.dashboard_sign_in) ?? [];
+  const hasDashboardGroup =
+    data !== null && (data.usableProviders.length > 0 || dashboardIdentities.length > 0 || hasPasskeyRow);
+
+  // nothing is set up: nothing to link
+  if (data && !hasDashboardGroup && cabinetIdentities.length === 0) return null;
 
   return (
     <Section icon={Link2} title={t("profile.oauthAccounts.title")} description={t("profile.oauthAccounts.description")}>
       {state.kind === "loading" && <Spinner size="card" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
-      {state.kind === "ready" && (
-        <SectionRows>
-          {state.data.usableProviders.map((provider) => {
-            const identity = state.data.identities.find((item) => item.provider.toLowerCase() === provider);
-            return (
-              <Row
-                key={provider}
-                icon={PROVIDER_ICONS[provider]}
-                label={providerLabels[provider]}
-                description={
-                  identity
-                    ? identity.external_login
-                      ? t("profile.oauthAccounts.connectedAs", { login: identity.external_login })
-                      : t("profile.oauthAccounts.connected")
-                    : t("profile.oauthAccounts.notConnected")
-                }
-              >
-                <Button
-                  variant={identity ? "glassDanger" : "glass"}
-                  size="sm"
-                  onClick={() => {
-                    if (!identity) void handleConnect(provider);
-                    else if (provider === "telegram") setConfirmTelegram(true);
-                    else void handleDisconnect(provider);
-                  }}
-                  isLoading={pendingProvider === provider}
-                  disabled={pendingProvider !== null}
-                >
-                  {identity ? t("profile.oauthAccounts.disconnect") : t("profile.oauthAccounts.connect")}
-                </Button>
-              </Row>
-            );
-          })}
-          {/* switched off, keys already added can still be renamed or deleted */}
-          {(state.data.isPasskeyEnabled || state.data.passkeys.length > 0) && (
-            <PasskeyRow passkeys={state.data.passkeys} canAdd={state.data.isPasskeyEnabled} onChange={reload} />
+      {data && hasDashboardGroup && (
+        <MethodGroup title={t("profile.oauthAccounts.dashboardGroup")} description={t("profile.oauthAccounts.dashboardGroupHint")}>
+          {dashboardIdentities.map((identity) => renderStaffIdentity(identity, data.staffIdentities.cabinet_profile_url))}
+          {data.usableProviders.map((provider) =>
+            renderProvider(
+              provider,
+              data.identities.find((item) => item.provider.toLowerCase() === provider),
+            ),
           )}
-        </SectionRows>
+          {hasPasskeyRow && <PasskeyRow passkeys={data.passkeys} canAdd={data.isPasskeyEnabled} onChange={reload} />}
+        </MethodGroup>
       )}
-      {confirmTelegram && (
+      {data && cabinetIdentities.length > 0 && (
+        <MethodGroup
+          title={t("profile.oauthAccounts.cabinetGroup")}
+          description={t("profile.oauthAccounts.cabinetGroupHint")}
+          divided={hasDashboardGroup}
+        >
+          {cabinetIdentities.map((identity) => renderStaffIdentity(identity, data.staffIdentities.cabinet_profile_url))}
+        </MethodGroup>
+      )}
+      {dialog === "linkTelegram" && (
+        <LinkTelegramDialog
+          onLinked={() => {
+            reload();
+            onTelegramChange();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "linkEmail" && <LinkEmailDialog onLinked={reload} onClose={() => setDialog(null)} />}
+      {cabinetLink && (
+        <ConfirmDialog
+          title={t("profile.oauthAccounts.cabinetLink.title", { provider: cabinetLink.label })}
+          message={t("profile.oauthAccounts.cabinetLink.text", { provider: cabinetLink.label })}
+          confirmLabel={t("profile.oauthAccounts.cabinetLink.open")}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() => {
+            cabinetOpened.current = true;
+            window.open(cabinetLink.url, "_blank", "noopener");
+            setCabinetLink(null);
+          }}
+          onCancel={() => setCabinetLink(null)}
+        />
+      )}
+      {dialog === "unlinkTelegram" && (
         <ConfirmDialog
           title={t("profile.oauthAccounts.disconnectTelegramTitle")}
           message={t("profile.oauthAccounts.disconnectTelegramWarning")}
           confirmLabel={t("profile.oauthAccounts.disconnect")}
           cancelLabel={t("common.cancel")}
           danger
-          onConfirm={() => void handleDisconnect("telegram")}
-          onCancel={() => setConfirmTelegram(false)}
+          onConfirm={() => {
+            setDialog(null);
+            void handleDisconnect("telegram", () => disconnectOAuth("telegram"));
+          }}
+          onCancel={() => setDialog(null)}
         />
       )}
     </Section>
+  );
+}
+
+interface MethodGroupProps {
+  title: string;
+  description: string;
+  /** a line above, after another group */
+  divided?: boolean;
+  children: ReactNode;
+}
+
+function MethodGroup({ title, description, divided = false, children }: MethodGroupProps) {
+  return (
+    <div className={divided ? "mt-2 border-t border-white/[0.08] pt-4" : "mt-4"}>
+      <div className="px-3.5 pb-1">
+        <p className={EYEBROW_CLASS}>{title}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+      </div>
+      <SectionRows flush>{children}</SectionRows>
+    </div>
   );
 }
 
@@ -204,16 +341,14 @@ function PasskeyRow({ passkeys, canAdd, onChange }: PasskeyRowProps) {
         label={t("profile.passkeys.title")}
         description={passkeys.length > 0 ? t("profile.oauthAccounts.connected") : t("profile.oauthAccounts.notConnected")}
       >
-        {passkeys.length > 0 && (
-          <Button variant="glass" size="sm" onClick={() => setIsManaging(true)}>
-            {t("profile.passkeys.manage")}
-          </Button>
-        )}
-        {canAdd && (
-          <Button variant="glass" size="sm" onClick={() => setIsAddOpen(true)}>
-            {t("profile.passkeys.addButton")}
-          </Button>
-        )}
+        <Button
+          variant="glass"
+          size="sm"
+          className={ROW_BUTTON_CLASS}
+          onClick={() => (passkeys.length > 0 ? setIsManaging(true) : setIsAddOpen(true))}
+        >
+          {passkeys.length > 0 ? t("profile.passkeys.manage") : t("profile.oauthAccounts.connect")}
+        </Button>
       </Row>
 
       {isAddOpen && (
@@ -224,7 +359,7 @@ function PasskeyRow({ passkeys, canAdd, onChange }: PasskeyRowProps) {
 
       {isManaging && (
         <Modal onClose={() => setIsManaging(false)} size="sm">
-          <PasskeysManageDialogBody passkeys={passkeys} onChange={onChange} />
+          <PasskeysManageDialogBody passkeys={passkeys} canAdd={canAdd} onChange={onChange} />
         </Modal>
       )}
     </>
@@ -290,14 +425,16 @@ function PasskeyAddDialogBody({ onAdded }: { onAdded: () => void }) {
 
 interface PasskeysManageDialogBodyProps {
   passkeys: Passkey[];
+  canAdd: boolean;
   onChange: () => void;
 }
 
-function PasskeysManageDialogBody({ passkeys, onChange }: PasskeysManageDialogBodyProps) {
+function PasskeysManageDialogBody({ passkeys, canAdd, onChange }: PasskeysManageDialogBodyProps) {
   const { t, i18n } = useTranslation();
 
   // "delete:<id>" while that request is in flight
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<Passkey | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Passkey | null>(null);
 
@@ -362,6 +499,19 @@ function PasskeysManageDialogBody({ passkeys, onChange }: PasskeysManageDialogBo
         </DialogCard>
       </div>
 
+      {canAdd && (
+        <div className={`${GLASS_DIALOG_FOOTER_CLASS} shrink-0 justify-end`}>
+          <Button variant="glassAccent" onClick={() => setIsAddOpen(true)}>
+            {t("profile.passkeys.addButton")}
+          </Button>
+        </div>
+      )}
+
+      {isAddOpen && (
+        <Modal onClose={() => setIsAddOpen(false)} size="sm">
+          <PasskeyAddDialogBody onAdded={onChange} />
+        </Modal>
+      )}
       {renameTarget && (
         <PasskeyRenameDialog
           name={renameTarget.name}

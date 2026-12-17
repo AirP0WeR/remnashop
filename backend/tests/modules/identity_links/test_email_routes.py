@@ -5,6 +5,7 @@ from redis.asyncio import Redis
 from app.core.config import AppConfig
 from app.core.constants import API_V1, REDIS_KEY_PREFIX
 from app.core.db.uow import UnitOfWork
+from app.core.enums import Role
 from app.modules.auth.repository import SessionRepository
 from app.modules.cabinet_auth import email_key
 from app.modules.settings.dto import UpdateCabinetAuthSettingsDto, UpdateEmailSettingsDto
@@ -194,3 +195,77 @@ async def test_alias_link_code_does_not_reach_an_owner_registered_since(
     )
 
     assert (response.status_code, response.json()["code"]) == (409, "EMAIL_TAKEN")
+
+
+@pytest.mark.usefixtures("email_enabled")
+async def test_staff_links_and_unlinks_an_email(
+    client: httpx.AsyncClient,
+    email_dispatch: RecordingDispatch,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+) -> None:
+    staff = await user_repository.create(
+        CreateUserDto(name="boss", login="boss", role=Role.OWNER, telegram_id=7003)
+    )
+    own = await bearer(staff.id, session_repository, config)
+
+    sent = await client.post(LINK_CODE, json={"email": "boss@gmail.com"}, headers=own)
+    assert sent.status_code == 204
+    linked = await client.post(
+        LINK_VERIFY,
+        json={"email": "boss@gmail.com", "code": _code_of(email_dispatch)},
+        headers=own,
+    )
+
+    assert (linked.status_code, linked.json()["status"]) == (200, "linked")
+    fresh = await user_repository.find_by_id(staff.id)
+    assert fresh is not None and fresh.email == "boss@gmail.com"
+
+    unlinked = await client.delete(f"{API_V1}/users/me/identities/email", headers=own)
+
+    assert unlinked.status_code == 204
+    fresh = await user_repository.find_by_id(staff.id)
+    assert fresh is not None and fresh.email is None
+
+
+@pytest.mark.usefixtures("email_enabled")
+async def test_staff_is_not_offered_a_merge_for_a_customers_email(
+    client: httpx.AsyncClient,
+    email_dispatch: RecordingDispatch,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+) -> None:
+    staff = await user_repository.create(
+        CreateUserDto(name="boss", login="boss", role=Role.OWNER, telegram_id=7004)
+    )
+    customer = await user_repository.create(CreateUserDto(name="client", email="taken@gmail.com"))
+    own = await bearer(staff.id, session_repository, config)
+
+    await client.post(LINK_CODE, json={"email": "taken@gmail.com"}, headers=own)
+    response = await client.post(
+        LINK_VERIFY,
+        json={"email": "taken@gmail.com", "code": _code_of(email_dispatch)},
+        headers=own,
+    )
+
+    assert (response.status_code, response.json()["code"]) == (409, "MERGE_ACCOUNT_PRIVILEGED")
+    fresh = await user_repository.find_by_id(customer.id)
+    assert fresh is not None and fresh.email == "taken@gmail.com"
+
+
+async def test_staff_keeps_the_last_sign_in_method(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+) -> None:
+    staff = await user_repository.create(
+        CreateUserDto(name="boss", login="boss", role=Role.OWNER, email="boss@gmail.com")
+    )
+    own = await bearer(staff.id, session_repository, config)
+
+    response = await client.delete(f"{API_V1}/users/me/identities/email", headers=own)
+
+    assert (response.status_code, response.json()["code"]) == (409, "LAST_SIGN_IN_METHOD")

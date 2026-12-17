@@ -9,12 +9,14 @@ from app.modules.identity_links.usecases import (
     ConfirmMergeUseCase,
     DescribeTelegramLinkUseCase,
     ListIdentitiesUseCase,
+    ListStaffIdentitiesUseCase,
     OAuthLinkAuthorizeUseCase,
     OAuthLinkCallbackUseCase,
     RequestLinkEmailCodeUseCase,
     RequestTelegramLinkUseCase,
     TelegramLinkSignInUseCase,
     UnlinkIdentityUseCase,
+    UnlinkOwnEmailUseCase,
     VerifyLinkEmailCodeUseCase,
 )
 
@@ -28,12 +30,14 @@ class IdentityLinksProvider(Provider):
         ConfirmMergeUseCase,
         DescribeTelegramLinkUseCase,
         ListIdentitiesUseCase,
+        ListStaffIdentitiesUseCase,
         OAuthLinkAuthorizeUseCase,
         OAuthLinkCallbackUseCase,
         RequestLinkEmailCodeUseCase,
         RequestTelegramLinkUseCase,
         TelegramLinkSignInUseCase,
         UnlinkIdentityUseCase,
+        UnlinkOwnEmailUseCase,
         VerifyLinkEmailCodeUseCase,
     )
     linker = provide(IdentityLinker)
