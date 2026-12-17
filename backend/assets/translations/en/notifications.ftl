@@ -679,18 +679,22 @@ ntf-customer-recurring-payment-upcoming =
        *[no] Subscription #{ $subscription_id }
     } renews automatically: on { $scheduled_at } we charge { $money }. If you don't want to renew, turn off auto-renewal on the subscription card.
     .title = Your subscription will renew soon
+    .emoji = ⏳
 ntf-customer-recurring-payment-failed = We could not automatically pay for your subscription because { $reason_text }. { $has_next_attempt ->
     [yes] Next attempt: { $next_attempt_at }.
    *[no] Another attempt has not been scheduled yet.
     } Check your balance or renew manually.
     .title = Automatic payment failed
+    .emoji = ⚠️
 ntf-customer-recurring-payment-paused = Automatic renewal is paused because { $reason_text }. { $has_next_attempt ->
     [yes] The next check is scheduled for { $next_attempt_at }.
    *[no] Check your subscription settings or contact support.
     } Your paid period remains available.
     .title = Check your auto-renewal settings
+    .emoji = ⏸️
 ntf-customer-recurring-payment-exhausted = We could not automatically renew your subscription because { $reason_text }. Automatic renewal has stopped. Renew manually to keep your access.
     .title = Your subscription needs renewal
+    .emoji = ⛔
 # the payment page and the fiscal receipt name the order with this
 payment-description = Subscription “{ $plan }”, { $period }
 payment-period = { $unit ->

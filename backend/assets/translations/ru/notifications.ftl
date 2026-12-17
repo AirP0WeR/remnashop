@@ -685,18 +685,22 @@ ntf-customer-recurring-payment-upcoming =
        *[no] Подписка #{ $subscription_id }
     } продлится автоматически: { $scheduled_at } спишем { $money }. Если не хотите продлевать — выключите автопродление в карточке подписки.
     .title = Скоро автоматическое продление
+    .emoji = ⏳
 ntf-customer-recurring-payment-failed = Не удалось автоматически оплатить подписку: { $reason_text }. { $has_next_attempt ->
     [yes] Следующая попытка: { $next_attempt_at }.
    *[no] Новая попытка пока не назначена.
     } Проверьте баланс или продлите подписку вручную.
     .title = Автоплатёж не прошёл
+    .emoji = ⚠️
 ntf-customer-recurring-payment-paused = Автоматическое продление подписки приостановлено: { $reason_text }. { $has_next_attempt ->
     [yes] Повторная проверка: { $next_attempt_at }.
    *[no] Проверьте настройки подписки или обратитесь в поддержку.
     } Оплаченный срок сохраняется.
     .title = Проверьте автопродление
+    .emoji = ⏸️
 ntf-customer-recurring-payment-exhausted = Автоматическое продление остановлено: { $reason_text }. Чтобы сохранить доступ, оплатите продление вручную.
     .title = Требуется продлить подписку
+    .emoji = ⛔
 # the payment page and the fiscal receipt name the order with this
 payment-description = Подписка «{ $plan }», { $period }
 payment-period = { $unit ->
