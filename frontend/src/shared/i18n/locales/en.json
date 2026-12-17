@@ -1887,7 +1887,7 @@
         "payment_mode": "Single payments do not enable auto-renewal. Recurring only requires separate customer consent before payment. Single + recurring lets customers choose whether to enable auto-renewal. Enable recurring payments for the shop in YooKassa first.",
         "payment_methods": "Each enabled method is its own button in the bot and the cabinet, in this order; the customer lands straight on that method's page. “All methods” is the full YooKassa page. None enabled: one YooKassa button, as before. A method must be enabled in the contract of every YooKassa shop. SBP with auto-renewal consent lists only banks that support recurring payments.",
         "recurring_consent_prechecked": "The auto-renewal consent box at checkout starts ticked; the customer can untick it. A pre-ticked consent to further charges may breach consumer protection law and YooKassa’s rules — turn on at your own risk.",
-        "one_tap_enabled": "A customer who agrees to auto-renewal also saves the card to their account and pays for later purchases with it in one tap, without the payment page. The consent text gains a line about it; cards saved earlier are offered after the next consent."
+        "one_tap_enabled": "A customer who agrees to auto-renewal also saves the card to their account and pays for later purchases with it in one tap, without the payment page. The consent text gains a line about it. Cards saved earlier become available for one-tap payment after the customer’s next consent."
       },
       "title": "Payment gateways",
       "description": "Configure payment gateways and their availability to customers",
