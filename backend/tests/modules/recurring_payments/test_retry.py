@@ -709,3 +709,19 @@ async def test_an_unknown_stored_reason_keeps_the_mandate_out_of_the_debit_queue
     assert case.subscription.id not in await case.repository.list_due(
         datetime_now(), due_before=future, limit=100
     )
+
+
+@pytest.mark.parametrize(
+    "reason", ["permission_revoked", "card_expired", "payment_method_restricted"]
+)
+async def test_a_card_the_bank_withdrew_from_renewal_is_no_longer_offered_for_one_tap(
+    case, session, uow, reason
+):
+    card_id = (await case.repository.get(case.subscription.id)).saved_method_id
+    async with uow:
+        await SavedMethodRepository(session).allow_one_tap(card_id)
+    case.provider.status = "canceled"
+    case.provider.cancellation_reason = reason
+    await case.worker.system()
+    card = await SavedMethodRepository(session).find(card_id)
+    assert card is not None and card.one_tap is False

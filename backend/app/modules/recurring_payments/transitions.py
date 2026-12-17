@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Final, Optional
 
 from app.core.enums import Currency, PaymentGatewayType, TransactionStatus
 from app.core.events import SystemEvent
@@ -26,10 +26,21 @@ class MandateEffects:
     # (consent id, revoked_channel)
     revoked_consents: list[tuple[int, ConsentChannel]] = field(default_factory=list)
     attached_consent_id: Optional[int] = None
+    # cards the provider says can't pay again: off one-tap payments too
+    unusable_methods: list[int] = field(default_factory=list)
 
     def notice(self, event: Optional[SystemEvent]) -> None:
         if event is not None:
             self.notices.append(event)
+
+
+_UNUSABLE_REASONS: Final[frozenset[RecurringReason]] = frozenset(
+    {
+        RecurringReason.PERMISSION_REVOKED,
+        RecurringReason.CARD_EXPIRED,
+        RecurringReason.PAYMENT_METHOD_RESTRICTED,
+    }
+)
 
 
 def reset_cycle(mandate: RecurringPaymentDto, now: datetime) -> None:
@@ -210,6 +221,8 @@ def reject_method(
     mandate.enabled = False
     if not mandate.customer_disabled:
         mandate.disabled_at = now
+    if mandate.saved_method_id is not None and reason in _UNUSABLE_REASONS:
+        effects.unusable_methods.append(mandate.saved_method_id)
     mandate.saved_method_id = None
     if reason == RecurringReason.PERMISSION_REVOKED and mandate.consent_id is not None:
         effects.revoked_consents.append((mandate.consent_id, ConsentChannel.PROVIDER))

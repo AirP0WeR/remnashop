@@ -79,6 +79,8 @@ class RecurringLifecycle:
             await self._repository.attach_consent(
                 effects.attached_consent_id, after.subscription_id
             )
+        for method_id in effects.unusable_methods:
+            await self._saved_methods.disallow_one_tap(method_id)
         for notice in effects.notices:
             await self._event_publisher.publish(notice)
 
