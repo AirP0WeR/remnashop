@@ -293,7 +293,9 @@ async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Loc
 
     with_documents = await _text([_revision(LegalDocumentKind.OFFER)])
     without = await _text([])
+    not_accepted_by_paying = await _text([_revision(LegalDocumentKind.PERSONAL_DATA_CONSENT)])
 
+    assert "/terms" not in not_accepted_by_paying
     assert "/terms" in with_documents.splitlines()[-1]
     assert "/terms" not in without
     assert without.endswith("</blockquote>")

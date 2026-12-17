@@ -41,7 +41,7 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `overview` | Supporting | Dashboard home — one aggregate read over users/subscriptions/transactions/online/runtime, each section gated by the actor's own permissions |
 | `dialogs` | Supporting | Bot dialog windows and buttons editable from the dashboard, custom windows, export/import — rendered by `app/telegram/dialogs/` |
 | `emoji_packs` | Supporting | Telegram custom-emoji packs for the dialog editor — pack catalog, thumbnail/animation media |
-| `legal` | Supporting | Legal documents (offer, user agreement, privacy policy): per-channel visibility flags, append-only per-locale revisions with optional BOT/CABINET override, the append-only acceptance journal (`LegalAcceptanceRecorder`, written by `transactions` at checkout and `cabinet_auth` at the first cabinet sign-in), public `/legal/documents` for the cabinet |
+| `legal` | Supporting | Legal documents (offer, user agreement, privacy policy, personal data consent, auto-renewal terms): per-channel visibility flags, append-only per-locale revisions with optional BOT/CABINET override, the append-only acceptance journal (`LegalAcceptanceRecorder`, written by `transactions` at checkout and `cabinet_auth` at the first cabinet sign-in), public `/legal/documents` for the cabinet |
 
 Core/Supporting/Generic is a DDD strategic classification, not enforced anywhere in code — it's a judgment call to help prioritize where investment matters most (Core = differentiates the product; Supporting = necessary but replaceable; Generic = solved problem, not worth innovating on).
 

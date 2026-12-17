@@ -139,6 +139,7 @@ btn-legal =
     .OFFER = Публичная оферта
     .USER_AGREEMENT = Пользовательское соглашение
     .PRIVACY_POLICY = Политика конфиденциальности
+    .PERSONAL_DATA_CONSENT = Согласие на обработку данных
     .RECURRING_TERMS = Условия автоплатежей
 
 msg-legal-list = Правовые документы. Выберите, какой прочитать.
@@ -149,8 +150,13 @@ msg-legal-gate-update =
     <b>Мы обновили документы</b>
     Посмотрите новую редакцию и примите её, чтобы продолжить.
 
+msg-legal-gate-consent =
+    <b>Согласие на обработку персональных данных</b>
+    Чтобы продолжить, прочитайте согласие и подтвердите его.
+
 btn-legal-gate =
     .accept = ✅ Принимаю
+    .consent = ✅ Даю согласие
 
 btn-devices =
     .item = { $platform_icon } { $device_name } — { $created_at }

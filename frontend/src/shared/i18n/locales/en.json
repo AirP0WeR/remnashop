@@ -2322,6 +2322,7 @@
         "OFFER": "Public offer",
         "USER_AGREEMENT": "User agreement",
         "PRIVACY_POLICY": "Privacy policy",
+        "PERSONAL_DATA_CONSENT": "Personal data consent",
         "RECURRING_TERMS": "Auto-renewal terms"
       },
       "tabs": {

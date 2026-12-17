@@ -17,6 +17,7 @@ export const LEGAL_KINDS = allValues<LegalKind>()([
   "OFFER",
   "USER_AGREEMENT",
   "PRIVACY_POLICY",
+  "PERSONAL_DATA_CONSENT",
   "RECURRING_TERMS",
 ]);
 

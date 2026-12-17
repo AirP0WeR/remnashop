@@ -1923,17 +1923,21 @@ async def test_checkout_records_payment_acceptance(
     assert acceptance.channel is order.channel
 
 
-async def test_checkout_without_auto_renewal_consent_skips_its_terms(
+@pytest.mark.parametrize(
+    "kind", [LegalDocumentKind.RECURRING_TERMS, LegalDocumentKind.PERSONAL_DATA_CONSENT]
+)
+async def test_checkout_skips_documents_paying_does_not_accept(
     create_checkout_use_case: CreateCheckoutUseCase,
     _active_yookassa: None,
     legal_repository: LegalRepository,
     actor: UserDto,
     plan: PlanDto,
+    kind: LegalDocumentKind,
 ) -> None:
     offer_id = await _offer(legal_repository, Locale.EN, "Offer")
     await legal_repository.add_revision(
         CreateLegalRevisionDto(
-            kind=LegalDocumentKind.RECURRING_TERMS,
+            kind=kind,
             locale=Locale.EN,
             channel=None,
             title="Terms",
@@ -1941,9 +1945,7 @@ async def test_checkout_without_auto_renewal_consent_skips_its_terms(
             created_by=None,
         )
     )
-    await legal_repository.update_document(
-        LegalDocumentKind.RECURRING_TERMS, show_in_bot=True, show_in_cabinet=True
-    )
+    await legal_repository.update_document(kind, show_in_bot=True, show_in_cabinet=True)
 
     await create_checkout_use_case(
         actor, dataclasses.replace(_checkout_dto(actor, plan), legal_locale=Locale.EN)

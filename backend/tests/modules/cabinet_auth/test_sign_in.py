@@ -401,6 +401,8 @@ async def test_first_cabinet_sign_in_records_sign_up(
 ) -> None:
     await _publish(legal_repository, LegalDocumentKind.USER_AGREEMENT, Locale.EN)
     await _publish(legal_repository, LegalDocumentKind.PRIVACY_POLICY, Locale.EN)
+    # signing in is no consent
+    await _publish(legal_repository, LegalDocumentKind.PERSONAL_DATA_CONSENT, Locale.EN)
 
     user = await _telegram_sign_in(sign_in, 9101, Locale.EN)
 

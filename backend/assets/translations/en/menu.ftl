@@ -139,6 +139,7 @@ btn-legal =
     .OFFER = Public offer
     .USER_AGREEMENT = User agreement
     .PRIVACY_POLICY = Privacy policy
+    .PERSONAL_DATA_CONSENT = Personal data consent
     .RECURRING_TERMS = Auto-renewal terms
 
 msg-legal-list = Legal documents. Pick one to read it.
@@ -149,8 +150,13 @@ msg-legal-gate-update =
     <b>We’ve updated our documents</b>
     Review the new version and accept it to continue.
 
+msg-legal-gate-consent =
+    <b>Consent to personal data processing</b>
+    To continue, read the consent and confirm it.
+
 btn-legal-gate =
     .accept = ✅ I accept
+    .consent = ✅ I give my consent
 
 btn-devices =
     .item = { $platform_icon } { $device_name } — { $created_at }
