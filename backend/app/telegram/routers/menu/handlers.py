@@ -21,9 +21,9 @@ from app.modules.subscriptions import (
     ActivateTrialSubscriptionUseCase,
     GetAvailableTrialUseCase,
     GetTrafficResetAnchorUseCase,
-    ListOwnActiveSubscriptionsUseCase,
     ListOwnSubscriptionsUseCase,
     next_traffic_reset,
+    owned_active,
 )
 from app.modules.users import UserDto
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
@@ -138,16 +138,14 @@ async def on_show_connect_problem(
     callback: CallbackQuery,
     widget: Keyboard,
     dialog_manager: DialogManager,
-    list_own_active_subscriptions: FromDishka[ListOwnActiveSubscriptionsUseCase],
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     get_traffic_reset_anchor: FromDishka[GetTrafficResetAnchorUseCase],
     i18n: FromDishka[TranslatorHub],
 ) -> None:
     user: UserDto = dialog_manager.middleware_data[USER_KEY]
-    active = await list_own_active_subscriptions(user)
-    subscription = menu_subscription(
-        active[0] if active else None, await list_own_subscriptions(user)
-    )
+    owned = await list_own_subscriptions(user)
+    active = owned_active(owned)
+    subscription = menu_subscription(active[0] if active else None, owned)
     problem = connect_problem(subscription)
     if subscription is None or not problem:
         # working again since the menu was drawn: redrawn with "Connect"
