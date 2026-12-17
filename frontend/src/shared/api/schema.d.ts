@@ -3030,7 +3030,7 @@ export interface components {
          * LegalDocumentKind
          * @enum {string}
          */
-        LegalDocumentKind: "OFFER" | "USER_AGREEMENT" | "PRIVACY_POLICY" | "RECURRING_TERMS";
+        LegalDocumentKind: "OFFER" | "USER_AGREEMENT" | "PRIVACY_POLICY" | "PERSONAL_DATA_CONSENT" | "RECURRING_TERMS";
         /** LegalDocumentResponse */
         LegalDocumentResponse: {
             kind: components["schemas"]["LegalDocumentKind"];

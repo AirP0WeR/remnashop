@@ -169,6 +169,7 @@ class LegalDocumentKind(UpperStrEnum):
     OFFER = auto()
     USER_AGREEMENT = auto()
     PRIVACY_POLICY = auto()
+    PERSONAL_DATA_CONSENT = auto()
     RECURRING_TERMS = auto()
 
 

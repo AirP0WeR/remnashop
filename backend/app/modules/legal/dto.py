@@ -1,9 +1,15 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
+from typing import Final, Optional
 
 from app.core.dto import BaseDto
 from app.core.enums import LegalAcceptanceTrigger, LegalDocumentKind, Locale, PurchaseChannel
+
+# the auto-renewal terms and the personal data consent each need an action of their own
+ACCEPTED_BY_PAYING: Final[frozenset[LegalDocumentKind]] = frozenset(LegalDocumentKind) - {
+    LegalDocumentKind.RECURRING_TERMS,
+    LegalDocumentKind.PERSONAL_DATA_CONSENT,
+}
 
 
 class LegalDocumentDto(BaseDto):

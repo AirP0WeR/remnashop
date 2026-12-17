@@ -9900,6 +9900,7 @@
           "OFFER",
           "USER_AGREEMENT",
           "PRIVACY_POLICY",
+          "PERSONAL_DATA_CONSENT",
           "RECURRING_TERMS"
         ],
         "title": "LegalDocumentKind",

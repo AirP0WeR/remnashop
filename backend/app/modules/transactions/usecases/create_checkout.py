@@ -34,7 +34,7 @@ from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.gateways import REQUIRE_PAID_PURCHASE_FIELD_KEY, GatewayRepository, gateway_flags
-from app.modules.legal import LegalAcceptanceRecorder
+from app.modules.legal import ACCEPTED_BY_PAYING, LegalAcceptanceRecorder
 from app.modules.plans import PlanDto
 from app.modules.settings import GetAccessSettingsUseCase, SettingsRepository, bot_username
 from app.modules.subscriptions import (
@@ -297,9 +297,9 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 channel=data.channel,
                 trigger=LegalAcceptanceTrigger.PAYMENT,
                 locale=data.legal_locale or user.language,
-                kinds=frozenset(LegalDocumentKind)
+                kinds=ACCEPTED_BY_PAYING | {LegalDocumentKind.RECURRING_TERMS}
                 if consent_id is not None
-                else frozenset(LegalDocumentKind) - {LegalDocumentKind.RECURRING_TERMS},
+                else ACCEPTED_BY_PAYING,
                 transaction_id=order.id,
                 ip_address=data.client_ip,
             )

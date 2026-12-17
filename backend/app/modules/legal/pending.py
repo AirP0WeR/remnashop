@@ -11,7 +11,11 @@ from app.modules.users import UserDto
 
 # the offer is accepted by paying, never by this gate
 GATED_KINDS: Final[frozenset[LegalDocumentKind]] = frozenset(
-    {LegalDocumentKind.USER_AGREEMENT, LegalDocumentKind.PRIVACY_POLICY}
+    {
+        LegalDocumentKind.USER_AGREEMENT,
+        LegalDocumentKind.PRIVACY_POLICY,
+        LegalDocumentKind.PERSONAL_DATA_CONSENT,
+    }
 )
 
 
@@ -40,10 +44,15 @@ async def pending_documents(
         cutoff = await repo.latest_reacceptance_at(revision.kind, revision.locale, channel)
         if cutoff is not None and cutoff < user_created_at:
             cutoff = None
-        accepted = await repo.last_accepted_at(user_id, revision.kind, channel)
+        is_consent = revision.kind is LegalDocumentKind.PERSONAL_DATA_CONSENT
+        # a consent is given once for the bot and the cabinet
+        accepted = await repo.last_accepted_at(
+            user_id, revision.kind, None if is_consent else channel
+        )
         if accepted is None:
-            # the cabinet takes its first acceptance at sign-in, asks again only on request
-            if channel == PurchaseChannel.CABINET and cutoff is None:
+            # the cabinet takes its first acceptance at sign-in, asks again only on request;
+            # signing in is no consent, so that one is always asked for
+            if channel == PurchaseChannel.CABINET and cutoff is None and not is_consent:
                 continue
             is_update = False
         elif cutoff is None or accepted >= cutoff:

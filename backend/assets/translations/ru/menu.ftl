@@ -139,6 +139,7 @@ btn-legal =
     .OFFER = Публичная оферта
     .USER_AGREEMENT = Пользовательское соглашение
     .PRIVACY_POLICY = Политика конфиденциальности
+    .PERSONAL_DATA_CONSENT = Согласие на обработку данных
     .RECURRING_TERMS = Условия автоплатежей
 
 msg-legal-list = Правовые документы. Выберите, какой прочитать.

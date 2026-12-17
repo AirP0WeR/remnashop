@@ -257,6 +257,89 @@ You can find out what data we hold about you, correct or delete it and withdraw 
 its processing. Write to {contacts}.
 """
 
+_PERSONAL_DATA_CONSENT_RU: Final[str] = """\
+Нажимая кнопку «Принимаю» под этим документом, я свободно, своей волей и в своём интересе даю \
+{Исполнитель}, ИНН {ИНН}, адрес: {адрес} (далее — Оператор) согласие на обработку моих \
+персональных данных в сервисе {Название сервиса}.
+
+## 1. Цели обработки
+
+- регистрация и вход в бот и личный кабинет;
+- выдача, продление и обслуживание подписки;
+- приём оплаты и возвраты;
+- ответы на обращения в поддержку;
+- защита сервиса от злоупотреблений;
+- отправка сервисных уведомлений.
+
+## 2. Какие данные обрабатываются
+
+- Telegram ID, имя, имя пользователя и язык интерфейса;
+- адрес электронной почты, если он указан;
+- данные входа через внешние сервисы авторизации;
+- IP-адрес, сведения о браузере и устройстве, время последней активности;
+- источник перехода в сервис: ссылка, рекламные метки;
+- идентификаторы и названия устройств, подключённых к подписке;
+- история покупок и операций, реферальные связи, идентификатор сохранённого способа оплаты.
+
+## 3. Действия с данными
+
+Сбор, запись, систематизация, накопление, хранение, уточнение, извлечение, использование, передача \
+лицам из раздела 4, блокирование, удаление и уничтожение — с использованием средств автоматизации.
+
+## 4. Кому передаются данные
+
+Платёжным системам, почтовому сервису, хостинг-провайдеру и Telegram — только в объёме, нужном для \
+целей из раздела 1: {перечень получателей и стран}.
+
+## 5. Срок и отзыв
+
+Согласие действует, пока существует аккаунт, или до отзыва. Отозвать его можно, написав на \
+{контакты}. После отзыва Оператор прекращает обработку и удаляет данные, кроме тех, которые обязан \
+хранить по закону; пользоваться сервисом без согласия нельзя.
+"""
+
+_PERSONAL_DATA_CONSENT_EN: Final[str] = """\
+By pressing “I accept” under this document, I freely and of my own will give {Provider}, tax ID \
+{tax ID}, address: {address} (the "Controller") my consent to the processing of my personal data \
+in {Service name}.
+
+## 1. Purposes
+
+- signing up and signing in to the bot and the web cabinet;
+- giving, renewing and servicing the subscription;
+- accepting payments and making refunds;
+- answering support requests;
+- protecting the service from abuse;
+- sending service notifications.
+
+## 2. Data processed
+
+- Telegram ID, name, username and interface language;
+- email address, if provided;
+- sign-in data from external sign-in providers;
+- IP address, browser and device details, time of last activity;
+- how I came to the service: the link and its advertising tags;
+- identifiers and names of the devices connected to the subscription;
+- purchase and transaction history, referral links between accounts, the identifier of a saved \
+payment method.
+
+## 3. What is done with the data
+
+Collection, recording, organization, storage, updating, retrieval, use, transfer to the parties in \
+section 4, blocking, deletion and destruction, by automated means.
+
+## 4. Who receives the data
+
+Payment systems, the email service, the hosting provider and Telegram, only as far as the purposes \
+in section 1 need: {list of recipients and countries}.
+
+## 5. Term and withdrawal
+
+This consent is valid while the account exists or until withdrawn. To withdraw it, write to \
+{contacts}. After that the Controller stops processing and deletes the data, except what the law \
+requires it to keep; the service can't be used without this consent.
+"""
+
 _RECURRING_TERMS_RU: Final[str] = """\
 ## Порядок списаний
 
@@ -317,6 +400,18 @@ LEGAL_TEMPLATES: Final[tuple[LegalTemplateDto, ...]] = (
         locale=Locale.EN,
         title="Privacy policy",
         body=_PRIVACY_POLICY_EN,
+    ),
+    LegalTemplateDto(
+        kind=LegalDocumentKind.PERSONAL_DATA_CONSENT,
+        locale=Locale.RU,
+        title="Согласие на обработку персональных данных",
+        body=_PERSONAL_DATA_CONSENT_RU,
+    ),
+    LegalTemplateDto(
+        kind=LegalDocumentKind.PERSONAL_DATA_CONSENT,
+        locale=Locale.EN,
+        title="Personal data processing consent",
+        body=_PERSONAL_DATA_CONSENT_EN,
     ),
     LegalTemplateDto(
         kind=LegalDocumentKind.RECURRING_TERMS,
