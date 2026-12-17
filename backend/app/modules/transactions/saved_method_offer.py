@@ -3,7 +3,6 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.modules.gateways import (
     GatewayRepository,
-    yookassa_one_tap_enabled,
     yookassa_payment_methods,
     yookassa_recurring_enabled,
     yookassa_recurring_required,
@@ -55,11 +54,12 @@ class SavedMethodOffers:
             gateway.is_active
             and gateway.is_configured
             and gateway.offered_in(in_telegram=in_telegram)
+            # read off this row: a shop without one-tap payments pays for one query
+            and gateway.flags.get("one_tap_enabled", False)
+            and yookassa_recurring_enabled(gateway.values)
         ):
             return []
         settings = await self._gateways.get_raw_settings(PaymentGatewayType.YOOKASSA)
-        if not yookassa_one_tap_enabled(settings):
-            return []
         shop_id = YooKassaGateway.account_for(settings, in_telegram=in_telegram)
         sold = yookassa_payment_methods(settings)
         shop_settings = await self._settings.get_shop_settings()

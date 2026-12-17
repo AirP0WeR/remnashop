@@ -170,6 +170,17 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
         except PaymentGatewayError:
             return False
 
+    def can_send(self, account: Optional[str]) -> bool:
+        """False when a request to this shop would fail before it leaves."""
+        try:
+            if account == RELAY_ACCOUNT:
+                settings = self.settings
+                return settings.relay_url is not None and settings.relay_ingress_secret is not None
+            self._auth(account)
+        except PaymentGatewayError:
+            return False
+        return True
+
     def _auth(self, account: Optional[str]) -> tuple[str, str]:
         settings = self.settings
         # every stored shop, switched on or not: an order is checked in the shop it was paid into;

@@ -39,6 +39,8 @@ class SavedChargeOutcome(StrEnum):
     PENDING = auto()
     DECLINED = auto()
     REFUSED = auto()
+    # nothing was sent: the card or its shop went away after the checkout
+    UNAVAILABLE = auto()
 
 
 _OUTCOMES: Final[dict[TransactionStatus, SavedChargeOutcome]] = {
@@ -94,12 +96,11 @@ class SavedMethodCharge:
                 raise PaymentGatewayError("Unexpected YooKassa gateway implementation")
             text = await self._payment_texts.describe(order, Locale.RU)
 
-        if first_attempt and card is None:
-            # removed between the checkout and the charge: nothing was sent
+        if first_attempt and (card is None or not gateway.can_send(order.gateway_account)):
             await self._close(order, TransactionStatus.FAILED)
-        else:
-            token = card.provider_method_id if card is not None else None
-            await self._advance(order, gateway, text, token, first_attempt=first_attempt)
+            return SavedChargeOutcome.UNAVAILABLE
+        token = card.provider_method_id if card is not None else None
+        await self._advance(order, gateway, text, token, first_attempt=first_attempt)
         async with self._uow:
             return _OUTCOMES[(await self._transactions.get_by_id_for_update(order_id)).status]
 

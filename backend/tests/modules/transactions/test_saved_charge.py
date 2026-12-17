@@ -314,10 +314,24 @@ async def test_a_removed_card_is_never_sent(case) -> None:
     async with case.uow:
         await case.cards.delete_all_by_user(case.user_id)
 
-    assert await case.charge.run(order.id, first_attempt=True) is SavedChargeOutcome.REFUSED
+    assert await case.charge.run(order.id, first_attempt=True) is SavedChargeOutcome.UNAVAILABLE
 
     assert case.provider.requests == []
     assert await case.status(order) is TransactionStatus.FAILED
+
+
+async def test_a_shop_gone_before_the_charge_is_refused_at_once(case) -> None:
+    order = await case.order()
+    async with case.uow:
+        await GatewayRepository(case.transactions.session).update_settings(
+            PaymentGatewayType.YOOKASSA, {"shop_id": "2000"}
+        )
+
+    assert await case.charge.run(order.id, first_attempt=True) is SavedChargeOutcome.UNAVAILABLE
+
+    assert case.provider.requests == []
+    assert await case.status(order) is TransactionStatus.FAILED
+    assert case.of_type(SavedChargeUnknownEvent) == []
 
 
 async def test_webhook_during_the_charge_settles_once(case) -> None:

@@ -285,6 +285,11 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 f"The saved card was declined for order '{order_id}'",
                 code=ErrorCode.SAVED_METHOD_DECLINED,
             )
+        if outcome is SavedChargeOutcome.UNAVAILABLE:
+            raise ValidationError(
+                f"The saved card can no longer pay for order '{order_id}'",
+                code=ErrorCode.SAVED_METHOD_NOT_AVAILABLE,
+            )
         if outcome is SavedChargeOutcome.REFUSED:
             raise PaymentGatewayError("The payment provider is unavailable")
         return CheckoutResultDto(order_id=order_id, confirmation_url=None)

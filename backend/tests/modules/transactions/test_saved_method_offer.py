@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import event
 
 from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.core.exceptions import ValidationError
@@ -173,3 +174,23 @@ async def test_a_shop_that_issues_receipts_asks_for_an_email(
     [offer] = await offers.available(buyer, in_telegram=True)
 
     assert offer.requires_email and offer.asks_email
+
+
+async def test_a_shop_without_one_tap_payments_reads_only_its_gateway(
+    offers, buyer, gateway_repository, session
+) -> None:
+    await _configure(gateway_repository, one_tap_enabled="false")
+    await save_card(session, buyer, one_tap=True)
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, *args) -> None:
+        statements.append(statement)
+
+    engine = session.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert await offers.available(buyer, in_telegram=False) == []
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert len(statements) == 1
