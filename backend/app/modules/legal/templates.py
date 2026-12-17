@@ -18,14 +18,14 @@ _OFFER_RU: Final[str] = """\
 1.1. Исполнитель предоставляет Клиенту доступ к VPN-сервису на срок и по тарифу, выбранным при \
 оплате.
 1.2. Тариф определяет срок действия подписки, лимит трафика и количество устройств.
-1.3. Услуга считается оказанной с момента выдачи Клиенту ключа подписки.
 
 ## 2. Стоимость и оплата
 
 2.1. Стоимость указана в боте и личном кабинете на момент оплаты.
 2.2. Оплата принимается через платёжные системы, доступные при оформлении.
 2.3. Пробный период, промокоды, реферальные бонусы и скидки предоставляются по правилам, \
-действующим на момент их применения, и могут быть изменены Исполнителем.
+действующим на момент их применения. Исполнитель может изменить эти правила; изменения не \
+затрагивают уже оплаченные услуги.
 
 ## 3. Продление и смена тарифа
 
@@ -35,7 +35,8 @@ _OFFER_RU: Final[str] = """\
 
 ## 4. Возврат средств
 
-4.1. Клиент может запросить возврат в течение {N} дней после оплаты, написав на {контакты}.
+4.1. Клиент вправе отказаться от услуги в любое время, написав на {контакты}. Возвращается \
+стоимость неиспользованного периода за вычетом фактически понесённых Исполнителем расходов.
 4.2. Возврат производится тем же способом, которым была произведена оплата. После возврата доступ \
 к подписке прекращается.
 
@@ -43,13 +44,17 @@ _OFFER_RU: Final[str] = """\
 
 5.1. Исполнитель не гарантирует доступность конкретных сайтов и сервисов и не отвечает за \
 ограничения, введённые третьими лицами, провайдерами или государственными органами.
-5.2. Исполнитель не отвечает за перебои, вызванные причинами вне его инфраструктуры.
+5.2. Исполнитель не отвечает за перебои, вызванные причинами вне его инфраструктуры, кроме \
+случаев, предусмотренных законом.
 5.3. Клиент самостоятельно отвечает за соблюдение законодательства при использовании сервиса.
 
 ## 6. Реквизиты Исполнителя
 
 {ФИО или наименование}
 ИНН: {ИНН}
+ОГРН или ОГРНИП: {ОГРН}
+Адрес: {адрес}
+Режим работы: {режим работы}
 Контакты: {контакты}
 """
 
@@ -63,14 +68,13 @@ service means full and unconditional acceptance of this offer.
 1.1. The Provider gives the Customer access to a VPN service for the period and plan chosen at \
 payment.
 1.2. The plan sets the subscription period, the traffic limit and the number of devices.
-1.3. The service is considered rendered once the Customer receives the subscription key.
 
 ## 2. Price and payment
 
 2.1. The price is shown in the bot and the web cabinet at the time of payment.
 2.2. Payment is accepted through the payment systems offered at checkout.
 2.3. Trials, promo codes, referral bonuses and discounts follow the rules in force when they are \
-applied and may be changed by the Provider.
+applied. The Provider may change these rules; changes do not affect services already paid for.
 
 ## 3. Renewal and plan changes
 
@@ -80,7 +84,8 @@ carried over.
 
 ## 4. Refunds
 
-4.1. The Customer may request a refund within {N} days of payment by writing to {contacts}.
+4.1. The Customer may withdraw from the service at any time by writing to {contacts}. The price \
+of the unused period is refunded, less the expenses the Provider has actually incurred.
 4.2. Refunds are made by the same method as the payment. Access to the subscription ends after a \
 refund.
 
@@ -88,13 +93,17 @@ refund.
 
 5.1. The Provider does not guarantee access to any particular website or service and is not \
 liable for restrictions imposed by third parties, network operators or authorities.
-5.2. The Provider is not liable for outages caused outside its infrastructure.
+5.2. The Provider is not liable for outages caused outside its infrastructure, except as the law \
+provides.
 5.3. The Customer is responsible for complying with the law when using the service.
 
 ## 6. Provider details
 
 {Full name or company name}
 Tax ID: {tax ID}
+Registration number: {registration number}
+Address: {address}
+Business hours: {business hours}
 Contacts: {contacts}
 """
 
@@ -119,12 +128,13 @@ _USER_AGREEMENT_RU: Final[str] = """\
 ## 3. Нарушения
 
 При нарушении соглашения администрация вправе заблокировать аккаунт и прекратить действие \
-подписки без возврата средств.
+подписки. Стоимость неиспользованного периода возвращается за вычетом фактически понесённых \
+расходов.
 
 ## 4. Уведомления
 
-Сервисные сообщения о подписке и платежах приходят всегда. От рекламных рассылок можно отписаться \
-по ссылке в письме.
+Сервисные сообщения о подписке и платежах приходят всегда. Рекламные рассылки — только с вашего \
+согласия; отписаться можно в любой момент по ссылке в письме.
 
 ## 5. Изменения
 
@@ -132,8 +142,8 @@ _USER_AGREEMENT_RU: Final[str] = """\
 
 ## 6. Споры
 
-Споры решаются по законодательству {юрисдикция}. До обращения в суд направьте претензию на \
-{контакты}.
+Споры решаются по законодательству {юрисдикция}, если закон о защите прав потребителей не \
+предусматривает иного. Претензию можно направить на {контакты}.
 """
 
 _USER_AGREEMENT_EN: Final[str] = """\
@@ -156,13 +166,13 @@ use the bot or signing in to the cabinet, you accept it.
 
 ## 3. Violations
 
-If you break this agreement, the administration may block the account and end the subscription \
-without a refund.
+If you break this agreement, the administration may block the account and end the subscription. \
+The price of the unused period is refunded, less the expenses actually incurred.
 
 ## 4. Notifications
 
-Service messages about your subscription and payments are always sent. You can unsubscribe from \
-marketing emails with the link in the email.
+Service messages about your subscription and payments are always sent. Marketing messages are \
+sent only with your consent; unsubscribe any time with the link in the email.
 
 ## 5. Changes
 
@@ -170,21 +180,23 @@ This agreement may change. For significant changes you will be asked to accept t
 
 ## 6. Disputes
 
-Disputes are governed by the law of {jurisdiction}. Before going to court, send a claim to \
-{contacts}.
+Disputes are governed by the law of {jurisdiction}, unless consumer protection law provides \
+otherwise. You can send a claim to {contacts}.
 """
 
 _PRIVACY_POLICY_RU: Final[str] = """\
 Политика описывает, какие данные сервис {Название сервиса} обрабатывает и зачем. Оператор данных \
-— {Исполнитель}.
+— {Исполнитель}, ИНН {ИНН}, адрес: {адрес}.
 
 ## 1. Какие данные мы собираем
 
 - Telegram ID, имя, имя пользователя и язык интерфейса;
 - адрес электронной почты, если вы его указали;
 - данные входа через внешние сервисы авторизации;
-- IP-адрес и сведения об устройстве при входе в личный кабинет;
-- историю покупок и операций, реферальные связи.
+- IP-адрес, сведения о браузере и устройстве, время последней активности;
+- источник перехода в сервис: ссылку, рекламные метки;
+- идентификаторы и названия устройств, подключённых к подписке;
+- историю покупок и операций, реферальные связи, идентификатор сохранённого способа оплаты.
 
 ## 2. Чего мы не собираем
 
@@ -197,16 +209,19 @@ _PRIVACY_POLICY_RU: Final[str] = """\
 - принимать оплату и делать возвраты;
 - отвечать на обращения в поддержку;
 - защищать сервис от злоупотреблений;
-- отправлять сервисные уведомления и, с возможностью отписаться, рекламные рассылки.
+- отправлять сервисные уведомления и, с вашего согласия, рекламные рассылки.
+
+Основания обработки: договор с вами (п. 5 ч. 1 ст. 6 Федерального закона № 152-ФЗ) и ваше \
+согласие — для целей, которые выходят за рамки договора.
 
 ## 4. Кому мы передаём данные
 
-Платёжным системам, почтовому сервису и Telegram — только в объёме, нужном для работы сервиса. \
-Другим лицам — только по требованию закона.
+Платёжным системам, почтовому сервису, хостинг-провайдеру и Telegram — только в объёме, нужном \
+для работы сервиса: {перечень получателей и стран}. Другим лицам — только по требованию закона.
 
 ## 5. Сроки хранения
 
-Данные хранятся, пока существует аккаунт. Технические журналы хранятся ограниченное время. При \
+Данные хранятся, пока существует аккаунт. Технические журналы хранятся {срок}. При \
 удалении аккаунта данные обезличиваются, кроме тех, которые закон обязывает хранить, например \
 сведений об оплатах.
 
@@ -217,15 +232,19 @@ _PRIVACY_POLICY_RU: Final[str] = """\
 """
 
 _PRIVACY_POLICY_EN: Final[str] = """\
-This policy explains what data {Service name} processes and why. The data controller is {Provider}.
+This policy explains what data {Service name} processes and why. The data controller is \
+{Provider}, tax ID {tax ID}, address: {address}.
 
 ## 1. What we collect
 
 - Telegram ID, name, username and interface language;
 - your email address, if you provided one;
 - sign-in data from external sign-in providers;
-- IP address and device details when you sign in to the web cabinet;
-- purchase and transaction history, referral links between accounts.
+- IP address, browser and device details, time of last activity;
+- how you came to the service: the link and its advertising tags;
+- identifiers and names of the devices connected to the subscription;
+- purchase and transaction history, referral links between accounts, the identifier of a saved \
+payment method.
 
 ## 2. What we do not collect
 
@@ -238,16 +257,18 @@ processed by the payment system, not by us.
 - to accept payments and make refunds;
 - to answer support requests;
 - to protect the service from abuse;
-- to send service notifications and, with the option to unsubscribe, marketing emails.
+- to send service notifications and, with your consent, marketing messages.
+
+Legal grounds: our agreement with you and your consent for purposes beyond that agreement.
 
 ## 4. Who we share data with
 
-Payment systems, the email service and Telegram, only as far as the service needs. Anyone else \
-only when the law requires it.
+Payment systems, the email service, the hosting provider and Telegram, only as far as the service \
+needs: {list of recipients and countries}. Anyone else only when the law requires it.
 
 ## 5. Retention
 
-Data is kept while the account exists. Technical logs are kept for a limited time. When an \
+Data is kept while the account exists. Technical logs are kept for {period}. When an \
 account is deleted, its data is anonymized, except what the law requires us to keep, such as \
 payment records.
 
