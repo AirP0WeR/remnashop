@@ -568,6 +568,7 @@ btn-purchase =
     .buy-another-icon = 💸
 
 saved-method =
+    .card = Сохранённая карта •• { $last4 }
     .unnumbered = { $name } (сохранено)
 btn-saved-method =
     .manage = Мои карты

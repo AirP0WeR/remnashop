@@ -231,9 +231,9 @@ async def _windows(card: SavedMethodOfferDto) -> tuple[str, dict[str, Any]]:
 async def test_the_card_is_named_in_the_list_and_on_the_confirmation() -> None:
     row, confirm = await _windows(_card())
 
-    assert row == "Карта •• 4444 — 199 ₽"
-    assert "Карта •• 4444" in confirm["window_text"]
-    assert confirm["pay_text"].text.endswith("Оплатить: Карта •• 4444")
+    assert row == "Сохранённая карта •• 4444 — 199 ₽"
+    assert "Сохранённая карта •• 4444" in confirm["window_text"]
+    assert confirm["pay_text"].text.endswith("Оплатить: Сохранённая карта •• 4444")
 
 
 async def test_a_method_without_digits_differs_from_its_ordinary_row() -> None:

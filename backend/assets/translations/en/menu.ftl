@@ -560,6 +560,7 @@ btn-purchase =
     .buy-another-icon = 💸
 
 saved-method =
+    .card = Saved card •• { $last4 }
     .unnumbered = { $name } (saved)
 btn-saved-method =
     .manage = My cards

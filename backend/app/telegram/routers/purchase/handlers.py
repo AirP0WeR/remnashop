@@ -56,7 +56,7 @@ from app.telegram.i18n import get_translator
 from app.telegram.notice import answer_notice
 from app.telegram.recurring import consent_callback_id
 from app.telegram.routers.legal.handlers import send_recurring_terms
-from app.telegram.saved_method_label import saved_method_label
+from app.telegram.saved_method_label import saved_offer_label
 from app.telegram.states import MainMenu, Purchase, TrialCheck
 
 PAYMENT_URL_KEY: Final[str] = "payment_url"
@@ -784,5 +784,5 @@ def method_name(runner: TranslatorRunner, row: dict[str, Any], name_key: Optiona
     card = row.get(SAVED_CARD_KEY)
     if card:
         kind = PaymentMethodKind(card["kind"]) if card["kind"] else None
-        return saved_method_label(runner, kind, card["last4"])
+        return saved_offer_label(runner, kind, card["last4"])
     return runner.get(name_key or f"gateway-name.{row['gateway_type']}")
