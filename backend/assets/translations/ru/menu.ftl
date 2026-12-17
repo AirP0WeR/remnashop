@@ -568,6 +568,8 @@ btn-purchase =
     .buy-another-icon = 💸
 
 saved-method =
+    .unlink-card = карту •• { $last4 }
+    .unlink-method = способ оплаты «{ $name }»
     .card = Сохранённая карта •• { $last4 }
     .unnumbered = { $name } (сохранено)
 btn-saved-method =
@@ -587,9 +589,7 @@ msg-saved-methods =
        *[other] Этими картами оплачиваются покупки и автопродление. Выберите карту, чтобы отвязать её.
     }
 msg-saved-method-remove =
-    <b>Отвязать карту?</b>
-
-    { $card }
+    <b>Отвязать { $card }?</b>
 
     Автопродление выключится у подписок: { $subscriptions }. Сами подписки останутся до конца срока.
 

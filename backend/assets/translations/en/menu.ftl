@@ -560,6 +560,8 @@ btn-purchase =
     .buy-another-icon = 💸
 
 saved-method =
+    .unlink-card = card •• { $last4 }
+    .unlink-method = the payment method “{ $name }”
     .card = Saved card •• { $last4 }
     .unnumbered = { $name } (saved)
 btn-saved-method =
@@ -579,9 +581,7 @@ msg-saved-methods =
        *[other] Purchases and auto-renewal are paid with these cards. Choose a card to unlink it.
     }
 msg-saved-method-remove =
-    <b>Unlink the card?</b>
-
-    { $card }
+    <b>Unlink { $card }?</b>
 
     Auto-renewal will be turned off for: { $subscriptions }. The subscriptions themselves stay until they expire.
 

@@ -13,7 +13,7 @@ from app.modules.users import UserDto
 from app.telegram.dialogs.rendering import TrustedHtml, label_with_icon, render_window_text
 from app.telegram.i18n import get_translator
 from app.telegram.routers.saved_methods.handlers import SAVED_METHOD_ID_KEY
-from app.telegram.saved_method_label import saved_method_label
+from app.telegram.saved_method_label import saved_method_label, saved_method_to_unlink
 
 
 @inject
@@ -72,7 +72,7 @@ async def confirm_remove_getter(
         "window_text": render_window_text(
             runner,
             "msg-saved-method-remove",
-            card=TrustedHtml(plain_to_html(saved_method_label(runner, card.kind, card.last4))),
+            card=TrustedHtml(plain_to_html(saved_method_to_unlink(runner, card.kind, card.last4))),
             subscriptions=", ".join(renewed),
         ),
         "can_remove": True,

@@ -13,11 +13,16 @@ from app.telegram.states import SavedMethods
 from tests.seeded_translations import seeded_hub
 
 
-def _card(id: int = 5, renews: Optional[list[int]] = None) -> OwnSavedMethodDto:
+def _card(
+    id: int = 5,
+    renews: Optional[list[int]] = None,
+    kind: PaymentMethodKind = PaymentMethodKind.BANK_CARD,
+    last4: Optional[str] = "4444",
+) -> OwnSavedMethodDto:
     return OwnSavedMethodDto(
         id=id,
-        kind=PaymentMethodKind.BANK_CARD,
-        last4="4444",
+        kind=kind,
+        last4=last4,
         expiry_month=8,
         expiry_year=2028,
         one_tap=True,
@@ -94,7 +99,8 @@ async def test_an_empty_list_says_so() -> None:
 async def test_removal_names_the_subscriptions_that_stop_renewing() -> None:
     text = (await _confirm([_card(renews=[1])]))["window_text"]
 
-    assert "Карта •• 4444" in text
+    assert text.startswith("<b>Отвязать карту •• 4444?</b>")
+    assert "Карта •• 4444" not in text
     # plan names are the shop's text, not markup
     assert "Старт &lt;1&gt;" in text and "Про" not in text
 
@@ -102,7 +108,13 @@ async def test_removal_names_the_subscriptions_that_stop_renewing() -> None:
 async def test_removal_of_a_card_nothing_renews_from_mentions_no_renewal() -> None:
     text = (await _confirm([_card()]))["window_text"]
 
-    assert "Карта •• 4444" in text and "Автопродление" not in text
+    assert "карту •• 4444" in text and "Автопродление" not in text
+
+
+async def test_removal_of_a_method_without_digits_names_it_in_the_title() -> None:
+    text = (await _confirm([_card(kind=PaymentMethodKind.SBP, last4=None)]))["window_text"]
+
+    assert text.startswith("<b>Отвязать способ оплаты «СБП»?</b>")
 
 
 async def test_a_card_removed_elsewhere_leaves_only_the_way_back() -> None:
