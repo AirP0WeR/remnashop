@@ -137,9 +137,6 @@ export function NotificationChannelsForm() {
     return null;
   };
 
-  const isChannelAvailable = (data: NotificationChannels, channel: string) =>
-    channel === "push" ? data.is_push_configured : channel === "telegram" ? data.telegram_available : true;
-
   // the bot's column only once Telegram is linked: until then it has nowhere to send
   const shownChannels = (data: NotificationChannels) =>
     data.available_channels.filter((channel) => channel !== "telegram" || data.telegram_available);
@@ -202,11 +199,10 @@ export function NotificationChannelsForm() {
                     description={t(`profile.notifications.groups.${group}.description` as ParseKeys)}
                   >
                     {shownChannels(state.data).map((channel) => (
-                      // an unavailable channel delivers nothing, so it reads off whatever is stored
+                      // push stays switchable while not configured: the bell lists the chosen groups too
                       <Switch
                         key={channel}
-                        checked={isChannelAvailable(state.data, channel) && chosen.includes(channel)}
-                        disabled={!isChannelAvailable(state.data, channel)}
+                        checked={chosen.includes(channel)}
                         onChange={() => void toggle(state.data, group, channel)}
                       />
                     ))}
