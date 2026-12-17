@@ -1886,7 +1886,7 @@
         "relay_enabled": "Every channel pays through one paygate relay, which holds its shop’s key; the shop fields aren’t used for new payments. Set paygate’s FORWARD_URL to the webhook URL above: its notifications are checked by signature instead of the YooKassa IP.",
         "payment_mode": "Single payments do not enable auto-renewal. Recurring only requires separate customer consent before payment. Single + recurring lets customers choose whether to enable auto-renewal. Enable recurring payments for the shop in YooKassa first.",
         "payment_methods": "Each enabled method is its own button in the bot and the cabinet, in this order; the customer lands straight on that method's page. “All methods” is the full YooKassa page. None enabled: one YooKassa button, as before. A method must be enabled in the contract of every YooKassa shop. SBP with auto-renewal consent lists only banks that support recurring payments.",
-        "recurring_consent_prechecked": "The auto-renewal consent box at checkout starts ticked; the customer can untick it. A pre-ticked consent to further charges may breach consumer protection law and YooKassa’s rules — turn on at your own risk.",
+        "recurring_consent_prechecked": "At checkout the auto-renewal consent box is already ticked; the customer can untick it. A pre-ticked box may breach consumer protection law and YooKassa’s rules: turn on at your own risk.",
         "one_tap_enabled": "A customer who agrees to auto-renewal also saves the card to their account and pays for later purchases with it in one tap, without the payment page. The consent text gains a line about it. Cards saved earlier become available for one-tap payment after the customer’s next consent."
       },
       "title": "Payment gateways",
@@ -1964,7 +1964,7 @@
         "recurring_retry_minutes": "Retry after a provider error",
         "recurring_max_overdue_hours": "Stop retrying after expiry",
         "recurring_notice_lead_hours": "Notice before charge",
-        "recurring_consent_prechecked": "Auto-renewal box ticked in advance",
+        "recurring_consent_prechecked": "Auto-renewal on by default",
         "one_tap_enabled": "One-tap payment with a saved card",
         "min_amount": "Minimum payment amount"
       },
