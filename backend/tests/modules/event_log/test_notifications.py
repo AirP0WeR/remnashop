@@ -14,7 +14,11 @@ from app.modules.event_log.usecases import (
     GetNotificationsUseCase,
     MarkNotificationsReadUseCase,
 )
-from app.modules.notifications.dto import NOTIFICATION_GROUPS
+from app.modules.notifications.dto import (
+    NOTIFICATION_GROUPS,
+    NotificationGroup,
+    bell_event_types,
+)
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 
@@ -54,7 +58,7 @@ async def test_notifications_keep_listed_types_newest_first_and_skip_own_actions
     await _log(event_log_repository, "LoginFailedEvent", minutes_ago=10)
     await _log(event_log_repository, "LoginSucceededEvent", minutes_ago=5)  # not a notification
     await _log(event_log_repository, "BackupFailedEvent", minutes_ago=1)
-    await _log(event_log_repository, "SubscriptionPurchasedEvent", minutes_ago=2, actor_id=owner.id)
+    await _log(event_log_repository, "BackupRestoredEvent", minutes_ago=2, actor_id=owner.id)
 
     result = await GetNotificationsUseCase(event_log_repository, uow)(owner)
 
@@ -143,21 +147,48 @@ async def test_clear_hides_earlier_events_and_marks_them_read(
     assert result.unread_count == 1
 
 
-async def test_bell_gets_every_group_whatever_the_matrix(
-    event_log_repository: EventLogRepository, uow: UnitOfWork, owner: UserDto
+@pytest.mark.parametrize(
+    ("money", "telegram_id", "shown"),
+    [
+        (["push"], None, True),
+        (["telegram"], 5, True),
+        (["push", "telegram"], 5, True),
+        ([], 5, False),
+        # Telegram unlinked since: its column is hidden, so it doesn't count
+        (["telegram"], None, False),
+    ],
+)
+async def test_bell_lists_groups_switched_on_for_push_or_the_bot(
+    event_log_repository: EventLogRepository,
+    uow: UnitOfWork,
+    owner: UserDto,
+    money: list[str],
+    telegram_id: Optional[int],
+    shown: bool,
 ) -> None:
     await _log(event_log_repository, "LoginFailedEvent", minutes_ago=3)
     await _log(event_log_repository, "SubscriptionPurchasedEvent", minutes_ago=2)
-    silent = owner.model_copy(
-        update={"notification_channels": {group: [] for group in NOTIFICATION_GROUPS}}
+    admin = owner.model_copy(
+        update={
+            "telegram_id": telegram_id,
+            "notification_channels": {group: [] for group in NOTIFICATION_GROUPS}
+            | {"money": money},
+        }
     )
 
-    result = await GetNotificationsUseCase(event_log_repository, uow)(silent)
+    result = await GetNotificationsUseCase(event_log_repository, uow)(admin)
 
-    assert [item.event_type for item in result.items] == [
-        "SubscriptionPurchasedEvent",
-        "LoginFailedEvent",
-    ]
+    expected = ["SubscriptionPurchasedEvent"] if shown else []
+    assert [item.event_type for item in result.items] == expected
+    assert result.unread_count == len(expected)
+
+
+def test_bell_lists_only_critical_groups_by_default(owner: UserDto) -> None:
+    assert bell_event_types(owner) == (
+        NOTIFICATION_GROUPS[NotificationGroup.SECURITY]
+        | NOTIFICATION_GROUPS[NotificationGroup.FAILURES]
+        | NOTIFICATION_GROUPS[NotificationGroup.INFRASTRUCTURE]
+    )
 
 
 async def test_bell_payload_drops_contact_fields_without_event_log_permission(

@@ -1545,9 +1545,11 @@
     "searchPromocode": "Promocode",
     "searchPlan": "Plan",
     "tabNews": "News",
-    "tabEvents": "Events",
+    "tabEvents": "Notifications",
     "clear": "Clear",
     "notificationsEmpty": "No notifications",
+    "notificationsHint": "Events you pick in the notification settings show up here",
+    "notificationsSettings": "Set up",
     "openEventLog": "Open the event log",
     "searching": "Searching…",
     "notificationsLoadError": "Failed to load notifications.",
@@ -2443,8 +2445,8 @@
     },
     "notifications": {
       "title": "Notifications",
-      "description": "Choose which events reach you by push and in the bot.",
-      "descriptionPushOnly": "Choose which events reach you by push.",
+      "description": "Choose which events appear in the bell, as push notifications and in the bot.",
+      "descriptionPushOnly": "Choose which events appear in the bell and as push notifications.",
       "saveError": "Failed to save notification settings.",
       "groups": {
         "security": {
@@ -2453,11 +2455,11 @@
         },
         "failures": {
           "title": "Failures",
-          "description": "Backup, Telegram webhook, channel check and bonus day errors"
+          "description": "Unissued orders, stopped broadcasts and errors in backups, the Telegram webhook, channel checks and bonus days"
         },
         "broadcasts": {
           "title": "Broadcasts",
-          "description": "Sent and stopped by an error"
+          "description": "Sent"
         },
         "reports": {
           "title": "Reports",
@@ -2465,7 +2467,7 @@
         },
         "money": {
           "title": "Transactions",
-          "description": "Purchases, renewals, plan changes, refunds, manual issues, unissued orders and auto-renewal failures"
+          "description": "Purchases, renewals, plan changes, refunds, manual issues and auto-renewal failures"
         },
         "infrastructure": {
           "title": "Infrastructure",

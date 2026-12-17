@@ -11,7 +11,7 @@ from app.modules.event_log.dto import (
 )
 from app.modules.event_log.ip_masking import mask_staff_ips
 from app.modules.event_log.repository import EventLogRepository
-from app.modules.notifications import BELL_EVENT_TYPES
+from app.modules.notifications import bell_event_types
 from app.modules.users import UserDto
 
 _KEPT_USER_FIELDS: Final[tuple[str, ...]] = ("id", "login", "name", "role")
@@ -38,7 +38,7 @@ class GetNotificationsUseCase(UseCase[None, NotificationsDto, UserDto]):
         self._uow = uow
 
     async def _execute(self, actor: UserDto, data: None) -> NotificationsDto:
-        event_types = BELL_EVENT_TYPES
+        event_types = bell_event_types(actor)
         async with self._uow:
             items = await self._event_log_repository.list_notifications(
                 event_types=event_types,

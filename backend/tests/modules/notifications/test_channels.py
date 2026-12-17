@@ -27,7 +27,7 @@ async def owner(user_repository: UserRepository, uow: UnitOfWork) -> UserDto:
         )
 
 
-def test_defaults_send_critical_groups_everywhere_and_the_rest_nowhere_but_the_bell(
+def test_defaults_send_critical_groups_everywhere_and_the_rest_nowhere(
     owner: UserDto,
 ) -> None:
     every = {NotificationChannel.PUSH, NotificationChannel.TELEGRAM}
@@ -53,6 +53,9 @@ def test_stored_matrix_overrides_defaults_and_drops_unknown_channels(owner: User
 def test_group_of_maps_event_types() -> None:
     assert group_of("LoginFailedEvent") == "security"
     assert group_of("LoginSucceededEvent") is None
+    # in a group that is on by default: nobody should miss them
+    assert group_of("PaidOrderNotFulfilledEvent") == "failures"
+    assert group_of("BroadcastFailedEvent") == "failures"
 
 
 async def test_update_stores_matrix_and_get_reads_it(
