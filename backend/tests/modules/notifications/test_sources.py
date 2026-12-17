@@ -1,5 +1,6 @@
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale
+from app.modules.notifications import sources
 from app.modules.notifications.sources import NotificationRendererFactory
 from app.modules.translations import TranslationRepository
 
@@ -17,6 +18,9 @@ async def test_the_renderer_is_reused_until_the_translations_change(
     assert first.render_message(Locale.EN, "ntf-test-cache", {}) == "First"
 
     await translation_repository.update_value(Locale.EN, "ntf-test-cache", "", "Second")
+    # within the recheck window the edit isn't looked for yet
+    assert await factory.build() is first
+    sources._RECHECK_AT[0] = 0.0
     changed = await factory.build()
 
     assert changed is not first
@@ -33,5 +37,6 @@ async def test_the_renderer_is_rebuilt_when_the_default_locale_changes(
     first = await factory.build()
 
     await translation_repository.set_default_locale(Locale.RU)
+    sources._RECHECK_AT[0] = 0.0
 
     assert await factory.build() is not first
