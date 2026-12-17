@@ -34,6 +34,9 @@ class GetCustomerFeedUseCase(UseCase[None, CustomerFeedDto, UserDto]):
         async with self._uow:
             rows = await self._repository.list_recent(actor.id, since=since, limit=FEED_LIMIT)
             unread = await self._repository.count_unread(actor.id, since=since)
+        if not rows:
+            # the poll of an empty feed, most customers' answer: no texts to render
+            return CustomerFeedDto(items=[], unread_count=unread)
         renderer = await self._renderer_factory.build()
         items = []
         for row in rows:
