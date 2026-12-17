@@ -566,20 +566,20 @@ btn-saved-method =
     .manage = My cards
     .manage-icon = 💳
     .item = { $card }
-    .remove = Delete
+    .remove = Unlink
     .remove-icon = 🗑
 ntf-saved-method =
-    .removed = ✅ Card deleted.
-    .gone = ⚠️ This card has already been deleted.
+    .removed = ✅ Card unlinked.
+    .gone = ⚠️ This card has already been unlinked.
 msg-saved-methods =
     <b>💳 My cards</b>
 
     { $count ->
         [0] You have no saved cards.
-       *[other] Purchases and auto-renewal are paid with these cards. Choose a card to delete it.
+       *[other] Purchases and auto-renewal are paid with these cards. Choose a card to unlink it.
     }
 msg-saved-method-remove =
-    <b>Delete the card?</b>
+    <b>Unlink the card?</b>
 
     { $card }
 

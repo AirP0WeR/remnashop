@@ -864,7 +864,7 @@
       "TransactionRefundedEvent": "Transaction refunded",
       "PaidOrderNotFulfilledEvent": "Paid order not issued",
       "SavedChargeUnknownEvent": "Saved card charge outcome unknown",
-      "SavedMethodRemovedEvent": "Saved card removed",
+      "SavedMethodRemovedEvent": "Saved card unlinked",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",
