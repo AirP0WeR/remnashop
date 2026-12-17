@@ -9,6 +9,7 @@ from app.modules.saved_methods.grouping import same_card
 from app.modules.saved_methods.ports import SavedMethodUsage
 from app.modules.saved_methods.repository import SavedMethodRepository
 from app.modules.saved_methods.usecases import (
+    HasOwnSavedMethodsUseCase,
     ListOwnSavedMethodsUseCase,
     RemoveOwnSavedMethodUseCase,
 )
@@ -16,6 +17,7 @@ from app.modules.saved_methods.usecases import (
 __all__ = [
     "CardLabelDto",
     "CreateSavedMethodDto",
+    "HasOwnSavedMethodsUseCase",
     "ListOwnSavedMethodsUseCase",
     "RemoveOwnSavedMethodUseCase",
     "RemoveSavedMethodDto",

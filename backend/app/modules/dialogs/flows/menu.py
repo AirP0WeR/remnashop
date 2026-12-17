@@ -23,6 +23,7 @@ def register_menu_metadata() -> None:
         "promocode",
         "legal_documents",
         "show_connect_problem",
+        "saved_methods",
     ):
         catalog.register_action_key(key)
 
@@ -87,6 +88,9 @@ def register_menu_metadata() -> None:
     )
     catalog.register_condition("referral_enabled", lambda data: bool(data.get("referral_enabled")))
     catalog.register_condition("legal_available", lambda data: bool(data.get("legal_available")))
+    catalog.register_condition(
+        "has_saved_methods", lambda data: bool(data.get("has_saved_methods"))
+    )
     catalog.register_condition(
         "cabinet_available", lambda data: bool(data.get("cabinet_available"))
     )
@@ -225,6 +229,15 @@ def register_menu_metadata() -> None:
                     link_type=ButtonLinkType.ACTION,
                     action_key="purchase_new",
                     visibility_condition="menu_can_purchase",
+                ),
+                catalog.CatalogButton(
+                    key="saved_methods",
+                    text_key="btn-menu.saved-methods",
+                    row=3,
+                    column=1,
+                    link_type=ButtonLinkType.ACTION,
+                    action_key="saved_methods",
+                    visibility_condition="has_saved_methods",
                 ),
                 catalog.CatalogButton(
                     key="promocode",

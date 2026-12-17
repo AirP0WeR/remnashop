@@ -1,6 +1,6 @@
 from typing import Optional, cast
 
-from sqlalchemy import CursorResult, delete, func, select, update
+from sqlalchemy import CursorResult, delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +61,11 @@ class SavedMethodRepository:
         if for_update:
             stmt = stmt.with_for_update()
         return [self._to_dto(row) for row in await self.session.scalars(stmt)]
+
+    async def has_any(self, user_id: int) -> bool:
+        return bool(
+            await self.session.scalar(select(exists().where(SavedPaymentMethod.user_id == user_id)))
+        )
 
     async def allow_one_tap(self, method_id: int) -> None:
         await self._set_one_tap(method_id, True)

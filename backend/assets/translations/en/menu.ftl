@@ -134,6 +134,8 @@ btn-menu =
     .referrals-icon = 👥
     .legal = Documents
     .legal-icon = 📄
+    .saved-methods = My cards
+    .saved-methods-icon = 💳
 
 btn-legal =
     .OFFER = Public offer
@@ -408,7 +410,7 @@ ntf-purchase =
     .no-plans = ❌ No plans are available.
     .no-methods = ❌ No payment methods are available.
     .invalid-email = ❌ That doesn't look like an email address. Check it and send it again.
-    .charge-sent = ⏳ Payment sent. We’ll let you know the result once the bank answers.
+    .charge-sent = ⏳ The payment is being processed. The result will come in a separate message.
     .card-declined = ❌ The bank declined the payment. Choose another payment method.
     .charge-in-progress = ⏳ Your previous payment is still being processed. There’s no need to pay again.
 
@@ -565,8 +567,6 @@ saved-method =
     .card = Saved card •• { $last4 }
     .unnumbered = { $name } (saved)
 btn-saved-method =
-    .manage = My cards
-    .manage-icon = 💳
     .item = { $card }
     .remove = Unlink
     .remove-icon = 🗑

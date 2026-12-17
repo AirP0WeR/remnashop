@@ -208,6 +208,7 @@ async def test_menu_drops_banner_when_text_exceeds_caption(monkeypatch) -> None:
             get_shop_settings=shop,
             get_referral_settings=referral,
             list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
+            has_own_saved_methods=AsyncMock(return_value=False),
             i18n=MagicMock(),
             dialog_config_cache=cache,
         )

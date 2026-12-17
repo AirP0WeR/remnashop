@@ -308,8 +308,7 @@ def test_retry_notice_shows_the_reason_and_actual_next_attempt():
     assert "продлить подписку вручную" in text
 
 
-@pytest.mark.parametrize("cards", [[], [MagicMock()]])
-async def test_paused_subscription_keeps_the_withdrawal_button(monkeypatch, cards):
+async def test_paused_subscription_keeps_the_withdrawal_button(monkeypatch):
     user = _user()
     subscription = _subscription(7, "https://example.test/subscription")
     subscription.expire_at = datetime(2026, 12, 1, tzinfo=timezone.utc)
@@ -343,11 +342,8 @@ async def test_paused_subscription_keeps_the_withdrawal_button(monkeypatch, card
         i18n=hub,
         dialog_config_cache=MagicMock(),
         get_own_recurring_payment=AsyncMock(return_value=state),
-        list_own_saved_methods=AsyncMock(return_value=cards),
         list_visible_legal_documents=None,
     )
-    # "My cards" only for a customer who has one
-    assert result["has_saved_methods"] is bool(cards)
     assert result["auto_renew_off"] is True and result["auto_renew_on"] is False
     runner = hub.get_translator_by_locale(Locale.EN.value)
     assert result["auto_renew_text"].text == label_with_icon(runner, "btn-recurring.disable").text
@@ -389,7 +385,6 @@ async def test_the_card_asks_to_keep_auto_renewal_before_turning_it_off(monkeypa
         i18n=hub,
         dialog_config_cache=MagicMock(),
         get_own_recurring_payment=AsyncMock(return_value=state),
-        list_own_saved_methods=AsyncMock(return_value=[]),
     )
     assert result["auto_renew_confirm_off"] is can_disable
     assert result["auto_renew_off"] is False
@@ -435,7 +430,6 @@ async def test_a_card_with_auto_renewal_off_draws_its_enable_button(monkeypatch)
         i18n=hub,
         dialog_config_cache=MagicMock(),
         get_own_recurring_payment=AsyncMock(return_value=state),
-        list_own_saved_methods=AsyncMock(return_value=[]),
     )
     # the enable button sits in a ListGroup: it must still read the window's data
     keyboard = await subscription_card.render_kbd(data, manager)

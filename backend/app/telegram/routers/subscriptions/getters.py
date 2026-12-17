@@ -18,7 +18,6 @@ from app.modules.recurring_payments import (
     RecurringReason,
 )
 from app.modules.referrals import GetReferralSettingsUseCase
-from app.modules.saved_methods import ListOwnSavedMethodsUseCase
 from app.modules.settings import GetCabinetAuthSettingsUseCase, GetShopSettingsUseCase
 from app.modules.subscriptions import (
     DeviceDto,
@@ -301,7 +300,6 @@ async def subscription_card_getter(
     i18n: FromDishka[TranslatorHub],
     dialog_config_cache: FromDishka[DialogConfigCache],
     get_own_recurring_payment: FromDishka[GetOwnRecurringPaymentUseCase],
-    list_own_saved_methods: FromDishka[ListOwnSavedMethodsUseCase],
     **kwargs: Any,
 ) -> dict[str, Any]:
     user: UserDto = dialog_manager.middleware_data[USER_KEY]
@@ -323,8 +321,6 @@ async def subscription_card_getter(
     data["auto_renew_confirm_off"] = False
     data["auto_renew_terms"] = False
     data["auto_renew_choices"] = []
-    data["has_saved_methods"] = bool(await list_own_saved_methods(user))
-    data["saved_methods_text"] = label_with_icon(runner, "btn-saved-method.manage")
     dialog_manager.dialog_data.pop("auto_renew_terms_id", None)
     if subscription is None:
         # expired or deleted while the card stayed open

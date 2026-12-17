@@ -127,3 +127,17 @@ async def test_delete_all_by_user_leaves_other_customers(
 
     assert await repository.list_by_user(user_id) == []
     assert [card.id for card in await repository.list_by_user(other_id)] == [kept.id]
+
+
+async def test_has_any_sees_only_the_customers_own(
+    session: AsyncSession, user_repository: UserRepository
+) -> None:
+    owner = await make_user(user_repository, 940_101)
+    other = await make_user(user_repository, 940_102)
+    repository = SavedMethodRepository(session)
+    assert await repository.has_any(owner) is False
+
+    await save_card(session, other)
+    assert await repository.has_any(owner) is False
+    await save_card(session, owner)
+    assert await repository.has_any(owner) is True

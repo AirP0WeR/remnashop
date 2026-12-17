@@ -134,6 +134,8 @@ btn-menu =
     .referrals-icon = 👥
     .legal = Документы
     .legal-icon = 📄
+    .saved-methods = Мои карты
+    .saved-methods-icon = 💳
 
 btn-legal =
     .OFFER = Публичная оферта
@@ -416,7 +418,7 @@ ntf-purchase =
     .no-plans = ❌ Нет доступных тарифов.
     .no-methods = ❌ Нет доступных способов оплаты.
     .invalid-email = ❌ Это не похоже на адрес почты. Проверьте и отправьте ещё раз.
-    .charge-sent = ⏳ Оплата отправлена. Сообщим результат, когда банк ответит.
+    .charge-sent = ⏳ Платёж обрабатывается. Результат придёт отдельным сообщением.
     .card-declined = ❌ Банк отклонил оплату. Выберите другой способ оплаты.
     .charge-in-progress = ⏳ Предыдущая оплата ещё обрабатывается. Платить повторно не нужно.
 
@@ -573,8 +575,6 @@ saved-method =
     .card = Сохранённая карта •• { $last4 }
     .unnumbered = { $name } (сохранено)
 btn-saved-method =
-    .manage = Мои карты
-    .manage-icon = 💳
     .item = { $card }
     .remove = Отвязать
     .remove-icon = 🗑
