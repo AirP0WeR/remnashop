@@ -131,7 +131,9 @@ async def request_staff_telegram_link(
     actor: UserDto = Depends(require_admin_user),
 ) -> LinkDeeplinkResponse:
     try:
-        ticket = await use_case(actor, RequestTelegramLinkDto(confirm_in_bot=True))
+        ticket = await use_case(
+            actor, RequestTelegramLinkDto(confirm_in_bot=True, from_dashboard=True)
+        )
     except AppError as error:
         raise as_input_error(error) from error
     return LinkDeeplinkResponse.model_validate(ticket, from_attributes=True)
@@ -157,7 +159,10 @@ async def check_staff_telegram_link(
 ) -> LinkTelegramCheckResponse:
     try:
         result = await use_case(
-            actor, CheckTelegramLinkDto(token=body.token, client_ip=resolve_client_ip(request))
+            actor,
+            CheckTelegramLinkDto(
+                token=body.token, client_ip=resolve_client_ip(request), from_dashboard=True
+            ),
         )
     except AppError as error:
         if error.code in BOT_SIGNIN_FAILURES:

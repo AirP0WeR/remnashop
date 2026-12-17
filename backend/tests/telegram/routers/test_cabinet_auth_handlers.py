@@ -80,6 +80,18 @@ _NO_REQUEST: Any = _Describe(None)
 _NO_SIGNIN: Any = _Describe(None)
 
 
+class _Answer:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, Any, bool]] = []
+
+    async def execute(self, start_token: str, profile: Any, *, taken: bool = False) -> bool:
+        self.calls.append((start_token, profile, taken))
+        return True
+
+
+_NO_ANSWER: Any = _Answer()
+
+
 @pytest.fixture(autouse=True)
 def deletions(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, int]]:
     scheduled: list[tuple[Any, int]] = []
@@ -105,6 +117,7 @@ async def test_start_sends_a_one_time_sign_in_button(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
     assert message.sent[0]["text"] == "ntf-cabinet-login.link"
@@ -134,6 +147,7 @@ async def test_second_start_with_the_same_link_says_expired(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
     again = _Message(f"/start webauth_{start}")
     await on_start_webauth(
@@ -144,6 +158,7 @@ async def test_second_start_with_the_same_link_says_expired(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
     assert again.sent[0]["text"] == "ntf-cabinet-login.expired"
@@ -164,6 +179,7 @@ async def test_start_with_unknown_token_says_expired(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )
 
     assert message.sent[0]["text"] == "ntf-cabinet-login.expired"
@@ -185,6 +201,7 @@ async def test_start_without_a_cabinet_url_sends_no_button(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
     assert message.sent[0]["text"] == "ntf-cabinet-login.unavailable"
@@ -213,6 +230,7 @@ async def test_link_start_without_an_account_answers_in_the_telegram_language(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
     assert hub.locales == ["ru"]
     button = message.sent[0]["markup"].inline_keyboard[0][0]
@@ -231,6 +249,7 @@ async def test_link_start_without_an_account_answers_in_the_telegram_language(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
     assert fallback.locales == ["en"]
 
@@ -251,6 +270,7 @@ async def test_link_start_sends_the_linking_wording(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
     assert message.sent[0]["text"] == "ntf-cabinet-link.link"
@@ -279,6 +299,7 @@ async def test_confirm_link_start_asks_in_the_bot(
         config=config,
         describe_link=describe,
         describe_signin=_NO_SIGNIN,
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
     text = message.sent[0]["text"]
@@ -297,6 +318,7 @@ async def test_confirm_link_start_asks_in_the_bot(
 async def test_staff_link_start_needs_no_cabinet_and_promises_no_merge(
     redis: Redis, config: AppConfig, monkeypatch: Any, user: Any
 ) -> None:
+    answer = _Answer()
     monkeypatch.setattr(config.cabinet, "domain", None)
     store = DeeplinkStore(redis)
     start = await store.create(InviteCodesDto(), link_user_id=42, confirm_in_bot=True)
@@ -310,9 +332,15 @@ async def test_staff_link_start_needs_no_cabinet_and_promises_no_merge(
         config=config,
         describe_link=_Describe(TelegramLinkRequestDto(user_id=42, account="boss", is_staff=True)),
         describe_signin=_NO_SIGNIN,
+        answer_link=answer,
     )  # type: ignore[arg-type]
 
-    assert "ntf-cabinet-link.confirm-staff" in message.sent[0]["text"]
+    if user is None:
+        assert "ntf-cabinet-link.confirm-staff" in message.sent[0]["text"]
+    else:
+        # the Telegram has an account of its own: refused at once, never merged
+        assert message.sent[0]["text"] == "ntf-cabinet-link.staff-taken"
+        assert answer.calls == [(start, None, True)]
 
 
 class _Callback:
@@ -387,6 +415,7 @@ async def test_confirm_signin_start_asks_in_the_bot(
         config=config,
         describe_link=_NO_REQUEST,
         describe_signin=DescribeBotSignInUseCase(store),
+        answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
     text = message.sent[0]["text"]

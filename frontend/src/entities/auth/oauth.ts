@@ -52,6 +52,6 @@ export function oauthConnectCallback(
 }
 
 /** Google and Yandex sign in to the cabinet only, but are unlinked the same way */
-export function disconnectOAuth(provider: OAuthProvider | "google" | "yandex"): Promise<void> {
+export function disconnectOAuth(provider: Lowercase<ApiSchema<"OAuthProvider">>): Promise<void> {
   return apiDelete<void>(`/auth/oauth/${provider}`);
 }

@@ -70,7 +70,8 @@ class RequestLinkEmailCodeUseCase(UseCase[RequestLinkEmailCodeDto, None, UserDto
             # a new address must pass what attaching it checks; refused silently,
             # since an error here would tell a free address from a taken one
             if owner is None and (
-                not is_allowed_domain(email, cabinet)
+                # the allowlist screens sign-ups; a staff account exists already
+                (not user.is_privileged and not is_allowed_domain(email, cabinet))
                 or await self._blacklist_repository.is_blacklisted_email(email)
             ):
                 return

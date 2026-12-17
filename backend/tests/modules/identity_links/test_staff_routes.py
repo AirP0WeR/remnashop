@@ -112,8 +112,12 @@ async def test_lists_what_can_be_connected(
 
     body = (await client.get(IDENTITIES, headers=headers)).json()
 
-    assert [item["kind"] for item in body["items"]] == ["TELEGRAM", "EMAIL", "GOOGLE"]
-    assert all(item["can_connect"] and not item["linked"] for item in body["items"])
+    assert [(item["kind"], item["link_flow"]) for item in body["items"]] == [
+        ("TELEGRAM", "BOT"),
+        ("EMAIL", "CODE"),
+        ("GOOGLE", "CABINET"),
+    ]
+    assert not any(item["linked"] or item["dashboard_sign_in"] for item in body["items"])
     assert body["cabinet_profile_url"] == "https://cabinet.example.com/profile"
 
 
@@ -131,8 +135,20 @@ async def test_a_linked_method_stays_listed_once_switched_off(
     body = (await client.get(IDENTITIES, headers=own)).json()
 
     assert body["items"] == [
-        {"kind": "TELEGRAM", "linked": True, "label": "9120", "can_connect": False},
-        {"kind": "EMAIL", "linked": True, "label": "b@gmail.com", "can_connect": False},
+        {
+            "kind": "TELEGRAM",
+            "linked": True,
+            "label": "9120",
+            "link_flow": None,
+            "dashboard_sign_in": False,
+        },
+        {
+            "kind": "EMAIL",
+            "linked": True,
+            "label": "b@gmail.com",
+            "link_flow": None,
+            "dashboard_sign_in": False,
+        },
     ]
 
 
@@ -155,6 +171,45 @@ async def test_telegram_linked_through_the_bot(
     assert (done.status_code, done.json()["result"]["status"]) == (200, "linked")
     fresh = await user_repository.find_by_id(boss.id)
     assert fresh is not None and fresh.telegram_id == _PROFILE.telegram_id
+
+
+@pytest.mark.usefixtures("bot_configured")
+async def test_telegram_signing_into_the_dashboard_links_by_its_own_sign_in(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    settings_repository: SettingsRepository,
+    uow: UnitOfWork,
+) -> None:
+    async with uow:
+        await settings_repository.update_oauth_settings(
+            UpdateOAuthSettingsDto(
+                telegram_client_id="1", telegram_client_secret="s", telegram_enabled=True
+            )
+        )
+
+    items = (await client.get(IDENTITIES, headers=headers)).json()["items"]
+
+    assert items[0] | {"label": None} == {
+        "kind": "TELEGRAM",
+        "linked": False,
+        "label": None,
+        "link_flow": "OAUTH",
+        "dashboard_sign_in": True,
+    }
+
+
+@pytest.mark.usefixtures("bot_configured")
+async def test_the_bot_refusing_a_taken_telegram_ends_the_wait(
+    client: httpx.AsyncClient, store: DeeplinkStore, headers: dict[str, str]
+) -> None:
+    start = await _start(client, headers)
+    assert await store.answer(start, None, link=True, taken=True) is True
+
+    response = await client.post(
+        f"{IDENTITIES}/telegram/actions/check", json={"token": start}, headers=headers
+    )
+
+    assert (response.status_code, response.json()["code"]) == (409, "MERGE_ACCOUNT_PRIVILEGED")
 
 
 @pytest.mark.usefixtures("bot_configured")
@@ -233,6 +288,32 @@ async def test_email_linked_and_unlinked(
     assert (await client.delete(f"{IDENTITIES}/email", headers=headers)).status_code == 204
     fresh = await user_repository.find_by_id(boss.id)
     assert fresh is not None and fresh.email is None
+
+
+@pytest.mark.usefixtures("email_enabled")
+async def test_staff_email_skips_the_sign_up_domain_allowlist(
+    client: httpx.AsyncClient,
+    email_dispatch: RecordingDispatch,
+    user_repository: UserRepository,
+    boss: UserDto,
+    headers: dict[str, str],
+) -> None:
+    # example.org is outside the default allowlist, which only screens new customers
+    await client.post(
+        f"{IDENTITIES}/email/code", json={"email": "boss@example.org"}, headers=headers
+    )
+    code = next(
+        c for c in email_dispatch.messages[-1]["text"].split() if c.isdigit() and len(c) == 6
+    )
+    response = await client.post(
+        f"{IDENTITIES}/email/verify",
+        json={"email": "boss@example.org", "code": code},
+        headers=headers,
+    )
+
+    assert (response.status_code, response.json()["status"]) == (200, "linked")
+    fresh = await user_repository.find_by_id(boss.id)
+    assert fresh is not None and fresh.email == "boss@example.org"
 
 
 @pytest.mark.parametrize(

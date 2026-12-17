@@ -92,6 +92,7 @@ async def on_start_webauth(
     config: FromDishka[AppConfig],
     describe_link: FromDishka[DescribeTelegramLinkUseCase],
     describe_signin: FromDishka[DescribeBotSignInUseCase],
+    answer_link: FromDishka[AnswerTelegramLinkUseCase],
 ) -> None:
     if message.from_user is None:
         return
@@ -101,9 +102,15 @@ async def on_start_webauth(
     if request is not None:
         # confirmed here, finished in the cabinet tab that asked: whichever browser
         # Telegram would open a link in plays no part
+        taken = user is not None and user.id != request.user_id
+        if request.is_staff and taken:
+            # a staff account never merges: asking to confirm would only end in a refusal
+            await answer_link.execute(start, None, taken=True)
+            await answer_notice(message, runner.get("ntf-cabinet-link.staff-taken"))
+            return
         if request.is_staff:
             text = "ntf-cabinet-link.confirm-staff"
-        elif user is not None and user.id != request.user_id:
+        elif taken:
             text = "ntf-cabinet-link.confirm-merge"
         else:
             text = "ntf-cabinet-link.confirm"

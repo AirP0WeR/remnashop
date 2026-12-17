@@ -52,13 +52,26 @@ class IdentityDto:
     editable: bool = True
 
 
+class StaffLinkFlow(UpperStrEnum):
+    # confirmed in the bot
+    BOT = auto()
+    # the dashboard's own Telegram sign-in
+    OAUTH = auto()
+    # a code sent to the address
+    CODE = auto()
+    # from the cabinet's profile: the provider returns to the cabinet's domain
+    CABINET = auto()
+
+
 @dataclass(frozen=True, kw_only=True)
 class StaffIdentityDto:
     kind: IdentityKind
     linked: bool
     label: Optional[str]
-    # set up, so an unlinked one can be linked now
-    can_connect: bool
+    # None: not set up, an unlinked one can't be linked now
+    link_flow: Optional[StaffLinkFlow]
+    # signs into the dashboard, not only the cabinet
+    dashboard_sign_in: bool
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -131,6 +144,8 @@ class TelegramLinkSignInDto:
 class RequestTelegramLinkDto:
     # the bot asks to confirm and this tab polls; without it, the old /link/bot button
     confirm_in_bot: bool = False
+    # a staff member's own Telegram, for the bot and notifications: no cabinet switch applies
+    from_dashboard: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -147,6 +162,7 @@ class TelegramLinkRequestDto:
 class CheckTelegramLinkDto:
     token: str
     client_ip: str
+    from_dashboard: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

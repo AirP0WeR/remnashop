@@ -19105,8 +19105,8 @@
       },
       "StaffIdentityResponse": {
         "properties": {
-          "can_connect": {
-            "title": "Can Connect",
+          "dashboard_sign_in": {
+            "title": "Dashboard Sign In",
             "type": "boolean"
           },
           "kind": {
@@ -19123,6 +19123,16 @@
             ],
             "title": "Label"
           },
+          "link_flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffLinkFlow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "linked": {
             "title": "Linked",
             "type": "boolean"
@@ -19132,10 +19142,21 @@
           "kind",
           "linked",
           "label",
-          "can_connect"
+          "link_flow",
+          "dashboard_sign_in"
         ],
         "title": "StaffIdentityResponse",
         "type": "object"
+      },
+      "StaffLinkFlow": {
+        "enum": [
+          "BOT",
+          "OAUTH",
+          "CODE",
+          "CABINET"
+        ],
+        "title": "StaffLinkFlow",
+        "type": "string"
       },
       "StartS3RestoreRequest": {
         "properties": {

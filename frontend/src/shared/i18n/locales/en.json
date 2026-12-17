@@ -2440,6 +2440,12 @@
         "change": "Another address",
         "resend": "Send again",
         "resendIn": "Send again in {{seconds}} s"
+      },
+      "takenAskOwner": "Ask the shop owner to merge that account with yours.",
+      "cabinetLink": {
+        "title": "Connect {{provider}}",
+        "text": "The cabinet's profile opens. Sign in there with this account's email or Telegram, not with {{provider}}, or a new account is created. Then tap “Connect” next to {{provider}}.",
+        "open": "Open the cabinet"
       }
     },
     "passkeys": {

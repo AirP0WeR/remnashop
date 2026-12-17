@@ -743,6 +743,7 @@ ntf-cabinet-link =
     .confirm-title = 🔗 Link request
     .confirm = Someone wants to link this Telegram to a cabinet account. If it's you, tap “Link”.
     .confirm-staff = Someone wants to link this Telegram to a dashboard account. If it's you, tap “Link”.
+    .staff-taken = ⚠️ This Telegram is already linked to another account in the shop, so it can't be linked to the dashboard. See the dashboard for details.
     .confirm-merge = Someone wants to link this Telegram to a cabinet account, merging your bot profile into it. If it's you, tap “Link”.
     .account = Account
     .confirm-footer = If you didn't ask to link, tap “Cancel”.

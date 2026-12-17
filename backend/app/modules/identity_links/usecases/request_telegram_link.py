@@ -18,5 +18,5 @@ class RequestTelegramLinkUseCase(UseCase[RequestTelegramLinkDto, DeeplinkTicketD
             InviteCodesDto(),
             link_user_id=user.id,
             confirm_in_bot=data.confirm_in_bot,
-            for_staff=user.is_privileged,
+            from_dashboard=data.from_dashboard,
         )

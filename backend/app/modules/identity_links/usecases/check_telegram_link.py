@@ -1,6 +1,6 @@
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import AuthenticationError
+from app.core.exceptions import AuthenticationError, ConflictError
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.cabinet_auth import DeeplinkStore
@@ -39,7 +39,7 @@ class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDt
     async def _execute(self, user: UserDto, data: CheckTelegramLinkDto) -> TelegramLinkCheckDto:
         async with self._uow:
             cabinet = await self._settings_repository.get_cabinet_auth_settings()
-        if not cabinet.telegram_enabled and not user.is_privileged:
+        if not cabinet.telegram_enabled and not data.from_dashboard:
             raise AuthenticationError(
                 "Telegram sign-in is disabled", code=ErrorCode.CABINET_TELEGRAM_DISABLED
             )
@@ -56,6 +56,10 @@ class CheckTelegramLinkUseCase(UseCase[CheckTelegramLinkDto, TelegramLinkCheckDt
         # taken once: two polls don't both link
         if await self._store.take_answer(data.token) is None:
             raise _expired()
+        if answer.taken:
+            raise ConflictError(
+                "Staff account can't be merged", code=ErrorCode.MERGE_ACCOUNT_PRIVILEGED
+            )
         if answer.profile is None:
             raise AuthenticationError(
                 "The link was declined in Telegram", code=ErrorCode.DEEPLINK_DECLINED

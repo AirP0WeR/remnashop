@@ -1,7 +1,7 @@
 import { EYEBROW_CLASS, GLASS_DIALOG_FOOTER_CLASS, GLASS_DIALOG_PAD_CLASS } from "@shared/ui/classes";
 import { startRegistration } from "@simplewebauthn/browser";
 import { Fingerprint, KeyRound, Link2, Mail, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getAuthStatus } from "@entities/auth/api";
@@ -45,7 +45,8 @@ import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { LinkEmailDialog } from "./LinkEmailDialog";
 import { LinkTelegramDialog } from "./LinkTelegramDialog";
 
-const PROVIDERS: OAuthProvider[] = ["github", "telegram", "oidc"];
+// Telegram comes with the staff identities: they say how it links and where it sits
+const PROVIDERS: OAuthProvider[] = ["github", "oidc"];
 
 const PROVIDER_ICONS: Record<OAuthProvider, ComponentType<{ className?: string }>> = {
   github: GithubIcon,
@@ -101,11 +102,15 @@ export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFor
   // a successful connect keeps it set: the page is navigating away to the provider
   const [pending, setPending] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"linkTelegram" | "unlinkTelegram" | "linkEmail" | null>(null);
+  const [cabinetLink, setCabinetLink] = useState<{ label: string; url: string } | null>(null);
+  const cabinetOpened = useRef(false);
 
   // Google and Yandex are linked in the cabinet's tab: back here, the rows catch up
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") reload();
+      if (document.visibilityState !== "visible" || !cabinetOpened.current) return;
+      cabinetOpened.current = false;
+      reload();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -188,17 +193,20 @@ export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFor
         provider === "telegram" ? setDialog("unlinkTelegram") : void handleDisconnect(provider, () => disconnectOAuth(provider)),
     });
 
-  const renderStaffIdentity = ({ kind, linked, label }: StaffIdentity, cabinetProfileUrl: string | null) => {
+  const renderStaffIdentity = ({ kind, linked, label, link_flow }: StaffIdentity, cabinetProfileUrl: string | null) => {
+    const id = kind.toLowerCase() as Lowercase<typeof kind>;
     const openCabinet = () => {
-      if (cabinetProfileUrl) window.open(cabinetProfileUrl, "_blank", "noopener");
+      if (cabinetProfileUrl) setCabinetLink({ label: t(`profile.oauthAccounts.${id}`), url: cabinetProfileUrl });
     };
     const actions = {
-      TELEGRAM: { onConnect: () => setDialog("linkTelegram"), onDisconnect: () => setDialog("unlinkTelegram") },
+      TELEGRAM: {
+        onConnect: () => (link_flow === "OAUTH" ? void handleConnect("telegram") : setDialog("linkTelegram")),
+        onDisconnect: () => setDialog("unlinkTelegram"),
+      },
       EMAIL: { onConnect: () => setDialog("linkEmail"), onDisconnect: () => void handleDisconnect("email", unlinkEmail) },
       GOOGLE: { onConnect: openCabinet, onDisconnect: () => void handleDisconnect("google", () => disconnectOAuth("google")) },
       YANDEX: { onConnect: openCabinet, onDisconnect: () => void handleDisconnect("yandex", () => disconnectOAuth("yandex")) },
     }[kind];
-    const id = kind.toLowerCase() as Lowercase<typeof kind>;
     return renderRow({
       id,
       icon: IDENTITY_ICONS[kind],
@@ -218,10 +226,10 @@ export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFor
   const data = state.kind === "ready" ? state.data : null;
   // switched off, keys already added can still be renamed or deleted
   const hasPasskeyRow = data !== null && (data.isPasskeyEnabled || data.passkeys.length > 0);
-  const hasDashboardGroup = data !== null && (data.usableProviders.length > 0 || hasPasskeyRow);
-  // a Telegram that signs into the dashboard sits with the dashboard's methods
-  const cabinetIdentities =
-    data?.staffIdentities.items.filter(({ kind }) => kind !== "TELEGRAM" || !data.usableProviders.includes("telegram")) ?? [];
+  const dashboardIdentities = data?.staffIdentities.items.filter((item) => item.dashboard_sign_in) ?? [];
+  const cabinetIdentities = data?.staffIdentities.items.filter((item) => !item.dashboard_sign_in) ?? [];
+  const hasDashboardGroup =
+    data !== null && (data.usableProviders.length > 0 || dashboardIdentities.length > 0 || hasPasskeyRow);
 
   // nothing is set up: nothing to link
   if (data && !hasDashboardGroup && cabinetIdentities.length === 0) return null;
@@ -232,6 +240,7 @@ export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFor
       {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
       {data && hasDashboardGroup && (
         <MethodGroup title={t("profile.oauthAccounts.dashboardGroup")} description={t("profile.oauthAccounts.dashboardGroupHint")}>
+          {dashboardIdentities.map((identity) => renderStaffIdentity(identity, data.staffIdentities.cabinet_profile_url))}
           {data.usableProviders.map((provider) =>
             renderProvider(
               provider,
@@ -260,6 +269,20 @@ export function ConnectedAccountsForm({ onTelegramChange }: ConnectedAccountsFor
         />
       )}
       {dialog === "linkEmail" && <LinkEmailDialog onLinked={reload} onClose={() => setDialog(null)} />}
+      {cabinetLink && (
+        <ConfirmDialog
+          title={t("profile.oauthAccounts.cabinetLink.title", { provider: cabinetLink.label })}
+          message={t("profile.oauthAccounts.cabinetLink.text", { provider: cabinetLink.label })}
+          confirmLabel={t("profile.oauthAccounts.cabinetLink.open")}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() => {
+            cabinetOpened.current = true;
+            window.open(cabinetLink.url, "_blank", "noopener");
+            setCabinetLink(null);
+          }}
+          onCancel={() => setCabinetLink(null)}
+        />
+      )}
       {dialog === "unlinkTelegram" && (
         <ConfirmDialog
           title={t("profile.oauthAccounts.disconnectTelegramTitle")}

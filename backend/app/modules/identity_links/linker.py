@@ -139,7 +139,7 @@ class IdentityLinker:
         if claim.kind is IdentityKind.EMAIL:
             assert claim.email is not None
             cabinet = await self._settings_repository.get_cabinet_auth_settings()
-            if not is_allowed_domain(claim.email, cabinet):
+            if not user.is_privileged and not is_allowed_domain(claim.email, cabinet):
                 raise ValidationError(
                     "Email domain is not allowed", code=ErrorCode.EMAIL_DOMAIN_NOT_ALLOWED
                 )

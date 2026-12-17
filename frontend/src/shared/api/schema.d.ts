@@ -5866,14 +5866,20 @@ export interface components {
         };
         /** StaffIdentityResponse */
         StaffIdentityResponse: {
-            /** Can Connect */
-            can_connect: boolean;
+            /** Dashboard Sign In */
+            dashboard_sign_in: boolean;
             kind: components["schemas"]["IdentityKind"];
             /** Label */
             label: string | null;
+            link_flow: components["schemas"]["StaffLinkFlow"] | null;
             /** Linked */
             linked: boolean;
         };
+        /**
+         * StaffLinkFlow
+         * @enum {string}
+         */
+        StaffLinkFlow: "BOT" | "OAUTH" | "CODE" | "CABINET";
         /** StartS3RestoreRequest */
         StartS3RestoreRequest: {
             /** Etag */
