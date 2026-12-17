@@ -12,6 +12,7 @@ from loguru import logger
 from pydantic import ValidationError
 
 from app.core.constants import MAX_WEBHOOK_BODY_BYTES
+from app.core.resilient_transport import mark_customer_facing
 from app.core.restore_gate import try_activity
 from app.core.utils.http import read_bounded_body
 
@@ -57,6 +58,7 @@ class TelegramWebhookEndpoint:
         # a flood must not exhaust DB connections; excess updates queue here
 
         async with self._semaphore:
+            mark_customer_facing()
             try:
                 result = await self.dispatcher.feed_update(bot, update)
                 if isinstance(result, TelegramMethod):
