@@ -7,6 +7,7 @@ import { Section } from "@shared/ui/glass/Section";
 import { IconCircle } from "@shared/ui/glass/IconCircle";
 import { StatusPill } from "@shared/ui/glass/StatusPill";
 import { EYEBROW_CLASS, GLASS_INNER_CARD_CLASS, GLASS_PLATE_CLASS } from "@shared/ui/classes";
+import { CellText } from "@shared/ui/CellText";
 import { Tag } from "@shared/ui/Tag";
 import { RUNTIME_PROCESS_LABELS, formatUptime, usageBarClass } from "@pages/dashboard/runtime";
 
@@ -46,32 +47,40 @@ function ProcessCard({ process, label }: { process: RuntimeProcess; label: strin
   const none = t("common.none");
   const running = process.pid !== null;
   const delay = (value: number | null) => (value === null ? none : `${decimals.format(value)} ${ms}`);
+  const memory = process.rss_bytes === null ? none : formatBytes(process.rss_bytes, i18n.language);
+  const uptime = process.uptime_seconds === null ? none : formatUptime(t, process.uptime_seconds);
+  const icon = (
+    <span className="relative shrink-0">
+      <IconCircle icon={Cpu} />
+      <i className={`absolute -bottom-px -right-px size-2.5 rounded-full ${running ? "bg-success" : "bg-error"}`} />
+    </span>
+  );
+  const pid = running && <Tag className="font-mono">{t("dashboard.runtime.pid", { pid: process.pid })}</Tag>;
   return (
-    <div className={`${SVC_CLASS} h-full`}>
+    <>
+    {/* phone: one row per process; a slow event loop reaches the attention card anyway */}
+    <div className={`${GLASS_INNER_CARD_CLASS} flex items-center gap-2.5 p-3 md:hidden`}>
+      {icon}
+      <CellText title={label} sub={`${memory} · ${uptime}`} className="flex-1" />
+      {pid}
+    </div>
+    <div className={`${SVC_CLASS} h-full max-md:hidden`}>
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-foreground">
-          <span className="relative shrink-0">
-            <IconCircle icon={Cpu} />
-            <i className={`absolute -bottom-px -right-px size-2.5 rounded-full ${running ? "bg-success" : "bg-error"}`} />
-          </span>
+          {icon}
           <span className="truncate">{label}</span>
         </span>
-        {running && <Tag className="font-mono">{t("dashboard.runtime.pid", { pid: process.pid })}</Tag>}
+        {pid}
       </div>
-      <Kv
-        label={t("dashboard.runtime.memory")}
-        value={process.rss_bytes === null ? none : formatBytes(process.rss_bytes, i18n.language)}
-      />
-      <Kv
-        label={t("dashboard.runtime.uptime")}
-        value={process.uptime_seconds === null ? none : formatUptime(t, process.uptime_seconds)}
-      />
+      <Kv label={t("dashboard.runtime.memory")} value={memory} />
+      <Kv label={t("dashboard.runtime.uptime")} value={uptime} />
       <div className={`${GLASS_PLATE_CLASS} mt-1 flex flex-col gap-1.5 p-2.5`}>
         <span className={EYEBROW_CLASS}>{t("dashboard.runtime.eventLoop")}</span>
         <Kv label={t("dashboard.runtime.eventLoopDelay")} value={delay(process.event_loop_delay_ms)} />
         <Kv label={t("dashboard.runtime.eventLoopP99")} value={delay(process.event_loop_p99_ms)} />
       </div>
     </div>
+    </>
   );
 }
 
@@ -166,10 +175,10 @@ export function SystemStatusCard({
         runtime.length > 0 && (
           <>
             {down > 0 && (
-              <StatusPill tone="error">{t("dashboard.runtime.down", { n: down.toLocaleString(i18n.language) })}</StatusPill>
+              <StatusPill tone="error" short={down.toLocaleString(i18n.language)}>{t("dashboard.runtime.down", { n: down.toLocaleString(i18n.language) })}</StatusPill>
             )}
             {running > 0 && (
-              <StatusPill tone="success">{t("dashboard.runtime.running", { n: running.toLocaleString(i18n.language) })}</StatusPill>
+              <StatusPill tone="success" short={running.toLocaleString(i18n.language)}>{t("dashboard.runtime.running", { n: running.toLocaleString(i18n.language) })}</StatusPill>
             )}
           </>
         )
@@ -177,7 +186,7 @@ export function SystemStatusCard({
     >
       <div className="flex flex-col gap-3 pt-4">
         {runtime.length > 0 && (
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
             {runtime.map((process, index) => (
               <div
                 key={`${process.process}-${process.instance}-${process.pid ?? index}`}

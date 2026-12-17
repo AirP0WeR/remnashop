@@ -1,4 +1,4 @@
-import { Handshake, ReceiptText, Repeat, ShieldCheck } from "lucide-react";
+import { Fingerprint, Handshake, ReceiptText, Repeat, ShieldCheck } from "lucide-react";
 
 import type { LegalChannel, LegalDocument, LegalKind, LegalText } from "@entities/legal/api";
 
@@ -17,11 +17,12 @@ export const KIND_ICONS: Record<LegalKind, typeof ReceiptText> = {
   OFFER: ReceiptText,
   USER_AGREEMENT: Handshake,
   PRIVACY_POLICY: ShieldCheck,
+  PERSONAL_DATA_CONSENT: Fingerprint,
   RECURRING_TERMS: Repeat,
 };
 // the offer is accepted by paying and the auto-renewal terms with their consent,
 // so only these can ask for them again
-const REACCEPTABLE: readonly LegalKind[] = ["USER_AGREEMENT", "PRIVACY_POLICY"];
+const REACCEPTABLE: readonly LegalKind[] = ["USER_AGREEMENT", "PRIVACY_POLICY", "PERSONAL_DATA_CONSENT"];
 
 export interface TextDraft {
   title: string;

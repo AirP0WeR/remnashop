@@ -160,7 +160,8 @@ function AdLinkCreateDialogBody({
 
           <div className={GLASS_DIALOG_CARD_CLASS}>
             <Field label={t("advertising.create.codeLabel")} htmlFor="adlink-code" required>
-              <div className="flex gap-2">
+              {/* phone: generate under the field, beside it the field is too short for a code */}
+              <div className="flex gap-2 max-md:grid">
                 <Input
                   id="adlink-code"
                   value={code}

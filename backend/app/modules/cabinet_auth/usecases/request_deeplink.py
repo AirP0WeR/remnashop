@@ -26,12 +26,14 @@ class RequestDeeplinkUseCase:
         confirm_in_bot: bool = False,
         client_ip: Optional[str] = None,
         user_agent: Optional[str] = None,
+        from_dashboard: bool = False,
     ) -> DeeplinkTicketDto:
         async with self._uow:
             cabinet = await self._settings_repository.get_cabinet_auth_settings()
             bot = await self._settings_repository.get_bot_settings()
-        # linking an account to Telegram stays with the Mini App's switch
-        enabled = (
+        # linking an account to Telegram stays with the Mini App's switch; staff link
+        # theirs from the dashboard for the bot and notifications, sign-in or not
+        enabled = from_dashboard or (
             cabinet.telegram_enabled
             if link_user_id is not None
             else cabinet.telegram_deeplink_enabled

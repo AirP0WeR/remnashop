@@ -104,7 +104,7 @@ async def test_put_then_get_shows_text_and_delete_removes_it(
     listed = await client.get(f"{API_V1}/legal-documents", headers=headers)
     assert listed.status_code == 200
     body = listed.json()
-    assert body["total"] == 4
+    assert body["total"] == len(LegalDocumentKind)
     assert "en" in body["locales"]
     offer = next(item for item in body["items"] if item["kind"] == "OFFER")
     assert [(t["locale"], t["channel"], t["body"]) for t in offer["texts"]] == [

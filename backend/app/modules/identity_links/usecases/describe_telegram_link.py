@@ -12,7 +12,7 @@ def _masked_email(email: str) -> str:
 
 
 class DescribeTelegramLinkUseCase:
-    """The bot's side: which cabinet account a link start asks this Telegram to join."""
+    """The bot's side: which account a link start asks this Telegram to join."""
 
     def __init__(
         self, store: DeeplinkStore, user_repository: UserRepository, uow: UnitOfWork
@@ -31,4 +31,4 @@ class DescribeTelegramLinkUseCase:
             return None
         # the start link may have been handed to someone else: only a hint of whose account
         account = _masked_email(user.email) if user.email else user.name
-        return TelegramLinkRequestDto(user_id=user.id, account=account)
+        return TelegramLinkRequestDto(user_id=user.id, account=account, is_staff=user.is_privileged)

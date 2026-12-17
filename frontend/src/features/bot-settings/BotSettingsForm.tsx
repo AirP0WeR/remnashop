@@ -299,10 +299,11 @@ export function BotSettingsForm() {
         icon={Bot}
         title={t("settings.bot.title")}
         description={t("settings.bot.description")}
+        asideFullOnPhone
         aside={
           <>
             {permissions.includes("BOT_LOGS_VIEW") && (
-              <Button variant="glass" icon={ScrollText} onClick={() => setIsLogsOpen(true)}>
+              <Button variant="glass" icon={ScrollText} onClick={() => setIsLogsOpen(true)} className="max-md:flex-1">
                 {t("settings.bot.showLogs")}
               </Button>
             )}

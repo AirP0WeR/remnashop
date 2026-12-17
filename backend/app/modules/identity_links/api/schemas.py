@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from app.core.constants import EMAIL_PATTERN
 from app.core.dto import ResponseModel
 from app.core.enums import Locale
-from app.modules.identity_links.dto import IdentityKind
+from app.modules.identity_links.dto import IdentityKind, StaffLinkFlow
 
 
 class LinkEmailCodeRequest(BaseModel):
@@ -28,6 +28,20 @@ class IdentityResponse(ResponseModel):
 class IdentitiesResponse(ResponseModel):
     items: list[IdentityResponse]
     total: int
+
+
+class StaffIdentityResponse(ResponseModel):
+    kind: IdentityKind
+    linked: bool
+    label: Optional[str]
+    link_flow: Optional[StaffLinkFlow]
+    dashboard_sign_in: bool
+
+
+class StaffIdentitiesResponse(ResponseModel):
+    items: list[StaffIdentityResponse]
+    total: int
+    cabinet_profile_url: Optional[str]
 
 
 class MergeRequest(BaseModel):

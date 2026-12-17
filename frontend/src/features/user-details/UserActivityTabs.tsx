@@ -219,7 +219,9 @@ export function TransactionsTab({ userId }: { userId: number }) {
               label={`${order.plan_snapshot.name} · ${formatDuration(order.duration_days, t)}`}
               description={
                 <>
-                  {t(`transactions.purchaseType.${order.purchase_type}`)} · <span className="font-mono">#{order.id}</span> ·{" "}
+                  {order.status !== "PAID" && <span className="md:hidden">{t(`transactions.status.${order.status}`)} · </span>}
+                  {t(`transactions.purchaseType.${order.purchase_type}`)} ·{" "}
+                  <span className="font-mono">#{order.id}</span> ·{" "}
                   <span className="font-mono">{formatDate(order.created_at, i18n.language)}</span>
                 </>
               }
@@ -228,7 +230,10 @@ export function TransactionsTab({ userId }: { userId: number }) {
               <span className="text-sm font-semibold tabular-nums text-foreground">
                 {formatMoney(order.final_price, order.currency, i18n.language, true)}
               </span>
-              <Badge tone={PAYMENT_STATUS_BADGE_TONE[order.status]}>{t(`transactions.status.${order.status}`)}</Badge>
+              {/* phone: an unpaid status moves into the caption, paid shows in the glyph's tone */}
+              <Badge tone={PAYMENT_STATUS_BADGE_TONE[order.status]} className="max-md:hidden">
+                {t(`transactions.status.${order.status}`)}
+              </Badge>
             </Row>
           );
         })}
@@ -256,6 +261,10 @@ export function SubscriptionsTab({ userId }: { userId: number }) {
     (id: number, page, signal) => listSubscriptions({ userId: id, page, pageSize: SUBSCRIPTIONS_PAGE_SIZE }, signal),
     userId,
   );
+  const expiry = (expireAt: string) =>
+    isUnlimitedExpiry(expireAt)
+      ? t("subscriptions.noExpiry")
+      : t("subscriptions.until", { date: formatDate(expireAt, i18n.language) });
 
   return (
     <>
@@ -277,29 +286,29 @@ export function SubscriptionsTab({ userId }: { userId: number }) {
                   <span className="truncate">{subscription.plan_snapshot.name}</span>
                   <span className="shrink-0 font-mono text-xs font-normal text-muted-foreground">#{subscription.id}</span>
                   {subscription.is_trial && (
-                    <Badge tone="warning">
+                    <Badge tone="warning" className="max-md:hidden">
                       {t("subscriptions.trial")}
                     </Badge>
                   )}
                 </>
               }
-              description={`${
-                subscription.effective_traffic_limit === 0
-                  ? t("subscriptions.trafficUnlimited")
-                  : `${subscription.effective_traffic_limit} GB`
-              } · ${
-                subscription.effective_device_limit === 0
-                  ? t("subscriptions.devicesUnlimited")
-                  : t("subscriptions.devicesCount", { count: subscription.effective_device_limit })
-              }`}
+              description={
+                <>
+                  {/* phone: the expiry leaves the right side to the status */}
+                  {subscription.status !== "DELETED" && <span className="md:hidden">{expiry(subscription.expire_at)} · </span>}
+                  {subscription.effective_traffic_limit === 0
+                    ? t("subscriptions.trafficUnlimited")
+                    : `${subscription.effective_traffic_limit} GB`}{" "}
+                  ·{" "}
+                  {subscription.effective_device_limit === 0
+                    ? t("subscriptions.devicesUnlimited")
+                    : t("subscriptions.devicesCount", { count: subscription.effective_device_limit })}
+                </>
+              }
               onClick={canOpen ? () => openSubscription(subscription.id, { data: subscription, onChanged: reload }) : undefined}
             >
               {subscription.status !== "DELETED" && (
-                <span className="text-sm tabular-nums text-muted-foreground">
-                  {isUnlimitedExpiry(subscription.expire_at)
-                    ? t("subscriptions.noExpiry")
-                    : t("subscriptions.until", { date: formatDate(subscription.expire_at, i18n.language) })}
-                </span>
+                <span className="text-sm tabular-nums text-muted-foreground max-md:hidden">{expiry(subscription.expire_at)}</span>
               )}
               <Badge tone={SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}>
                 {t(`subscriptions.status.${subscription.status}`)}

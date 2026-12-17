@@ -378,7 +378,7 @@
     },
     "revenue": {
       "title": "Выручка",
-      "description": "Сумма оплат за выбранный период",
+      "description": "Сумма оплат за период",
       "orders_one": "{{formatted}} транзакция",
       "orders_few": "{{formatted}} транзакции",
       "orders_many": "{{formatted}} транзакций",
@@ -475,7 +475,13 @@
       "connected_few": "{{connected}} из {{nodes}} узлов",
       "connected_many": "{{connected}} из {{nodes}} узлов",
       "connected_other": "{{connected}} из {{nodes}} узла",
-      "offlineSince": "офлайн {{time}}"
+      "online": "Онлайн",
+      "traffic": "Трафик",
+      "onlineShort": "Онлайн {{n}}",
+      "disabled": "отключён",
+      "offline": "офлайн",
+      "offlineFor": "Не в сети",
+      "connectedShort": "{{connected}} из {{nodes}}"
     },
     "clientApps": {
       "title": "Приложения и платформы",
@@ -1629,9 +1635,11 @@
     "searchPromocode": "Промокод",
     "searchPlan": "План",
     "tabNews": "Новости",
-    "tabEvents": "События",
+    "tabEvents": "Уведомления",
     "clear": "Очистить",
     "notificationsEmpty": "Нет уведомлений",
+    "notificationsHint": "Здесь появляются события, выбранные в настройках уведомлений",
+    "notificationsSettings": "Настроить",
     "openEventLog": "Открыть журнал событий",
     "searching": "Поиск…",
     "notificationsLoadError": "Не удалось загрузить уведомления.",
@@ -1894,6 +1902,7 @@
       "testPaymentTelegram": "Тестовый платёж (Telegram)",
       "testPaymentCabinet": "Тестовый платёж (Веб-кабинет)",
       "testPaymentMethod": "Способ для теста",
+      "docs": "Документация шлюза",
       "recommended": "Рекомендуемый способ",
       "markup": {
         "title": "Наценка на способ оплаты",
@@ -2407,6 +2416,7 @@
         "OFFER": "Публичная оферта",
         "USER_AGREEMENT": "Пользовательское соглашение",
         "PRIVACY_POLICY": "Политика конфиденциальности",
+        "PERSONAL_DATA_CONSENT": "Согласие на обработку данных",
         "RECURRING_TERMS": "Условия автоплатежей"
       },
       "tabs": {
@@ -2487,7 +2497,7 @@
     },
     "oauthAccounts": {
       "title": "Способы входа",
-      "description": "Входите без пароля — через привязанный аккаунт или Passkey",
+      "description": "Вход в панель управления и кабинет, Telegram для бота и уведомлений",
       "github": "GitHub",
       "telegram": "Telegram",
       "oidcFallback": "SSO",
@@ -2499,7 +2509,43 @@
       "google": "Google",
       "yandex": "Яндекс",
       "disconnectTelegramTitle": "Отключить Telegram",
-      "disconnectTelegramWarning": "Telegram отвяжется и от бота: аккаунт в боте больше не будет связан с этим профилем."
+      "disconnectTelegramWarning": "Telegram отвяжется и от бота: аккаунт в боте больше не будет связан с этим профилем.",
+      "email": "Почта",
+      "emailNotConnected": "Не подключена",
+      "telegramPurpose": "Не подключён, нужен для бота и уведомлений",
+      "dashboardGroup": "Панель управления",
+      "dashboardGroupHint": "Для входа в панель управления",
+      "cabinetGroup": "Кабинет и бот",
+      "cabinetGroupHint": "Для кабинета, бота и уведомлений",
+      "takenHint": "Чтобы перенести его, откройте тот аккаунт в разделе «Пользователи» и объедините его со своим.",
+      "linkTelegram": {
+        "title": "Подключить Telegram",
+        "text": "Откройте бота и подтвердите привязку. Окно закроется само, когда вы ответите.",
+        "waiting": "Ждём ответа в боте…",
+        "openBot": "Открыть бота",
+        "retry": "Попробовать снова"
+      },
+      "linkEmail": {
+        "title": "Подключить почту",
+        "address": "Адрес почты",
+        "addressHint": "Отправим на него код подтверждения",
+        "send": "Отправить код",
+        "sent": "Код отправлен на {{email}}. Если письма нет, проверьте папку «Спам».",
+        "code": "Код из письма",
+        "confirm": "Подтвердить",
+        "change": "Другой адрес",
+        "resend": "Отправить ещё раз",
+        "resendIn": "Отправить ещё раз через {{seconds}} с"
+      },
+      "takenAskOwner": "Попросите владельца магазина объединить тот аккаунт с вашим.",
+      "cabinetLink": {
+        "title": "Подключить {{provider}} в кабинете?",
+        "text": "Откроется профиль кабинета. Войдите туда почтой или Telegram, которые привязаны здесь, а не через {{provider}}: иначе создастся новый аккаунт. Затем нажмите «Подключить» у {{provider}}.",
+        "open": "Открыть кабинет"
+      },
+      "emailConnectedAs": "Подключена как {{login}}",
+      "takenTelegram": "Этот Telegram уже привязан к другому аккаунту.",
+      "takenEmail": "Эта почта уже привязана к другому аккаунту."
     },
     "passkeys": {
       "title": "Passkey",
@@ -2532,8 +2578,8 @@
     },
     "notifications": {
       "title": "Уведомления",
-      "description": "Выберите, какие события получать в push-уведомлениях и в боте.",
-      "descriptionPushOnly": "Выберите, какие события получать в push-уведомлениях.",
+      "description": "Выберите, какие события показывать в колокольчике, в push-уведомлениях и в боте.",
+      "descriptionPushOnly": "Выберите, какие события показывать в колокольчике и в push-уведомлениях.",
       "saveError": "Не удалось сохранить настройки уведомлений.",
       "groups": {
         "security": {
@@ -2542,11 +2588,11 @@
         },
         "failures": {
           "title": "Сбои",
-          "description": "Ошибки резервного копирования, вебхука Telegram, проверки канала и бонус-дней"
+          "description": "Невыданные заказы, остановленные рассылки, ошибки резервного копирования, вебхука Telegram, проверки канала и бонус-дней"
         },
         "broadcasts": {
           "title": "Рассылки",
-          "description": "Отправленные и остановленные из-за ошибки"
+          "description": "Отправленные"
         },
         "reports": {
           "title": "Отчёты",
@@ -2554,7 +2600,7 @@
         },
         "money": {
           "title": "Транзакции",
-          "description": "Покупки, продления, смена тарифа, возвраты, ручная выдача, невыданные заказы и сбои автоплатежей"
+          "description": "Покупки, продления, смена тарифа, возвраты, ручная выдача и сбои автоплатежей"
         },
         "infrastructure": {
           "title": "Инфраструктура",
@@ -3276,7 +3322,6 @@
       "durationUnderSecond": "менее секунды",
       "durationSeconds": "{{seconds}} с",
       "durationMinutes": "{{minutes}} мин {{seconds}} с",
-      "downloadButton": "Скачать",
       "downloadError": "Не удалось скачать резервную копию.",
       "dequeueButton": "Убрать из очереди",
       "stopButton": "Остановить",
@@ -5754,7 +5799,11 @@
         "others": "Другие → получат {{locale}}",
         "error": "Не удалось посчитать получателей.",
         "excluded": "Кроме заблокировавших бота",
-        "excludedMarketing": "Кроме заблокировавших бота и отписавшихся"
+        "excludedMarketing": "Кроме заблокировавших бота и отписавшихся",
+        "unit_one": "получатель",
+        "unit_few": "получателя",
+        "unit_many": "получателей",
+        "unit_other": "получателя"
       },
       "footer": {
         "sendNow": "Отправить сейчас",

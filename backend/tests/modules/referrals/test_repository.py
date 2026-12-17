@@ -347,7 +347,8 @@ async def test_downline_lists_relative_depth_and_buyer_rewards(
     root = await _create_user(user_repository, 2131)
     child = await _create_user(user_repository, 2132)
     grandchild = await _create_user(user_repository, 2133)
-    great = await _create_user(user_repository, 2134)
+    # searched by: out of reach of the id sequence, which the search matches too
+    great = await _create_user(user_repository, 9_000_002_134)
     too_deep = await _create_user(user_repository, 2135)
     root_edge = await referral_repository.create_referral(
         referrer_id=root, referred_id=child, level=1
@@ -366,7 +367,7 @@ async def test_downline_lists_relative_depth_and_buyer_rewards(
     entries, total = await referral_repository.list_downline(root, depth=2)
     assert total == 1
     assert entries[0].referred_id == grandchild
-    _, total = await referral_repository.list_downline(root, search="2134")
+    _, total = await referral_repository.list_downline(root, search="9000002134")
     assert total == 1
 
     subscription_id = await _create_subscription(subscription_repository, grandchild, 2133)

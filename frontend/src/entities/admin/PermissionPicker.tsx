@@ -168,6 +168,8 @@ export function PermissionPicker(props: PermissionPickerProps) {
             description={`${selectedCount}/${allKeys.length}`}
             expanded={expanded.has(group.resource)}
             chevron={false}
+            // phone: read/write go under the name in every row, a lone "read" included
+            stackOnPhone
             onClick={() => toggleExpand(group.resource)}
             panel={[...group.read, ...group.write].map((permission) => (
               <PermissionRow key={permission} permission={permission} {...props} />

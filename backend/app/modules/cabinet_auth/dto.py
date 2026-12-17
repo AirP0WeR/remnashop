@@ -61,6 +61,8 @@ class BotAnswerDto:
     profile: Optional[TelegramProfileDto]
     codes: InviteCodesDto = field(default_factory=InviteCodesDto)
     binding_hash: Optional[str] = None
+    # declined by the bot itself: the Telegram belongs to another account
+    taken: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

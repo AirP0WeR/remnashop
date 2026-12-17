@@ -60,7 +60,10 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
             "BackupFailedEvent",
             "BackupS3UploadFailedEvent",
             "BonusDaysRenewalStuckEvent",
+            "BroadcastFailedEvent",
+            "PaidOrderNotFulfilledEvent",
             "RequiredChannelCheckFailedEvent",
+            "SavedChargeUnknownEvent",
             "TelegramWebhookFailedEvent",
         }
     ),
@@ -82,7 +85,7 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
             "OutboxEntryPoisonedEvent",
         }
     ),
-    NotificationGroup.BROADCASTS: frozenset({"BroadcastCompletedEvent", "BroadcastFailedEvent"}),
+    NotificationGroup.BROADCASTS: frozenset({"BroadcastCompletedEvent"}),
     NotificationGroup.REPORTS: frozenset({"DailyReportEvent"}),
     NotificationGroup.MONEY: frozenset(
         {
@@ -91,8 +94,6 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
             "TransactionRefundedEvent",
             "TransactionPartiallyRefundedEvent",
             "TransactionFulfilledManuallyEvent",
-            "PaidOrderNotFulfilledEvent",
-            "SavedChargeUnknownEvent",
             "RecurringPaymentPausedEvent",
             "RecurringPaymentExhaustedEvent",
             "SubscriptionChangedEvent",
@@ -128,12 +129,11 @@ PUSH_URL: Final[str] = "/dashboard?bell=open"
 _CRITICAL_GROUPS: Final[frozenset[NotificationGroup]] = frozenset(
     {NotificationGroup.SECURITY, NotificationGroup.FAILURES, NotificationGroup.INFRASTRUCTURE}
 )
-# the bell gets every group, no choice; critical groups also reach out by default
+# the bell lists the same groups; the rest stay in the event log only
 DEFAULT_NOTIFICATION_CHANNELS: Final[dict[NotificationGroup, frozenset[NotificationChannel]]] = {
     group: _ALL_CHANNELS if group in _CRITICAL_GROUPS else frozenset()
     for group in NOTIFICATION_GROUPS
 }
-BELL_EVENT_TYPES: Final[frozenset[str]] = frozenset().union(*NOTIFICATION_GROUPS.values())
 _GROUP_BY_EVENT_TYPE: Final[dict[str, NotificationGroup]] = {
     event_type: group for group, types in NOTIFICATION_GROUPS.items() for event_type in types
 }
@@ -149,6 +149,20 @@ def channels_for(user: UserDto, group: NotificationGroup) -> frozenset[Notificat
     if stored is None:
         return DEFAULT_NOTIFICATION_CHANNELS.get(group, frozenset())
     return frozenset(NotificationChannel(c) for c in stored if c in _CHANNEL_VALUES)
+
+
+def bell_event_types(user: UserDto) -> frozenset[str]:
+    shown = {NotificationChannel.PUSH}
+    # without a linked Telegram the settings hide its column, so it couldn't be switched off
+    if user.telegram_id is not None:
+        shown.add(NotificationChannel.TELEGRAM)
+    return frozenset().union(
+        *(
+            event_types
+            for group, event_types in NOTIFICATION_GROUPS.items()
+            if channels_for(user, group) & shown
+        )
+    )
 
 
 def effective_matrix(user: UserDto) -> dict[str, list[str]]:

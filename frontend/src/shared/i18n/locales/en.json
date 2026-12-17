@@ -352,7 +352,7 @@
     },
     "revenue": {
       "title": "Revenue",
-      "description": "Paid total for the selected period",
+      "description": "Paid total for the period",
       "orders_one": "{{formatted}} transaction",
       "orders_other": "{{formatted}} transactions",
       "valueName": "Revenue",
@@ -425,7 +425,13 @@
       "empty": "No nodes",
       "connected_one": "{{connected}} of {{nodes}} node",
       "connected_other": "{{connected}} of {{nodes}} nodes",
-      "offlineSince": "offline {{time}}"
+      "online": "Online",
+      "traffic": "Traffic",
+      "onlineShort": "Online {{n}}",
+      "disabled": "disabled",
+      "offline": "offline",
+      "offlineFor": "Offline",
+      "connectedShort": "{{connected}} of {{nodes}}"
     },
     "clientApps": {
       "title": "Apps and platforms",
@@ -1541,9 +1547,11 @@
     "searchPromocode": "Promocode",
     "searchPlan": "Plan",
     "tabNews": "News",
-    "tabEvents": "Events",
+    "tabEvents": "Notifications",
     "clear": "Clear",
     "notificationsEmpty": "No notifications",
+    "notificationsHint": "Events you pick in the notification settings show up here",
+    "notificationsSettings": "Set up",
     "openEventLog": "Open the event log",
     "searching": "Searching…",
     "notificationsLoadError": "Failed to load notifications.",
@@ -1806,6 +1814,7 @@
       "testPaymentTelegram": "Test payment (Telegram)",
       "testPaymentCabinet": "Test payment (Web cabinet)",
       "testPaymentMethod": "Method to test",
+      "docs": "Gateway docs",
       "recommended": "Recommended method",
       "markup": {
         "title": "Payment method markup",
@@ -2317,6 +2326,7 @@
         "OFFER": "Public offer",
         "USER_AGREEMENT": "User agreement",
         "PRIVACY_POLICY": "Privacy policy",
+        "PERSONAL_DATA_CONSENT": "Personal data consent",
         "RECURRING_TERMS": "Auto-renewal terms"
       },
       "tabs": {
@@ -2395,7 +2405,7 @@
     },
     "oauthAccounts": {
       "title": "Sign-in methods",
-      "description": "Sign in without a password — using a linked account or a passkey",
+      "description": "Sign-in to the dashboard and the cabinet, Telegram for the bot and notifications",
       "github": "GitHub",
       "telegram": "Telegram",
       "oidcFallback": "SSO",
@@ -2407,7 +2417,43 @@
       "google": "Google",
       "yandex": "Yandex",
       "disconnectTelegramTitle": "Disconnect Telegram",
-      "disconnectTelegramWarning": "This also unlinks your Telegram from the bot: your bot account will no longer be tied to this profile."
+      "disconnectTelegramWarning": "This also unlinks your Telegram from the bot: your bot account will no longer be tied to this profile.",
+      "email": "Email",
+      "emailNotConnected": "Not connected",
+      "telegramPurpose": "Not connected, needed for the bot and notifications",
+      "dashboardGroup": "Dashboard",
+      "dashboardGroupHint": "Sign in to the dashboard",
+      "cabinetGroup": "Cabinet and bot",
+      "cabinetGroupHint": "For the cabinet, the bot and notifications",
+      "takenHint": "To move it, open that account in “Users” and merge it with yours.",
+      "linkTelegram": {
+        "title": "Connect Telegram",
+        "text": "Open the bot and confirm the link. This window closes once you answer.",
+        "waiting": "Waiting for your answer in the bot…",
+        "openBot": "Open the bot",
+        "retry": "Try again"
+      },
+      "linkEmail": {
+        "title": "Connect email",
+        "address": "Email address",
+        "addressHint": "We’ll send a confirmation code to it",
+        "send": "Send code",
+        "sent": "We sent a code to {{email}}. If it isn’t there, check your spam folder.",
+        "code": "Code from the email",
+        "confirm": "Confirm",
+        "change": "Another address",
+        "resend": "Send again",
+        "resendIn": "Send again in {{seconds}} s"
+      },
+      "takenAskOwner": "Ask the shop owner to merge that account with yours.",
+      "cabinetLink": {
+        "title": "Connect {{provider}} in the cabinet?",
+        "text": "This opens your cabinet profile. Sign in there with the email or Telegram linked here, not with {{provider}}, or a new account is created. Then tap “Connect” next to {{provider}}.",
+        "open": "Open the cabinet"
+      },
+      "emailConnectedAs": "Connected as {{login}}",
+      "takenTelegram": "This Telegram is already linked to another account.",
+      "takenEmail": "This email is already linked to another account."
     },
     "passkeys": {
       "title": "Passkeys",
@@ -2440,8 +2486,8 @@
     },
     "notifications": {
       "title": "Notifications",
-      "description": "Choose which events reach you by push and in the bot.",
-      "descriptionPushOnly": "Choose which events reach you by push.",
+      "description": "Choose which events appear in the bell, as push notifications and in the bot.",
+      "descriptionPushOnly": "Choose which events appear in the bell and as push notifications.",
       "saveError": "Failed to save notification settings.",
       "groups": {
         "security": {
@@ -2450,11 +2496,11 @@
         },
         "failures": {
           "title": "Failures",
-          "description": "Backup, Telegram webhook, channel check and bonus day errors"
+          "description": "Unissued orders, stopped broadcasts and errors in backups, the Telegram webhook, channel checks and bonus days"
         },
         "broadcasts": {
           "title": "Broadcasts",
-          "description": "Sent and stopped by an error"
+          "description": "Sent"
         },
         "reports": {
           "title": "Reports",
@@ -2462,7 +2508,7 @@
         },
         "money": {
           "title": "Transactions",
-          "description": "Purchases, renewals, plan changes, refunds, manual issues, unissued orders and auto-renewal failures"
+          "description": "Purchases, renewals, plan changes, refunds, manual issues and auto-renewal failures"
         },
         "infrastructure": {
           "title": "Infrastructure",
@@ -3176,7 +3222,6 @@
       "durationUnderSecond": "under a second",
       "durationSeconds": "{{seconds}}s",
       "durationMinutes": "{{minutes}}m {{seconds}}s",
-      "downloadButton": "Download",
       "downloadError": "Failed to download the backup.",
       "dequeueButton": "Remove from queue",
       "stopButton": "Stop",
@@ -5606,7 +5651,9 @@
         "others": "Others → get {{locale}}",
         "error": "Failed to count the recipients.",
         "excluded": "Except those who blocked the bot",
-        "excludedMarketing": "Except those who blocked the bot or opted out"
+        "excludedMarketing": "Except those who blocked the bot or opted out",
+        "unit_one": "recipient",
+        "unit_other": "recipients"
       },
       "footer": {
         "sendNow": "Send now",

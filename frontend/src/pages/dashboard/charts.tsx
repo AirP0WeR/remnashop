@@ -31,7 +31,7 @@ export function TrendChart({
   const entered = useChartEntered();
   if (data.filter((point) => point.value).length < MIN_CHART_POINTS) {
     return (
-      <div className="flex h-[200px]">
+      <div className="flex h-[200px] max-md:h-30">
         <EmptyState text={t("common.notEnoughData")} />
       </div>
     );

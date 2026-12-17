@@ -220,6 +220,26 @@ function SubscriptionEditDialogBody({
     }
   };
 
+  const badges = (
+    <>
+      {current.is_trial && (
+        <Badge tone="warning">
+          {t("subscriptions.trial")}
+        </Badge>
+      )}
+      {current.grace_until && (
+        <Badge tone="warning">
+          {isUnlimitedExpiry(current.grace_until)
+            ? t("subscriptions.grace")
+            : t("subscriptions.graceUntil", { date: formatDate(current.grace_until, i18n.language) })}
+        </Badge>
+      )}
+      <Badge tone={SUBSCRIPTION_STATUS_BADGE_TONE[current.status]}>
+        {t(`subscriptions.status.${current.status}`)}
+      </Badge>
+    </>
+  );
+
   return (
     <>
       <DialogHeader
@@ -227,30 +247,16 @@ function SubscriptionEditDialogBody({
         title={current.plan_snapshot.name}
         id={current.id}
         subtitle={
-          <span className="flex min-w-0 gap-1">
-            <span className="truncate">{userName || t("users.unnamed")}</span>
-            <span className="shrink-0 font-mono">#{current.user_id}</span>
-          </span>
-        }
-        actions={
           <>
-            {current.is_trial && (
-              <Badge tone="warning">
-                {t("subscriptions.trial")}
-              </Badge>
-            )}
-            {current.grace_until && (
-              <Badge tone="warning">
-                {isUnlimitedExpiry(current.grace_until)
-                  ? t("subscriptions.grace")
-                  : t("subscriptions.graceUntil", { date: formatDate(current.grace_until, i18n.language) })}
-              </Badge>
-            )}
-            <Badge tone={SUBSCRIPTION_STATUS_BADGE_TONE[current.status]}>
-              {t(`subscriptions.status.${current.status}`)}
-            </Badge>
+            <span className="flex min-w-0 gap-1">
+              <span className="truncate">{userName || t("users.unnamed")}</span>
+              <span className="shrink-0 font-mono">#{current.user_id}</span>
+            </span>
+            {/* phone: the badges move under the title, which needs the header's width */}
+            <span className="mt-1.5 flex gap-1.5 md:hidden">{badges}</span>
           </>
         }
+        actions={<span className="flex items-center gap-2 max-md:hidden">{badges}</span>}
       />
 
       {isEditing ? (

@@ -15,7 +15,7 @@ from tests.modules.loyalty.factories import paid_order
 from tests.modules.subscriptions.factories import create_subscription
 
 _MIGRATION: Final[ModuleType] = importlib.import_module(
-    "app.core.db.migrations.versions.1073_saved_payment_methods"
+    "app.core.db.migrations.versions.1075_saved_payment_methods"
 )
 
 

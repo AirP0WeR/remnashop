@@ -3032,7 +3032,7 @@ export interface components {
          * LegalDocumentKind
          * @enum {string}
          */
-        LegalDocumentKind: "OFFER" | "USER_AGREEMENT" | "PRIVACY_POLICY" | "RECURRING_TERMS";
+        LegalDocumentKind: "OFFER" | "USER_AGREEMENT" | "PRIVACY_POLICY" | "PERSONAL_DATA_CONSENT" | "RECURRING_TERMS";
         /** LegalDocumentResponse */
         LegalDocumentResponse: {
             kind: components["schemas"]["LegalDocumentKind"];
@@ -5905,6 +5905,31 @@ export interface components {
             /** Top Referrers */
             top_referrers: components["schemas"]["TopReferrerResponse"][];
         };
+        /** StaffIdentitiesResponse */
+        StaffIdentitiesResponse: {
+            /** Cabinet Profile Url */
+            cabinet_profile_url: string | null;
+            /** Items */
+            items: components["schemas"]["StaffIdentityResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** StaffIdentityResponse */
+        StaffIdentityResponse: {
+            /** Dashboard Sign In */
+            dashboard_sign_in: boolean;
+            kind: components["schemas"]["IdentityKind"];
+            /** Label */
+            label: string | null;
+            link_flow: components["schemas"]["StaffLinkFlow"] | null;
+            /** Linked */
+            linked: boolean;
+        };
+        /**
+         * StaffLinkFlow
+         * @enum {string}
+         */
+        StaffLinkFlow: "BOT" | "OAUTH" | "CODE" | "CABINET";
         /** StartS3RestoreRequest */
         StartS3RestoreRequest: {
             /** Etag */

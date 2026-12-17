@@ -153,7 +153,7 @@ export function BulkAdjustButton({
 
   return (
     <>
-      <Button variant="glass" icon={Wand2} onClick={() => setStep("form")}>
+      <Button variant="glass" icon={Wand2} onClick={() => setStep("form")} className="max-md:flex-1">
         {t("pricing.matrix.bulkAdjust")}
       </Button>
 

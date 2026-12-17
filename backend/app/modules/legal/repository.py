@@ -183,15 +183,16 @@ class LegalRepository:
         return {(kind, locale, channel): at for kind, locale, channel, at in result.all()}
 
     async def last_accepted_at(
-        self, user_id: int, kind: LegalDocumentKind, channel: PurchaseChannel
+        self, user_id: int, kind: LegalDocumentKind, channel: Optional[PurchaseChannel]
     ) -> Optional[datetime]:
+        """None for the channel: accepted on any."""
         accepted: Optional[datetime] = await self.session.scalar(
             select(func.max(LegalAcceptance.accepted_at))
             .join(LegalDocumentRevision, LegalDocumentRevision.id == LegalAcceptance.revision_id)
             .where(
                 LegalAcceptance.user_id == user_id,
-                LegalAcceptance.channel == channel,
                 LegalDocumentRevision.kind == kind,
+                *([LegalAcceptance.channel == channel] if channel is not None else []),
             )
         )
         return accepted

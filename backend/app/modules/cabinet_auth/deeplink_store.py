@@ -80,7 +80,12 @@ class DeeplinkStore:
         return None if raw is None else _GRANT_ADAPTER.validate_json(raw)
 
     async def answer(
-        self, token: str, profile: Optional[TelegramProfileDto], *, link: bool
+        self,
+        token: str,
+        profile: Optional[TelegramProfileDto],
+        *,
+        link: bool,
+        taken: bool = False,
     ) -> bool:
         """The bot's confirm (with the profile) or decline (None) of a link or sign-in
         start ticket the cabinet tab waits on."""
@@ -92,6 +97,7 @@ class DeeplinkStore:
             profile=profile,
             codes=ticket.codes,
             binding_hash=ticket.binding_hash,
+            taken=taken,
         )
         # written before the ticket goes, so a poll in between finds one of the two;
         # nx: a confirm and a decline racing can't both count

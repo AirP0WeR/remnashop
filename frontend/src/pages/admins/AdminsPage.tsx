@@ -124,11 +124,20 @@ export function AdminsPage() {
                       </span>
                     }
                     label={admin.name}
-                    description={<span className="font-mono">{admin.login ?? "—"}</span>}
+                    description={
+                      <>
+                        <span className="font-mono">{admin.login ?? "—"}</span>
+                        {/* phone: beside the menu the role doesn't fit, it moves into the caption */}
+                        {admin.id !== currentUserId && <span className="md:hidden"> · {t(`roles.${admin.role}`)}</span>}
+                      </>
+                    }
                     onClick={() => setDetails({ admin, tab: "profile" })}
                   >
                     {/* the row's end item when there's no menu: 20px in, as far from the side as from top and bottom */}
-                    <Badge tone={ROLE_BADGE_TONE[admin.role]} className={admin.id === currentUserId ? "mr-1.5" : ""}>
+                    <Badge
+                      tone={ROLE_BADGE_TONE[admin.role]}
+                      className={admin.id === currentUserId ? "mr-1.5" : "max-md:hidden"}
+                    >
                       {t(`roles.${admin.role}`)}
                     </Badge>
                     {admin.id !== currentUserId && <ActionMenu items={menuItemsFor(admin)} />}

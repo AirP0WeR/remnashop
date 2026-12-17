@@ -141,6 +141,7 @@ btn-legal =
     .OFFER = Public offer
     .USER_AGREEMENT = User agreement
     .PRIVACY_POLICY = Privacy policy
+    .PERSONAL_DATA_CONSENT = Personal data consent
     .RECURRING_TERMS = Auto-renewal terms
 
 msg-legal-list = Legal documents. Pick one to read it.
@@ -151,8 +152,13 @@ msg-legal-gate-update =
     <b>We’ve updated our documents</b>
     Review the new version and accept it to continue.
 
+msg-legal-gate-consent =
+    <b>Consent to personal data processing</b>
+    To continue, read the consent and confirm it.
+
 btn-legal-gate =
     .accept = ✅ I accept
+    .consent = ✅ I give my consent
 
 btn-devices =
     .item = { $platform_icon } { $device_name } — { $created_at }
@@ -773,6 +779,8 @@ ntf-cabinet-link =
     .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
     .confirm-title = 🔗 Link request
     .confirm = Someone wants to link this Telegram to a cabinet account. If it's you, tap “Link”.
+    .confirm-staff = Someone wants to link this Telegram to a dashboard account. If it's you, tap “Link”.
+    .staff-taken = ⚠️ This Telegram is already linked to another account in the shop, so it can't be linked to the dashboard. See the dashboard for details.
     .confirm-merge = Someone wants to link this Telegram to a cabinet account, merging your bot profile into it. If it's you, tap “Link”.
     .account = Account
     .confirm-footer = If you didn't ask to link, tap “Cancel”.

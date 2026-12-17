@@ -6,7 +6,7 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 
 | Module | Type | Owns |
 |---|---|---|
-| `access` | Supporting | Registration access mode — registration check and `is_restricted_for` enforcement per channel; `CheckRegistrationAccessUseCase` used by api/telegram dependencies |
+| `access` | Supporting | Registration access mode — registration check and `is_restricted_for` enforcement per channel; `CheckRegistrationAccessUseCase` used by api/telegram dependencies. The mode's settings live in `settings`, the payment waitlist in `transactions` |
 | `auth` | Generic | Login/password, bootstrap of the single `OWNER`, sessions + refresh-token rotation, theft detection |
 | `oauth` | Generic | OAuth provider adapters (GitHub/OIDC/Telegram/Google/Yandex, `oauth/providers/`), state store, identity linking, the dashboard's OAuth-connect routes; sign-in through a provider is served by `cabinet_auth` |
 | `passkeys` | Generic | WebAuthn passkey login/register — discoverable credentials, usernameless authentication |
@@ -22,27 +22,27 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `advertising` | Supporting | Ad-link tracking — attribution codes, per-link conversion stats |
 | `pricing` | Core | FX pricing engine: currency rates, pricing settings (anchor currency), `price_for`/`resolve_price`/`round_amount`. Also the single home of `convert_for_report`, the display-only FX conversion every report goes through (analytics, overview, advertising, payment/promocode/referral summaries, referral percent rewards). Knows nothing about plans or add-ons |
 | `plans` | Core | The sellable catalog: plans with durations and squad access, add-ons, their base prices and per-currency overrides, and the price book over both (`/pricing` admin routes, anchor switch, base-price adjustment, change preview) |
-| `subscriptions` | Core | Multi-subscription orchestration: platform user → Remnawave VPN subscription, add-on entitlements, lifecycle/renewal, admin management (free grant, plan change, expiry, status, traffic reset, link reissue, devices), the customer-facing catalog (`GET /plans/catalog`) and `PurchaseEligibility` (concurrent-subscription cap, plan availability) |
+| `subscriptions` | Core | Multi-subscription orchestration: platform user → Remnawave VPN subscription, add-on entitlements, lifecycle/renewal, admin management (free grant, plan change, expiry, status, traffic reset, link reissue, devices), the customer-facing catalog (`GET /plans/catalog`) and `PurchaseEligibility` (concurrent-subscription cap, plan availability). Two-way with the panel: every user webhook carries status, expiry, link, limits, squads and tag into the row, limits stored net of add-ons — a panel limit at or below the add-ons becomes the base and drops them; the dashboard pulls from or pushes to the panel per subscription or in bulk (`panel_sync.py`) |
 | `promocodes` | Supporting | Discount codes, redemption |
 | `referrals` | Supporting | Two-level referral program — attribution, points ledger, reward payout (including granting reward subscriptions) |
 | `transactions` | Core | Checkout orchestration — turns a plan + gateway selection into a subscription purchase; the gateway adapters (`transactions/gateways/`), their webhooks and admin test payments |
-| `recurring_payments` | Core | YooKassa auto-renewal: the per-subscription mandate and its state machine (`transitions.py`, applied under lock by `lifecycle.py`), the customer's consent journal, the debit worker (reserve an order, submit, poll), the customer's own toggle and the admin list and actions |
-| `saved_methods` | Core | The customer's saved YooKassa cards: encrypted token, masked card, the one-tap consent flag; the customer's own list and removal. Charging one is `transactions`' and `recurring_payments`' job |
-| `cabinet_auth` | Generic | Customer sign-in for the web cabinet (`/cabinet/*`): Mini App `initData`, bot deeplink, Telegram/Google/Yandex OAuth, email codes; also OAuth sign-in for the dashboard (`audience` field); `CABINET`-audience sessions |
-| `identity_links` | Supporting | A signed-in customer links Telegram, OAuth or an email to their own account; a key owned by another account leads to a confirmed merge through `account_merge` |
-| `account_merge` | Supporting | Admin merge of two user accounts: per-conflict choices, child rows moved by one repository; publishes `AccountsMergedEvent` |
+| `recurring_payments` | Core | YooKassa auto-renewal: the per-subscription mandate and its state machine (`transitions.py`, applied under lock by `lifecycle.py`), the customer's consent journal, the debit worker (reserve an order, submit, poll), the customer's own toggle and the admin list and actions (check/close/retry). `transactions` reaches it only through its `RecurringCheckout`/`RecurringOrderHooks` ports |
+| `saved_methods` | Core | The customer's YooKassa cards, saved to the account: the encrypted token, the masked card and `one_tap`, the consent to pay without the payment page; one physical card may be several rows, grouped by `same_card`. A card is saved only together with an auto-renewal consent; several subscriptions may renew from one. Own-cards list and removal under `/saved-methods/me`; removal switches auto-renewal off through the `SavedMethodUsage` port, which `recurring_payments` implements. Paying with a card lives in `transactions`: `saved_method_offer.py` decides which cards a channel offers (the YooKassa setting `one_tap_enabled`, off by default), `saved_charge.py` claims the order, charges and records the outcome; such an order stays open 24 hours, the life of YooKassa's idempotency key |
+| `cabinet_auth` | Generic | Customer sign-in for the web cabinet (`/cabinet/*`): Mini App `initData`, bot deeplink with an explicit confirm button, Telegram/Google/Yandex/OIDC OAuth (an OIDC email matches an account only with `oidc_trust_email`), email codes; also OAuth sign-in for the dashboard (`audience` field); `CABINET`-audience sessions that never pass `require_admin`, with their own refresh/CSRF cookies |
+| `identity_links` | Supporting | A signed-in customer links Telegram, OAuth or an email to their own account; a key owned by another account leads to a confirmed merge through `account_merge`; staff do the same for their own account, without a merge — email, Google and Yandex here too, but Telegram only from the dashboard profile (`/auth/identities/*`), since a Telegram may sign into the dashboard and a cabinet session must not be enough to set one |
+| `account_merge` | Supporting | Admin merge of two user accounts: per-conflict choices, the staff side keeps its role/login/block flag, child rows moved by one repository guarded by an FK test; depends on `users` only, publishes `AccountsMergedEvent` (`loyalty` subscribes) |
 | `email` | Generic | SMTP sending from `worker` (sign-in codes, test email), optional bulk SMTP profile and per-minute rate for broadcasts |
 | `notifications` | Supporting | Admin notifications: groups, per-admin group × channel matrix, web push subscriptions and VAPID keys, delivery by push and Telegram |
-| `customer_notifications` | Supporting | Transactional messages to customers about their own subscription, payments, referral rewards, new-device sign-ins; Telegram, email or both per event; cabinet notification feed |
-| `broadcasts` | Supporting | Customer broadcasts: audience filters, Telegram/email delivery, per-locale content, paced sending from `worker`, recall |
+| `customer_notifications` | Supporting | Transactional messages to customers about their own subscription, payments, referral rewards, new-device sign-ins; cabinet notification feed. Texts are `ntf-customer-*` keys rendered via `NotificationRenderer`. A customer with a Telegram account gets Telegram, otherwise email; the `ALWAYS_BOTH` events — purchases, renewals, plan changes, add-ons, admin grants, refunds, a paid order left unissued, new-device sign-in — go to both. Sends are deduplicated per outbox row and channel |
+| `broadcasts` | Supporting | Customer broadcasts: audience filters, `delivery` Telegram/email/both per broadcast, per-locale Telegram content and a separate allowlisted email HTML with inline images, Telegram bot + channel delivery and paced SMTP email delivery from `worker`, recall. MARKETING emails carry an HMAC unsubscribe link and RFC 8058 headers handled by `users`' zero-session `POST /cabinet/unsubscribe`; a permanent mailbox refusal sets `users.email_undeliverable_at` |
 | `loyalty` | Supporting | Automatic loyalty discount tiers, per-user exclusion, recalculated from `worker` |
 | `announcements` | Supporting | Maintainer announcements synced from the public GitHub feed |
 | `connect_guide` | Supporting | Several dashboard-edited connection guides, each linked to a Remnawave subpage config: pushed to the panel on save, imported once on link; the cabinet gets the one its external squad maps to |
-| `analytics` | Supporting | Reporting — KPI (revenue, MRR, ARPU, conversion), churn/retention, funnel, cohorts, LTV distribution |
+| `analytics` | Supporting | Reporting — KPI (revenue, MRR, ARPU, conversion), churn/retention, funnel, cohorts, LTV distribution. History-wide metrics computed in SQL, paid coverage with window functions in `TransactionStatsRepository`; every report cached in Redis for 5 minutes through `AnalyticsCache` |
 | `overview` | Supporting | Dashboard home — one aggregate read over users/subscriptions/transactions/online/runtime, each section gated by the actor's own permissions |
 | `dialogs` | Supporting | Bot dialog windows and buttons editable from the dashboard, custom windows, export/import — rendered by `app/telegram/dialogs/` |
 | `emoji_packs` | Supporting | Telegram custom-emoji packs for the dialog editor — pack catalog, thumbnail/animation media |
-| `legal` | Supporting | Legal documents (offer, user agreement, privacy policy): per-channel visibility flags, append-only per-locale revisions with optional BOT/CABINET override, the append-only acceptance journal (`LegalAcceptanceRecorder`, written by `transactions` at checkout and `cabinet_auth` at the first cabinet sign-in), public `/legal/documents` for the cabinet |
+| `legal` | Supporting | Legal documents (offer, user agreement, privacy policy, personal data consent, auto-renewal terms): per-channel visibility flags, append-only per-locale revisions with optional BOT/CABINET override, the append-only acceptance journal (`LegalAcceptanceRecorder`, written at checkout by `transactions`, at the first cabinet sign-in by `cabinet_auth`, and when auto-renewal is switched on), public `/legal/documents` for the cabinet. The personal data consent is a step of its own after the other pending documents, with its own button, given once for the bot and the cabinet, never by signing in or paying. The auto-renewal consent text is the purchase's figures (`recurring-terms-text`) followed by that document, its shipped template while the shop has none. The bot sends a document as one rich message via `/terms` and a main-menu button |
 
 Core/Supporting/Generic is a DDD strategic classification, not enforced anywhere in code — it's a judgment call to help prioritize where investment matters most (Core = differentiates the product; Supporting = necessary but replaceable; Generic = solved problem, not worth innovating on).
 
@@ -63,6 +63,27 @@ All Remnashop processes use the same media volume for the maintenance lock.
 A files restore replaces the media tree except for the backup and restore
 directories. The previous media tree is kept in `.restore/previous-<restore_id>`.
 Review disk usage and remove retained copies after the rollback window.
+
+## Worker tasks
+
+Every module's `tasks.py` is imported by both the worker and the scheduler (`--tasks-pattern "app/modules/*/tasks.py"`). Rules for writing a task: [Topology](../../AGENTS.md#topology).
+
+| Module | Tasks |
+|---|---|
+| `event_log` | Outbox → audit log and subscriber dispatch, outbox sweep and pruning ([events.md](events.md)) |
+| `subscriptions` | Purchase/renewal; `process_remnawave_webhook_task` — the api only verifies a panel webhook and queues it, the worker syncs the subscription, retries a failed sync and skips an event older than the last one applied to that panel user; `run_panel_sync_task` — an admin-started sync of every subscription from or to the panel. Nothing polls the panel on a schedule, webhooks carry its changes |
+| `transactions` | Expired-transaction pruning, paid-transaction reconciliation, `settle_saved_charges_task` (a `*/1` tick that resends or polls saved-card charges without an outcome), `confirm_stars_payment_task` (the fallback when the bot's `successful_payment` handler can't settle the order in place) |
+| `recurring_payments` | A `*/5` tick that leases due mandates and queues one `process_one_recurring_payment_task` each; a daily wipe of saved cards whose owner switched auto-renewal off 30 days ago |
+| `auth` | Stale sessions |
+| `announcements` | Syncs the public GitHub feed on a taskiq `interval` schedule (fires when the scheduler starts) and web-pushes admins once about an item that became due in the last 24 hours |
+| `notifications` | Delivers grouped events to admins by web push and Telegram |
+| `email` | SMTP delivery of sign-in codes and the test email; optional bulk SMTP profile and per-minute rate for broadcasts |
+| `customer_notifications` | A `notify_customer_task` per customer-facing event, queued by its subscribers, plus a retried `send_customer_telegram_task` |
+| `broadcasts` | Start/materialize one recipient row per channel, paced Telegram delivery batches and a separate paced email chain over one SMTP connection per batch, recall, a `*/1` tick that starts due broadcasts and re-kicks stalled ones, daily recipient pruning |
+| `users` | Hourly blacklist reconciliation |
+| `promocodes` | Hourly warning about expiring promocode discounts |
+| `loyalty` | Nightly loyalty-discount recalculation, plus an on-demand run through `LoyaltyRecalcDispatch` |
+| `referrals`, `backups`, `blacklist`, `advertising`, `overview` | Their own scheduled and on-demand jobs |
 
 ## Dependency graph
 

@@ -26,7 +26,7 @@ def identity_kind_for(provider: OAuthProvider) -> IdentityKind:
 
 # no dashboard sign-in behind them: the only methods staff change from the cabinet
 STAFF_EDITABLE_KINDS: Final[frozenset[IdentityKind]] = frozenset(
-    identity_kind_for(provider) for provider in CABINET_ONLY_PROVIDERS
+    {IdentityKind.EMAIL, *(identity_kind_for(provider) for provider in CABINET_ONLY_PROVIDERS)}
 )
 
 
@@ -48,8 +48,37 @@ class IdentityDto:
     kind: IdentityKind
     linked: bool
     label: Optional[str]
-    # staff: Telegram and email are the dashboard's
+    # staff: Telegram is the dashboard's
     editable: bool = True
+
+
+class StaffLinkFlow(UpperStrEnum):
+    # confirmed in the bot
+    BOT = auto()
+    # the dashboard's own Telegram sign-in
+    OAUTH = auto()
+    # a code sent to the address
+    CODE = auto()
+    # from the cabinet's profile: the provider returns to the cabinet's domain
+    CABINET = auto()
+
+
+@dataclass(frozen=True, kw_only=True)
+class StaffIdentityDto:
+    kind: IdentityKind
+    linked: bool
+    label: Optional[str]
+    # None: not set up, an unlinked one can't be linked now
+    link_flow: Optional[StaffLinkFlow]
+    # signs into the dashboard, not only the cabinet
+    dashboard_sign_in: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class StaffIdentitiesDto:
+    items: list[StaffIdentityDto]
+    # Google and Yandex are linked there: their redirect goes to the cabinet's domain
+    cabinet_profile_url: Optional[str]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -82,6 +111,11 @@ class UnlinkIdentityDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class UnlinkOwnEmailDto:
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class ConfirmMergeDto:
     token: str
     client_ip: str
@@ -110,6 +144,8 @@ class TelegramLinkSignInDto:
 class RequestTelegramLinkDto:
     # the bot asks to confirm and this tab polls; without it, the old /link/bot button
     confirm_in_bot: bool = False
+    # a staff member's own Telegram, for the bot and notifications: no cabinet switch applies
+    from_dashboard: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -118,12 +154,15 @@ class TelegramLinkRequestDto:
 
     user_id: int
     account: str
+    # asked from the dashboard: a taken Telegram is refused there, never merged
+    is_staff: bool
 
 
 @dataclass(frozen=True, kw_only=True)
 class CheckTelegramLinkDto:
     token: str
     client_ip: str
+    from_dashboard: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

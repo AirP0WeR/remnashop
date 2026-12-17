@@ -115,6 +115,7 @@ export function S3SettingsCard({
         icon={Cloud}
         title={t("backups.s3.title")}
         description={t("backups.s3.description")}
+        asideFullOnPhone
         aside={
           <>
             {canRestore && (
@@ -124,6 +125,7 @@ export function S3SettingsCard({
               </Button>
             )}
             <StatusSwitch
+              fillOnPhone
               checked={values.s3_enabled}
               onChange={(s3_enabled) => change({ s3_enabled })}
               saved={saved.s3_enabled}
@@ -140,13 +142,14 @@ export function S3SettingsCard({
             beside={
               <>
                 {canTest && (
-                  <Button variant="glass" disabled={disabled} isLoading={action === "test"}
+                  <Button variant="glass" disabled={disabled} isLoading={action === "test"} className="max-md:flex-auto"
                     onClick={() => void handleTest()}>
                     {t("backups.s3.testConnection")}
                   </Button>
                 )}
                 {canRun && (
-                  <Button variant="glass" icon={Play} isLoading={action === "run"}
+                  // phone: a line of its own under save and test, full width
+                  <Button variant="glass" icon={Play} isLoading={action === "run"} className="max-md:order-last max-md:w-full"
                     disabled={actionsBusy || missingKind || !values.s3_enabled} onClick={() => void handleRun()}>
                     {t("backups.manual.runNow")}
                   </Button>

@@ -488,20 +488,22 @@ export function DialogCanvasEditor() {
     <Section
       flush
       {...sectionProps}
+      asideFullOnPhone
       aside={
         <>
           {permissions.includes("DIALOGS_EXPORT") && (
-            <Button variant="glass" icon={Download} onClick={() => void handleExport()}>
-              {t("dialogs.toolbar.export")}
+            // phone: one full-width line, export and import as icons, reset keeps its words
+            <Button variant="glass" icon={Download} onClick={() => void handleExport()} className="max-md:flex-1">
+              <span className="max-md:hidden">{t("dialogs.toolbar.export")}</span>
             </Button>
           )}
           {permissions.includes("DIALOGS_IMPORT") && (
-            <Button variant="glass" icon={Upload} onClick={() => fileInputRef.current?.click()}>
-              {t("dialogs.toolbar.import")}
+            <Button variant="glass" icon={Upload} onClick={() => fileInputRef.current?.click()} className="max-md:flex-1">
+              <span className="max-md:hidden">{t("dialogs.toolbar.import")}</span>
             </Button>
           )}
           {canResetAll && (
-            <Button variant="glassDanger" icon={RotateCcw} onClick={() => setIsResetAllConfirmOpen(true)}>
+            <Button variant="glassDanger" icon={RotateCcw} onClick={() => setIsResetAllConfirmOpen(true)} className="max-md:flex-[3]">
               {t("dialogs.inspector.resetAll")}
             </Button>
           )}
@@ -534,16 +536,19 @@ export function DialogCanvasEditor() {
           aside={
             activeLocales.length > 1 &&
             previewLocale !== null && (
-              <SegmentedPills
-                compact
-                value={previewLocale}
-                onChange={setPreviewLocale}
-                options={activeLocales.map((locale) => ({ value: locale, label: localeLabel(locale, i18n.language) }))}
-              />
+              // phone: a full-width line, the languages sharing it equally
+              <div className="max-md:basis-full max-md:[&>div]:w-full max-md:[&_button]:flex-1">
+                <SegmentedPills
+                  compact
+                  value={previewLocale}
+                  onChange={setPreviewLocale}
+                  options={activeLocales.map((locale) => ({ value: locale, label: localeLabel(locale, i18n.language) }))}
+                />
+              </div>
             )
           }
         />
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
           {selectedWindow ? (
             <DialogCanvas
               window={selectedWindow}

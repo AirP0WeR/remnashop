@@ -14,8 +14,8 @@ import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Section } from "@shared/ui/glass/Section";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { KpiTile } from "@shared/ui/KpiTile";
-import { PillTabs } from "@shared/ui/PillTabs";
 import { Spinner } from "@shared/ui/Spinner";
+import { CardSwitch } from "@shared/ui/CardSwitch";
 import { Tag } from "@shared/ui/Tag";
 import { BarRows, ColumnChart, Legend } from "@pages/analytics/charts";
 import type { BarRow } from "@pages/analytics/charts";
@@ -48,7 +48,7 @@ export function AnalyticsRevenuePage() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -130,7 +130,7 @@ function Overview({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-5 xl:grid-cols-4">
         <KpiTile
           panel
           icon={CreditCard}
@@ -165,10 +165,11 @@ function Overview({
         title={t(`analytics.revenue.chartTitle.${granularity}`)}
         description={t("analytics.revenue.chartDescription")}
         aside={
-          <PillTabs
-            activeKey={granularity}
-            onSelect={onGranularity}
-            items={GRANULARITIES.map((key) => ({ key, label: t(`analytics.revenue.granularity.${key}`) }))}
+          <CardSwitch
+            tabs
+            value={granularity}
+            onChange={onGranularity}
+            options={GRANULARITIES.map((key) => ({ value: key, label: t(`analytics.revenue.granularity.${key}`) }))}
           />
         }
       >
@@ -183,10 +184,11 @@ function Overview({
         title={t("analytics.revenue.breakdown")}
         description={t(`analytics.revenue.${GROUP_KEYS[group]}Description`)}
         aside={
-          <PillTabs
-            activeKey={group}
-            onSelect={setGroup}
-            items={GROUPS.map((key) => ({ key, label: t(`analytics.revenue.${GROUP_KEYS[key]}`) }))}
+          <CardSwitch
+            tabs
+            value={group}
+            onChange={setGroup}
+            options={GROUPS.map((key) => ({ value: key, label: t(`analytics.revenue.${GROUP_KEYS[key]}`) }))}
           />
         }
       >
@@ -233,6 +235,7 @@ function GatewayRow({ gateway, revenue }: { gateway: GatewayStats; revenue: stri
   const { t, i18n } = useTranslation();
   const attempts = gateway.paid + gateway.canceled + gateway.failed;
   const width = (value: number) => `${attempts > 0 ? (value / attempts) * 100 : 0}%`;
+  const rate = attempts > 0 && t("analytics.revenue.successRate", { rate: formatPercent(gateway.paid / attempts, i18n.language) });
 
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -240,9 +243,8 @@ function GatewayRow({ gateway, revenue }: { gateway: GatewayStats; revenue: stri
         <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
           {t(`settings.gateways.types.${gateway.gateway_type}` as ParseKeys)}
         </span>
-        {attempts > 0 && (
-          <Tag>{t("analytics.revenue.successRate", { rate: formatPercent(gateway.paid / attempts, i18n.language) })}</Tag>
-        )}
+        {/* phone: beside the name it cuts "Telegram Stars" short; the caption carries it there */}
+        {rate && <Tag className="max-md:hidden">{rate}</Tag>}
         <span className="tabular-nums text-foreground">{revenue}</span>
       </div>
       <div className="flex h-2 gap-[3px] overflow-hidden rounded-full glass-track">
@@ -251,6 +253,7 @@ function GatewayRow({ gateway, revenue }: { gateway: GatewayStats; revenue: stri
         <div className="bg-error transition-[width] duration-200 ease-out" style={{ width: width(gateway.failed) }} />
       </div>
       <span className="text-xs text-muted-foreground">
+        {rate && <span className="md:hidden">{rate} · </span>}
         {t("analytics.revenue.gatewayCaption", {
           paid: gateway.paid.toLocaleString(i18n.language),
           canceled: gateway.canceled.toLocaleString(i18n.language),

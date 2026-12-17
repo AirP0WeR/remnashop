@@ -1,5 +1,5 @@
 import type { ParseKeys } from "i18next";
-import { BookOpen, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, BookOpen, SlidersHorizontal } from "lucide-react";
 import { Fragment, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -381,35 +381,40 @@ export function GatewaySettingsCard({
   const testButton = canTest && (
     <>
       {testMethods.length > 0 && (
-        <SelectDropdown
-          id={`gateway-${gateway.type}-test-method`}
-          value={testMethodShown}
-          options={["", ...testMethods].map((value) => ({
-            value,
-            label: t(`settings.gateways.choices.payment_methods.${value === "" ? "ALL" : value}` as ParseKeys),
-          }))}
-          placeholder={t("settings.gateways.testPaymentMethod")}
-          icon={SlidersHorizontal}
-          size="compact"
-          onChange={(value) => setTestMethod(testMethods.find((method) => method === value) ?? null)}
-          disabled={isTesting}
-        />
+        // phone: the method picker fills the rest of Save's line
+        <div className="max-md:flex-auto">
+          <SelectDropdown
+            id={`gateway-${gateway.type}-test-method`}
+            value={testMethodShown}
+            options={["", ...testMethods].map((value) => ({
+              value,
+              label: t(`settings.gateways.choices.payment_methods.${value === "" ? "ALL" : value}` as ParseKeys),
+            }))}
+            placeholder={t("settings.gateways.testPaymentMethod")}
+            icon={SlidersHorizontal}
+            size="compact"
+            onChange={(value) => setTestMethod(testMethods.find((method) => method === value) ?? null)}
+            disabled={isTesting}
+          />
+        </div>
       )}
       {testsPerChannel ? (
         <>
-          <Button variant="glass" disabled={isTesting} onClick={() => void handleTestPayment("BOT")}>
+          // phone: test buttons fill the rest of the footer's line
+          <Button variant="glass" disabled={isTesting} onClick={() => void handleTestPayment("BOT")} className="max-md:flex-auto">
             {t("settings.gateways.testPaymentTelegram")}
           </Button>
           <Button
             variant="glass"
             disabled={isTesting}
             onClick={() => void handleTestPayment("CABINET")}
+            className="max-md:flex-auto"
           >
             {t("settings.gateways.testPaymentCabinet")}
           </Button>
         </>
       ) : (
-        <Button variant="glass" isLoading={isTesting} onClick={() => void handleTestPayment(testChannel)}>
+        <Button variant="glass" isLoading={isTesting} onClick={() => void handleTestPayment(testChannel)} className="max-md:flex-auto">
           {isTesting ? t("settings.gateways.testPaymentCreating") : t("settings.gateways.testPayment")}
         </Button>
       )}
@@ -612,6 +617,20 @@ export function GatewaySettingsCard({
       onSubmit={(event) => void handleSubmit(event)}
       panel={
         <>
+          {docsUrl && (
+            // phone: the docs button leaves the row (beside the drag handle and switch it pushes them under the name)
+            <Pressable
+              as="a"
+              href={docsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-fit items-center gap-1.5 text-sm font-medium text-primary md:hidden"
+            >
+              <BookOpen className="size-3.5" />
+              {t("settings.gateways.docs")}
+              <ArrowUpRight className="size-3.5" />
+            </Pressable>
+          )}
           <ChannelTiles
             gateway={draftGateway}
             onChange={handleChannels}
@@ -729,7 +748,7 @@ export function GatewaySettingsCard({
           href={docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground max-md:hidden"
         >
           <BookOpen className="size-3.5" />
         </Pressable>

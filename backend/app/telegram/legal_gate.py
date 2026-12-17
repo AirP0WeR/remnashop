@@ -34,6 +34,16 @@ def gate_message_key(user_id: int) -> str:
     return f"{REDIS_KEY_PREFIX}legal_gate_message:{user_id}"
 
 
+def _is_consent_step(pending: PendingLegalDocumentsDto) -> bool:
+    return all(d.kind is LegalDocumentKind.PERSONAL_DATA_CONSENT for d in pending.documents)
+
+
+def legal_gate_text_key(pending: PendingLegalDocumentsDto) -> str:
+    if _is_consent_step(pending):
+        return "msg-legal-gate-consent"
+    return "msg-legal-gate-update" if pending.is_update else "msg-legal-gate"
+
+
 def legal_gate_keyboard(
     runner: TranslatorRunner, pending: PendingLegalDocumentsDto
 ) -> InlineKeyboardMarkup:
@@ -49,9 +59,12 @@ def legal_gate_keyboard(
                 for document in pending.documents
             ),
             [
-                label_with_icon(runner, "btn-legal-gate.accept").inline_button(
-                    callback_data=LegalAcceptCallback(ids=ids).pack()
-                )
+                label_with_icon(
+                    runner,
+                    "btn-legal-gate.consent"
+                    if _is_consent_step(pending)
+                    else "btn-legal-gate.accept",
+                ).inline_button(callback_data=LegalAcceptCallback(ids=ids).pack())
             ],
         ]
     )

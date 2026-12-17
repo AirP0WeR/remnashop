@@ -308,6 +308,17 @@ async def test_gate_shows_update_text(redis: Redis) -> None:
     assert answered == ["msg-legal-gate-update"]
 
 
+async def test_gate_shows_consent_text(redis: Redis) -> None:
+    answered: list[Any] = []
+    consent = _agreement().model_copy(update={"kind": LegalDocumentKind.PERSONAL_DATA_CONSENT})
+    pending = PendingLegalDocumentsDto(documents=[consent], is_update=False)
+    container = _Container(_NONE, redis, pending)
+
+    await _run(_message(answered), UserDto(id=1, name="c"), _NONE, _Bot("member"), redis, container)
+
+    assert answered == ["msg-legal-gate-consent"]
+
+
 async def test_no_pending_documents_passes_to_channel_check(redis: Redis) -> None:
     answered: list[Any] = []
     user = UserDto(id=1, name="c", telegram_id=48)

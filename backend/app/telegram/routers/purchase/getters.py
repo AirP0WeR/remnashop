@@ -11,13 +11,12 @@ from app.core.constants import USER_KEY
 from app.core.enums import (
     Currency,
     DiscountSource,
-    LegalDocumentKind,
     PurchaseChannel,
     PurchaseType,
 )
 from app.core.exceptions import AppError
 from app.core.utils.telegram_text import plain_to_html
-from app.modules.legal import ListVisibleLegalDocumentsUseCase
+from app.modules.legal import ACCEPTED_BY_PAYING, ListVisibleLegalDocumentsUseCase
 from app.modules.recurring_payments import (
     GetCheckoutRecurringTermsUseCase,
     GetOwnRecurringPaymentDto,
@@ -355,8 +354,7 @@ async def confirm_getter(
     documents = await list_visible_legal_documents.execute(PurchaseChannel.BOT, user.language)
     terms_notice = (
         TrustedHtml(render_window_text(runner, "frg-purchase-terms-notice"))
-        # paying accepts these; the auto-renewal terms only with their own consent
-        if any(d.kind is not LegalDocumentKind.RECURRING_TERMS for d in documents)
+        if any(d.kind in ACCEPTED_BY_PAYING for d in documents)
         else ""
     )
     catalog = await list_active_plans(user, catalog_query(dialog_manager))

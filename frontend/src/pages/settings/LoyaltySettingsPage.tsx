@@ -39,7 +39,9 @@ const THRESHOLD_FORMAT = /^\d{1,8}(\.\d{1,2})?$/;
 // 0 stands for all time (window_months: null)
 const WINDOW_MONTHS = [0, 1, 3, 6, 12];
 const SCALE_TICKS = [0, 25, 50, 75, 100];
-const TIER_ROW_CLASS = "grid grid-cols-[2rem_minmax(8rem,12rem)_minmax(0,1fr)_6rem_2rem] items-center gap-3";
+// phone: no slider column, so a tier fits without scrolling
+const TIER_ROW_CLASS =
+  "grid grid-cols-[2rem_minmax(0,1fr)_6rem_2rem] items-center gap-3 md:grid-cols-[2rem_minmax(8rem,12rem)_minmax(0,1fr)_6rem_2rem]";
 // the first level added by hand to an emptied list
 const FIRST_TIER = { threshold: "10", percent: "3" };
 
@@ -208,11 +210,13 @@ export function LoyaltySettingsPage() {
         icon={BadgePercent}
         title={t("loyalty.settings.title")}
         description={t("loyalty.settings.description")}
+        asideFullOnPhone
         aside={
           <>
             <LoyaltyGuideDialog />
             {saved !== null && (
               <StatusSwitch
+                fillOnPhone
                 checked={enabled}
                 onChange={setEnabled}
                 saved={saved.enabled}
@@ -242,24 +246,27 @@ export function LoyaltySettingsPage() {
                 />
               </div>
             </Row>
-            <Row icon={CalendarDays} label={t("loyalty.settings.windowLabel")}>
-              <PillTabs
-                items={windowOptions.map((option) => ({ key: String(option.value), label: option.label }))}
-                activeKey={String(windowMonths)}
-                onSelect={(key) => setWindowMonths(Number(key))}
-                disabled={areSettingsLocked}
-              />
+            <Row icon={CalendarDays} label={t("loyalty.settings.windowLabel")} stackOnPhone="always">
+              {/* phone: under the label and the icon too (44px circle + 12px gap), the widest line the row has */}
+              <div className="max-md:-ml-14 max-md:w-[calc(100%+3.5rem)]">
+                <PillTabs
+                  items={windowOptions.map((option) => ({ key: String(option.value), label: option.label }))}
+                  activeKey={String(windowMonths)}
+                  onSelect={(key) => setWindowMonths(Number(key))}
+                  disabled={areSettingsLocked}
+                />
+              </div>
             </Row>
           </div>
         </SectionRows>
 
         <div className={`transition-opacity ${enabled ? "" : "opacity-45"}`}>
           <div className="mt-2 overflow-x-auto pt-3">
-            <div className="min-w-[40rem]">
+            <div className="md:min-w-[40rem]">
               <div className={`${TIER_ROW_CLASS} mb-1 border-b border-border px-3.5 pb-2.5`}>
                 <span />
                 <span className={EYEBROW_CLASS}>{t("loyalty.settings.thresholdColumn")}</span>
-                <span className={`flex justify-between ${EYEBROW_CLASS}`}>
+                <span className={`flex justify-between max-md:hidden ${EYEBROW_CLASS}`}>
                   {SCALE_TICKS.map((tick) => (
                     <span key={tick}>{tick}%</span>
                   ))}
@@ -291,7 +298,7 @@ export function LoyaltySettingsPage() {
                         value={Number(tier.percent) || 0}
                         disabled={isDisabled}
                         onChange={(percent) => slidePercent(index, percent)}
-                        className="w-full"
+                        className="w-full max-md:hidden"
                       />
                       <Input
                         type="number"

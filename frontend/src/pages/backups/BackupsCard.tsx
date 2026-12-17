@@ -165,11 +165,12 @@ export function BackupsCard({
             </>
           }
           description={t("backups.schedule.description")}
+          asideFullOnPhone
           aside={
             <>
               {canCreateRun && (
                 <ActionMenu
-                  trigger={{ label: t("backups.manual.runNow"), icon: Play }}
+                  trigger={{ label: t("backups.manual.runNow"), icon: Play, labelOnlyOnPhone: true }}
                   items={BACKUP_KINDS.map((kind) => ({
                     label: t(`backups.kind.${kind}`),
                     icon: KIND_ICON[kind],
@@ -180,6 +181,7 @@ export function BackupsCard({
               )}
               {saved !== null && (
                 <StatusSwitch
+                  fillOnPhone
                   checked={enabled}
                   onChange={onEnabledChange}
                   saved={saved.enabled}

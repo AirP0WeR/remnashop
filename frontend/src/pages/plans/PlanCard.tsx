@@ -15,7 +15,8 @@ import { IconButton } from "@shared/ui/IconButton";
 import { KPI_VALUE_CLASS } from "@shared/ui/classes";
 
 const RESTRICTED_AVAILABILITIES: ReadonlySet<PlanAvailability> = new Set(["INVITED", "ALLOWED", "LINK"]);
-const CARD_HEIGHT_CLASSNAME = "aspect-[1.6]";
+// phone: one column, nothing to match heights with, so the card fits its content (see the shared cell below)
+const CARD_HEIGHT_CLASSNAME = "md:aspect-[1.6]";
 
 export function PlanCard({
   plan,
@@ -57,7 +58,7 @@ export function PlanCard({
           plan.is_active ? "text-foreground" : "text-muted-foreground"
         }`}
       >
-        <div className={`flex flex-1 flex-col gap-4 px-6 pt-4 ${isExpanded ? "pb-3" : "pb-6"}`}>
+        <div className="flex flex-1 flex-col gap-4 px-6 pb-3 pt-4">
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
               <PlanIcon icon={plan} size={16} fallback={<DefaultIcon className="size-4 shrink-0" />} />
@@ -76,8 +77,10 @@ export function PlanCard({
             </div>
           </div>
 
-          {isExpanded ? (
-            <div className="-mx-3 mt-auto grid grid-cols-2 gap-2">
+          {/* both views share one cell, the hidden one invisible: the card is as tall as the taller of them
+              and keeps its height when expanded */}
+          <div className="grid flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
+            <div className={`-mx-3 grid grid-cols-2 gap-2 self-end ${isExpanded ? "" : "invisible"}`}>
               <DetailTile label={t("plans.codeLabel")} mono>
                 {plan.public_code}
               </DetailTile>
@@ -101,9 +104,8 @@ export function PlanCard({
                   : t("common.none")}
               </DetailTile>
             </div>
-          ) : (
-            <>
-              <div className="mt-auto flex flex-col gap-1.5">
+            <div className={`flex flex-col gap-4 self-end pb-3 ${isExpanded ? "invisible" : ""}`}>
+              <div className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className={`min-w-0 break-words leading-tight ${KPI_VALUE_CLASS}`}>
                     {durations.length > 1 && <span className="mr-1.5 text-sm font-medium text-muted-foreground">{t("plans.priceFrom")}</span>}
@@ -134,8 +136,8 @@ export function PlanCard({
                   value={plan.device_limit === 0 ? "∞" : t("plans.devices", { count: plan.device_limit })}
                 />
               </div>
-            </>
-          )}
+            </div>
+          </div>
         </div>
       </div>
     </article>

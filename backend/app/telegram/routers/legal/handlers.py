@@ -31,6 +31,7 @@ from app.telegram.legal_gate import (
     LegalAcceptCallback,
     LegalDocumentCallback,
     legal_gate_keyboard,
+    legal_gate_text_key,
 )
 from app.telegram.middlewares.requirements import ask_requirement
 from app.telegram.notice import delete_or_strip
@@ -205,9 +206,7 @@ async def on_legal_accept(
             await delete_or_strip(callback.message)
         await ask_requirement(
             callback,
-            render_window_text(
-                runner, "msg-legal-gate-update" if pending.is_update else "msg-legal-gate"
-            ),
+            render_window_text(runner, legal_gate_text_key(pending)),
             legal_gate_keyboard(runner, pending),
         )
         return

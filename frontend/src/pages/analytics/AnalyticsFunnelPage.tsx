@@ -15,6 +15,7 @@ import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { KpiTile } from "@shared/ui/KpiTile";
 import { Spinner } from "@shared/ui/Spinner";
 import { Tag } from "@shared/ui/Tag";
+import { PhoneRow } from "@pages/analytics/charts";
 import { useAnalyticsPeriod } from "@pages/analytics/period";
 import { ppTrend, previousPeriodHint } from "@pages/analytics/trends";
 
@@ -26,7 +27,7 @@ export function AnalyticsFunnelPage() {
   const [state] = useAsyncResource((signal) => getFunnel(period, signal), { deps: [period], keepData: true });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3 md:gap-5">
       <LoadGateHold isLoading={state.kind === "loading"} />
       {state.kind === "loading" && <Spinner size="page" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} size="page" />}
@@ -50,7 +51,7 @@ function Overview({ data }: { data: Funnel }) {
       : null;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="grid grid-cols-1 gap-3 md:gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
       <Section icon={Filter} title={t("analytics.funnel.title")} description={t("analytics.funnel.description")}>
         <div className="mt-2 flex flex-col">
         {steps.map((step, index) => (
@@ -65,7 +66,7 @@ function Overview({ data }: { data: Funnel }) {
         </div>
       </Section>
 
-      <div className="grid grid-rows-3 gap-5">
+      <div className="grid grid-rows-3 gap-3 md:gap-5">
         {registered && connected && firstPaid && (
         <>
           <KpiTile
@@ -182,8 +183,26 @@ function SourceTable({ rows }: { rows: FunnelSourceRow[] }) {
     </span>
   );
 
+  const share = (count: number, registered: number) =>
+    `${count.toLocaleString(language)} · ${registered > 0 ? formatPercent(count / registered, language) : t("common.none")}`;
+
   return (
-    <div className="overflow-x-auto pt-4">
+    <>
+    <div className="flex flex-col pt-2 md:hidden">
+      {rows.map((row) => (
+        <PhoneRow
+          key={`${row.source}:${row.ad_link_id ?? ""}`}
+          title={label(row)}
+          value={row.registered.toLocaleString(language)}
+          stats={[
+            { label: t("analytics.funnel.connectedShort"), value: share(row.connected, row.registered) },
+            { label: t("analytics.funnel.paidShort"), value: share(row.paid, row.registered) },
+            { label: t("analytics.funnel.repeatShort"), value: share(row.repeat_paid, row.registered) },
+          ]}
+        />
+      ))}
+    </div>
+    <div className="overflow-x-auto pt-4 max-md:hidden">
       <div className="min-w-[560px]">
         <div className={`${SOURCE_GRID} ${GLASS_LIST_HEAD_CLASS}`}>
           <span>{t("analytics.funnel.source")}</span>
@@ -203,5 +222,6 @@ function SourceTable({ rows }: { rows: FunnelSourceRow[] }) {
         ))}
       </div>
     </div>
+    </>
   );
 }

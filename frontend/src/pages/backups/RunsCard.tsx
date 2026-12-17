@@ -1,4 +1,4 @@
-import { Cloud, History, Loader2, Square, Trash2, X } from "lucide-react";
+import { Cloud, Download, History, Loader2, Square, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -106,6 +106,7 @@ export function RunsCard({
         icon={History}
         title={t("backups.runs.title")}
         description={t("backups.runs.description")}
+        asideFullOnPhone
         aside={
           <PillTabs
             items={RUNS_FILTERS.map((value) => ({
@@ -132,56 +133,63 @@ export function RunsCard({
                   ...(run.size_bytes === null ? [] : [formatBytes(run.size_bytes, i18n.language)]),
                   ...(duration === null ? [] : [duration]),
                 ].join(" · ");
+                const badges = (
+                  <>
+                    {run.status === "FAILED" && run.error ? (
+                      <FieldHint
+                        text={run.error}
+                        side="bottom"
+                        error
+                        trigger={
+                          <Badge tone="error" className="cursor-help">
+                            {t(`backups.status.${run.status}`)}
+                          </Badge>
+                        }
+                      />
+                    ) : (
+                      <Badge tone={STATUS_BADGE_TONE[run.status]}>
+                        {isRunning && <Loader2 className="size-3 animate-spin" />}
+                        {t(`backups.status.${run.status}`)}
+                      </Badge>
+                    )}
+                    {run.s3_uploaded_at && (
+                      <Badge tone="success"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
+                    )}
+                    {run.s3_error && (
+                      <FieldHint text={run.s3_error} error side="bottom" trigger={
+                        <Badge tone="error" className="cursor-help"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
+                      } />
+                    )}
+                    <Badge>
+                      {run.triggered_by === null
+                        ? t("backups.runs.triggerSchedule")
+                        : t("backups.runs.triggerManual")}
+                    </Badge>
+                  </>
+                );
                 return (
                   <Row
                     key={run.id}
                     icon={KIND_ICON[run.kind]}
+                    stackOnPhone="always"
                     label={
                       <>
                         {t(`backups.kind.${run.kind}`)}
-                        {run.status === "FAILED" && run.error ? (
-                          <FieldHint
-                            text={run.error}
-                            side="bottom"
-                            error
-                            trigger={
-                              <Badge tone="error" className="cursor-help">
-                                {t(`backups.status.${run.status}`)}
-                              </Badge>
-                            }
-                          />
-                        ) : (
-                          <Badge tone={STATUS_BADGE_TONE[run.status]}>
-                            {isRunning && <Loader2 className="size-3 animate-spin" />}
-                            {t(`backups.status.${run.status}`)}
-                          </Badge>
-                        )}
-                        {run.s3_uploaded_at && (
-                          <Badge tone="success"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
-                        )}
-                        {run.s3_error && (
-                          <FieldHint text={run.s3_error} error side="bottom" trigger={
-                            <Badge tone="error" className="cursor-help"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
-                          } />
-                        )}
-                        <Badge>
-                          {run.triggered_by === null
-                            ? t("backups.runs.triggerSchedule")
-                            : t("backups.runs.triggerManual")}
-                        </Badge>
+                        <span className="contents max-md:hidden">{badges}</span>
                       </>
                     }
-                    description={<p className="truncate">{meta}</p>}
+                    description={
+                      <>
+                        {/* phone: the badges get a line of their own, beside the name they ran over the buttons */}
+                        <span className="my-1 flex flex-wrap items-center gap-1.5 md:hidden">{badges}</span>
+                        <p className="truncate">{meta}</p>
+                      </>
+                    }
                   >
                     {canDownloadThis && (
-                      <Button
-                        variant="glass"
-                        size="sm"
-                        onClick={() => void handleDownload(run)}
-                        isLoading={downloadingId === run.id}
-                      >
-                        {t("backups.runs.downloadButton")}
-                      </Button>
+                      <IconButton size="8" onClick={() => void handleDownload(run)} isLoading={downloadingId === run.id}>
+                        <Download className="size-4" />
+                      </IconButton>
                     )}
                     {isRunning
                       ? canCancelRun && (

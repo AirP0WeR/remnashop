@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // a lone card spans the row
-export const PAIR_ROW_CLASS = "@container grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] gap-5";
+export const PAIR_ROW_CLASS = "@container grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] gap-5 max-md:contents";
 
 /** In a PAIR_ROW_CLASS row: side by side (2 × 440 + gap) the card takes its neighbour's height and
  *  scrolls inside; stacked it grows. The card needs className="min-h-0 flex-1" and a scrolling body. */

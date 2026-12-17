@@ -27,9 +27,10 @@ export function TransactionsTabs({ active }: { active: TransactionsTab }) {
   // without the summary there is nothing to judge by, so the tab stays
   if (summary.data && !summary.data.is_enabled && summary.data.total === 0) return null;
   return (
-    <div className="min-w-0 shrink-0">
+    <div className="min-w-0 shrink-0 max-md:basis-full">
       <TabBar
         items={TABS.map((tab) => ({ ...tab, label: t(`transactions.tabs.${tab.key}`), isActive: tab.key === active }))}
+        stretchOnPhone
       />
     </div>
   );

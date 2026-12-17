@@ -1,4 +1,4 @@
-import { Bell, Play, Trash2 } from "lucide-react";
+import { Bell, Play, Settings, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,7 @@ import { eventTitle } from "@entities/event-log/describe-entry";
 import { EntryParticipants } from "@entities/event-log/EntryParticipants";
 import { EventTypeIcon } from "@entities/event-log/EventTypeIcon";
 import { usePermissions } from "@entities/user/use-current-user";
+import { Button } from "@shared/ui/Button";
 import { pollWhileVisible } from "@shared/lib/poll-while-visible";
 import { onServiceWorkerMessage } from "@shared/lib/push";
 import { formatRelative } from "@shared/lib/relative-time";
@@ -268,6 +269,23 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
             <Spinner size="card" />
           ) : failed ? (
             <p className="px-2.5 py-8 text-center text-xs text-error">{t("header.notificationsLoadError")}</p>
+          ) : activeCount === 0 && activeTab === "events" ? (
+            // the list follows the admin's own notification settings, so an empty one may just be filtered
+            <div className="flex flex-col items-center gap-3 pb-4">
+              <EmptyState text={t("header.notificationsEmpty")} icon={Bell} />
+              <p className="-mt-6 max-w-64 text-center text-xs text-muted-foreground">{t("header.notificationsHint")}</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Settings}
+                onClick={() => {
+                  onClose();
+                  navigate("/dashboard/profile");
+                }}
+              >
+                {t("header.notificationsSettings")}
+              </Button>
+            </div>
           ) : activeCount === 0 ? (
             <EmptyState text={t("header.notificationsEmpty")} icon={Bell} />
           ) : activeTab === "events" ? (

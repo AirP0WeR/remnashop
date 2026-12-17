@@ -18,6 +18,8 @@ interface SectionProps {
   flush?: boolean;
   /** fills a grid cell: its row sets the height, so the content can't ease it */
   stretched?: boolean;
+  /** phone: the aside on a line of its own, full width (a PillTabs filter) */
+  asideFullOnPhone?: boolean;
   /** layout only (flex-1, min-h-0) */
   className?: string;
   children: ReactNode;
@@ -25,18 +27,22 @@ interface SectionProps {
 
 /** A settings card: header (icon, 16px title, description, actions), a line across, then
  *  SectionRows / SectionFields, then the footer. glass-panel, 24px corners, 16px inset. */
-export function Section({ id, icon, title, description, aside, footer, flush = false, stretched = false, className = "", children }: SectionProps) {
+export function Section({ id, icon, title, description, aside, footer, flush = false, stretched = false, asideFullOnPhone = false, className = "", children }: SectionProps) {
   return (
     <section id={id} className={`glass-panel flex flex-col rounded-3xl ${flush ? "overflow-hidden" : "p-4"} ${className}`}>
       <header className={`flex flex-wrap items-center gap-3 ${flush ? "px-4 pt-4" : ""}`}>
         <IconCircle icon={icon} header />
-        {/* basis: actions too wide to leave the text 144px wrap under it */}
-        <div className="min-w-0 flex-1 basis-36">
+        {/* basis: actions too wide to leave the text 144px (112px on a phone, where a dropdown chip sits beside it) wrap under it */}
+        <div className="min-w-0 flex-1 basis-28 md:basis-36">
           <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground">{title}</h2>
           {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
         {/* shrink-0: a w-full control (PillTabs) would otherwise share the line with the title */}
-        {aside && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{aside}</div>}
+        {aside && (
+          <div className={`flex max-w-full shrink-0 flex-wrap items-center gap-2 ${asideFullOnPhone ? "max-md:basis-full" : ""}`}>
+            {aside}
+          </div>
+        )}
       </header>
       <div className={`mt-4 border-t border-white/[0.08] ${flush ? "" : "-mx-4"}`} />
       {stretched ? (
