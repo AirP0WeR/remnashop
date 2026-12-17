@@ -1,4 +1,5 @@
 from typing import Optional
+from uuid import UUID
 
 from app.core.actor import Actor
 from app.core.enums import PromocodeAvailability, PromocodeRewardType
@@ -69,6 +70,7 @@ async def assert_subscription_reward_grantable(
     actor: Actor,
     plan_repository: PlanRepository,
     eligibility: PurchaseEligibility,
+    known_squads: Optional[frozenset[UUID]],
 ) -> PlanDto:
     """Everything a SUBSCRIPTION reward needs beyond the promocode itself, in
     one place so the preview and the real activation can't disagree. Called
@@ -81,7 +83,9 @@ async def assert_subscription_reward_grantable(
     await eligibility.assert_below_cap(actor.id, pending=open_orders)
     plan = await plan_repository.get_by_id(promo.reward_plan_id)
     # a promocode grants a plan, it doesn't bypass the plan's availability
-    if not await eligibility.is_purchasable(plan, actor, has_open_order=open_orders > 0):
+    if not await eligibility.is_purchasable(
+        plan, actor, known_squads=known_squads, has_open_order=open_orders > 0
+    ):
         raise ValidationError(
             f"Plan '{plan.id}' is not available for purchase", code=ErrorCode.PLAN_NOT_AVAILABLE
         )

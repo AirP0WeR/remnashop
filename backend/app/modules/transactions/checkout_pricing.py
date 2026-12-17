@@ -1,6 +1,7 @@
 import hmac
 from decimal import Decimal
 from typing import Optional
+from uuid import UUID
 
 from loguru import logger
 
@@ -66,12 +67,17 @@ class CheckoutPricer:
         self._gateway_repository = gateway_repository
         self._transaction_repository = transaction_repository
 
+    async def known_squads(self) -> Optional[frozenset[UUID]]:
+        return await self._eligibility.known_squads()
+
     async def load_purchasable_plan(
         self,
         user_id: int,
         plan_id: int,
         plan_code: Optional[str],
         renew_subscription_id: Optional[int] = None,
+        *,
+        known_squads: Optional[frozenset[UUID]],
     ) -> tuple[PlanDto, UserDto]:
         plan = await self._plan_repository.get_by_id(plan_id)
         user = await self._user_repository.find_by_id(user_id)
@@ -83,9 +89,9 @@ class CheckoutPricer:
                 await self._eligibility.renewable([plan], user.id, renew_subscription_id)
             )
         else:
-            allowed = await self._eligibility.is_purchasable(plan, user) and link_code_matches(
-                plan, plan_code
-            )
+            allowed = await self._eligibility.is_purchasable(
+                plan, user, known_squads=known_squads
+            ) and link_code_matches(plan, plan_code)
         if not allowed:
             # Same answer as a missing plan: a distinct one would let anyone
             # walk plan ids and learn which hidden plans exist.

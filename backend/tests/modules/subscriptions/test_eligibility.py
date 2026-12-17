@@ -72,10 +72,10 @@ async def test_purchasable_applies_purchase_history(
         _plan("for-existing", PlanAvailability.EXISTING),
     ]
 
-    allowed = await eligibility.purchasable(plans, buyer)
+    allowed = await eligibility.purchasable(plans, buyer, known_squads=None)
 
     assert [plan.public_code for plan in allowed] == ["for-all", "for-existing"]
-    assert await eligibility.purchasable([], buyer) == []
+    assert await eligibility.purchasable([], buyer, known_squads=None) == []
 
 
 async def test_purchasable_hides_a_plan_whose_squad_left_the_panel(
@@ -93,11 +93,11 @@ async def test_purchasable_hides_a_plan_whose_squad_left_the_panel(
     ]
     session = subscription_repository.session
 
-    allowed = await make_eligibility(session, panel_squads=frozenset({kept})).purchasable(
-        plans, buyer
-    )
+    eligibility = make_eligibility(session)
+
+    allowed = await eligibility.purchasable(plans, buyer, known_squads=frozenset({kept}))
     # an unreadable panel hides nothing
-    unchecked = await make_eligibility(session).purchasable(plans, buyer)
+    unchecked = await eligibility.purchasable(plans, buyer, known_squads=None)
 
     assert [plan.public_code for plan in allowed] == ["kept"]
     assert [plan.public_code for plan in unchecked] == ["kept", "gone"]

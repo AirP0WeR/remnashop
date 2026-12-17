@@ -38,7 +38,9 @@ async def pick_trial(
         and plan.sellable_durations()
         and plan.availability != PlanAvailability.LINK
     ]
-    eligible = await eligibility.purchasable(trial_plans, user)
+    # the menu asks on every render: waiting for the panel there stalls a customer
+    # without a trial, and the purchase checks the squads itself
+    eligible = await eligibility.purchasable(trial_plans, user, known_squads=None)
     if not eligible:
         return GetAvailableTrialDto(plan=None, is_trial_available=True)
     # stable sort: within one priority the catalog order decides

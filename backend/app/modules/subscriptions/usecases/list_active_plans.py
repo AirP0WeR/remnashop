@@ -111,6 +111,7 @@ class ListActivePlansUseCase(UseCase[ListActivePlansDto, PlanCatalogDto, UserDto
     async def _execute(self, actor: UserDto, data: Optional[ListActivePlansDto]) -> PlanCatalogDto:
         code = data.plan_code if data is not None else None
         renew_id = data.renew_subscription_id if data is not None else None
+        known_squads = await self._eligibility.known_squads() if renew_id is None else None
         async with self._uow:
             # a plan off sale may still renew
             plans = await (
@@ -134,6 +135,7 @@ class ListActivePlansUseCase(UseCase[ListActivePlansDto, PlanCatalogDto, UserDto
                         if plan.availability != PlanAvailability.LINK and not plan.is_trial
                     ],
                     actor,
+                    known_squads=known_squads,
                 )
             else:
                 purchasable = await self._eligibility.purchasable(
@@ -143,6 +145,7 @@ class ListActivePlansUseCase(UseCase[ListActivePlansDto, PlanCatalogDto, UserDto
                         if hmac.compare_digest(plan.public_code.encode(), code.encode())
                     ],
                     actor,
+                    known_squads=known_squads,
                 )
             rates = await self._pricing_repository.get_rate_table()
             now = datetime_now()
