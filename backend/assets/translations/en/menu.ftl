@@ -134,7 +134,7 @@ btn-menu =
     .referrals-icon = 👥
     .legal = Documents
     .legal-icon = 📄
-    .saved-methods = My cards
+    .saved-methods = Saved payment methods
     .saved-methods-icon = 💳
 
 btn-legal =
@@ -574,7 +574,7 @@ ntf-saved-method =
     .removed = ✅ Card unlinked.
     .gone = ⚠️ This card has already been unlinked.
 msg-saved-methods =
-    <b>💳 My cards</b>
+    <b>💳 Saved payment methods</b>
 
     { $count ->
         [0] You have no saved cards.

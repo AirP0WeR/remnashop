@@ -6,7 +6,7 @@ from app.modules.users import UserDto
 
 
 class HasOwnSavedMethodsUseCase(UseCase[None, bool, UserDto]):
-    """Whether the bot's menu offers "My cards": one query, the menu opens often."""
+    """Whether the bot's menu offers saved payment methods: one query, the menu opens often."""
 
     required_permission = Permission.PUBLIC
 

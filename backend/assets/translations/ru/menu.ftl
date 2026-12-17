@@ -134,7 +134,7 @@ btn-menu =
     .referrals-icon = 👥
     .legal = Документы
     .legal-icon = 📄
-    .saved-methods = Мои карты
+    .saved-methods = Сохранённые способы оплаты
     .saved-methods-icon = 💳
 
 btn-legal =
@@ -582,7 +582,7 @@ ntf-saved-method =
     .removed = ✅ Карта отвязана.
     .gone = ⚠️ Эта карта уже отвязана.
 msg-saved-methods =
-    <b>💳 Мои карты</b>
+    <b>💳 Сохранённые способы оплаты</b>
 
     { $count ->
         [0] Сохранённых карт нет.
