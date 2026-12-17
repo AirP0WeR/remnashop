@@ -283,14 +283,20 @@ async def test_payment_acceptance_counts(
     assert _kinds(await _pending(legal_repository, user, CABINET)) == []
 
 
-async def test_bot_asks_for_the_consent_with_the_other_documents(
+async def test_bot_asks_for_the_consent_after_the_other_documents(
     legal_repository: LegalRepository, session: AsyncSession, user_repository: UserRepository
 ) -> None:
     user = await _customer(user_repository)
-    for kind in (AGREEMENT, POLICY, CONSENT):
-        await _text(legal_repository, session, kind)
+    revisions = [await _text(legal_repository, session, kind) for kind in (AGREEMENT, POLICY)]
+    await _text(legal_repository, session, CONSENT)
 
-    assert _kinds(await _pending(legal_repository, user, BOT)) == [AGREEMENT, POLICY, CONSENT]
+    assert _kinds(await _pending(legal_repository, user, BOT)) == [AGREEMENT, POLICY]
+
+    for revision in revisions:
+        await _accept(legal_repository, session, user, revision, BOT, datetime_now())
+    result = await _pending(legal_repository, user, BOT)
+    assert _kinds(result) == [CONSENT]
+    assert result.is_update is False
 
 
 async def test_cabinet_asks_for_the_consent_without_a_request(
