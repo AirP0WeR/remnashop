@@ -63,3 +63,27 @@ async def test_terms_are_the_figures_alone_without_a_shown_document() -> None:
     )
     rendered = await texts.render(Locale.RU, PurchaseChannel.BOT, _ARGS)
     assert rendered.text == "full 30"
+
+
+async def test_terms_say_the_card_is_saved_even_when_the_shop_rewrote_the_text() -> None:
+    edited = "recurring-terms-summary = short\nrecurring-terms-text = full\n"
+    texts = _texts({Locale.RU: edited}, document="## Rules")
+
+    plain = await texts.render(Locale.RU, PurchaseChannel.BOT, {**_ARGS, "one_tap": "no"})
+    saved = await texts.render(Locale.RU, PurchaseChannel.BOT, {**_ARGS, "one_tap": "yes"})
+
+    assert plain.text == "full\n\n## Rules"
+    figures, line, document = saved.text.replace("\n\n", "\n").split("\n")
+    assert (figures, document) == ("full", "## Rules")
+    assert "сохранится в вашем аккаунте" in line
+
+
+async def test_terms_use_the_shops_own_saved_card_line() -> None:
+    edited = (
+        "recurring-terms-summary = short\nrecurring-terms-text = full\n"
+        "recurring-terms-saved-card = - ours\n"
+    )
+    rendered = await _texts({Locale.RU: edited}).render(
+        Locale.RU, PurchaseChannel.BOT, {**_ARGS, "one_tap": "yes"}
+    )
+    assert rendered.text == "full\n- ours\n\ndocument"

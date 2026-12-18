@@ -64,6 +64,7 @@ async def _run_menu_getter(
     *,
     referral_enabled: bool = True,
     cabinet_auth: Optional[MagicMock] = None,
+    has_saved_methods: bool = False,
 ) -> dict:
     dialog_manager = MagicMock()
     dialog_manager.middleware_data = {
@@ -112,6 +113,7 @@ async def _run_menu_getter(
             system=AsyncMock(return_value=MagicMock(enabled=referral_enabled))
         ),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
+        has_own_saved_methods=AsyncMock(return_value=has_saved_methods),
         i18n=i18n,
         dialog_config_cache=fake_cache,
     )
@@ -132,7 +134,7 @@ async def test_menu_getter_includes_rendered_buttons(
     assert "subscription_text" not in data
     assert data["can_purchase"] is True
     assert data["referral_enabled"] is True
-    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents"}
+    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents", "saved_methods"}
 
 
 async def test_menu_getter_drops_buttons_of_features_that_are_off(
@@ -150,8 +152,24 @@ async def test_menu_getter_drops_buttons_of_features_that_are_off(
         cabinet_auth=MagicMock(telegram_enabled=False, has_browser_sign_in=False),
     )
 
-    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents", "referrals.main"}
+    assert data[UNAVAILABLE_BUTTONS_KEY] == {"legal_documents", "referrals.main", "saved_methods"}
     assert data["cabinet_url"] == ""
+
+
+async def test_menu_getter_offers_my_cards_to_a_customer_with_one(
+    config, banner_repository, subscription_repository, uow, monkeypatch
+) -> None:
+    data = await _run_menu_getter(
+        config, banner_repository, subscription_repository, uow, monkeypatch, has_saved_methods=True
+    )
+
+    assert data["has_saved_methods"] is True
+    assert "saved_methods" not in data[UNAVAILABLE_BUTTONS_KEY]
+    button = next(b for b in catalog.get_window("menu.main").buttons if b.key == "saved_methods")
+    assert (button.action_key, button.visibility_condition) == (
+        "saved_methods",
+        "has_saved_methods",
+    )
 
 
 async def test_menu_getter_passes_name_variable_to_menu_text(
@@ -209,6 +227,7 @@ async def test_menu_getter_passes_name_variable_to_menu_text(
         get_shop_settings=_shop_settings(),
         get_referral_settings=_referral_settings(),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
+        has_own_saved_methods=AsyncMock(return_value=False),
         i18n=i18n,
         dialog_config_cache=fake_cache,
     )

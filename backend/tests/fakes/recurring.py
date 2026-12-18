@@ -12,6 +12,7 @@ from app.modules.recurring_payments.checkout import RecurringCheckoutConsent
 from app.modules.recurring_payments.dto import RecurringTermsTextDto
 from app.modules.recurring_payments.lifecycle import RecurringLifecycle
 from app.modules.recurring_payments.repository import RecurringPaymentRepository
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions.repository import TransactionRepository
 from tests.fakes.dispatch import RecordingDispatch
 
@@ -21,6 +22,7 @@ def make_recurring_lifecycle(session: AsyncSession) -> RecurringLifecycle:
         RecurringPaymentRepository(session),
         TransactionRepository(session),
         OutboxEventPublisher(UnitOfWork(session), RecordingDispatch()),
+        SavedMethodRepository(session),
     )
 
 

@@ -32,7 +32,7 @@ from app.telegram.i18n import format_wait, get_translator
 from app.telegram.notice import answer_notice
 from app.telegram.routers.menu.getters import connect_problem, menu_subscription
 from app.telegram.routers.purchase.handlers import PLAN_CODE_KEY
-from app.telegram.states import MainMenu, Purchase, Subscriptions, TrialCheck
+from app.telegram.states import MainMenu, Purchase, SavedMethods, Subscriptions, TrialCheck
 
 router = Router(name=__name__)
 
@@ -163,3 +163,9 @@ async def on_show_connect_problem(
         reset_in=format_wait(runner, reset) if reset is not None else "none",
     )
     await callback.answer(premium_emoji_glyphs(text), show_alert=True)
+
+
+async def on_saved_methods(
+    callback: CallbackQuery, widget: Keyboard, dialog_manager: DialogManager
+) -> None:
+    await dialog_manager.start(SavedMethods.LIST)

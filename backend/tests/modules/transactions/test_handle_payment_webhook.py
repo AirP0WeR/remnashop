@@ -25,6 +25,7 @@ from app.core.utils.time import datetime_now
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.promocodes.dto import CreatePromocodeDto
 from app.modules.promocodes.repository import PromocodeRepository
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions.dto import CreateTransactionDto, HandleWebhookDto, WebhookRequest
 from app.modules.transactions.events import (
     TransactionCanceledEvent,
@@ -147,6 +148,7 @@ async def _paid_while_order_expires(
         uow,
         purchase_dispatch,
         make_recurring_lifecycle(transaction_repository.session),
+        SavedMethodRepository(transaction_repository.session),
     )
     dto = HandleWebhookDto(
         gateway_type=PaymentGatewayType.YOOKASSA,
@@ -253,6 +255,7 @@ async def test_paid_that_keeps_losing_the_status_race_raises_for_redelivery(
         uow,
         purchase_dispatch,
         make_recurring_lifecycle(transaction_repository.session),
+        SavedMethodRepository(transaction_repository.session),
     )
     dto = HandleWebhookDto(
         gateway_type=PaymentGatewayType.YOOKASSA,
@@ -332,6 +335,7 @@ async def _report(
         uow,
         purchase_dispatch,
         make_recurring_lifecycle(transaction_repository.session),
+        SavedMethodRepository(transaction_repository.session),
     )
     await use_case.system(
         HandleWebhookDto(
@@ -685,6 +689,7 @@ async def test_settling_records_the_method_only_when_none_was_chosen(
         event_publisher=RecordingEventPublisher(),
         uow=uow,
         dispatch=RecordingDispatch(),
+        saved_method_repository=SavedMethodRepository(transaction_repository.session),
     )
 
     assert settled

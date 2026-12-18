@@ -119,6 +119,7 @@ async def test_link_to_an_unavailable_plan_answers_and_opens_the_menu() -> None:
         list_active_plans=list_active_plans,
         list_own_subscriptions=AsyncMock(return_value=[]),
         list_payment_methods=AsyncMock(),
+        list_saved_methods=AsyncMock(return_value=[]),
         quote_checkout=AsyncMock(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),

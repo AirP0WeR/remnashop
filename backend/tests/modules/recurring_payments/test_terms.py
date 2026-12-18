@@ -105,6 +105,9 @@ async def test_terms_leave_out_the_current_payment_when_nothing_is_charged_now()
 
     assert (await build("0")).startswith("- Продление: не более 100 ₽")
     assert (await build("90")).startswith("- Текущая оплата: 90 ₽\n- Продление")
+    # kopecks in full, as the customer is charged
+    assert (await build("134.1")).startswith("- Текущая оплата: 134,10 ₽\n")
+    assert (await build("16915")).startswith("- Текущая оплата: 16\xa0915 ₽\n")
 
 
 async def _card_terms(markup: Decimal):  # type: ignore[no-untyped-def]
@@ -138,3 +141,16 @@ async def test_terms_without_method_markup_read_as_zero() -> None:
     stored.pop("method_markup_percent")
 
     assert RecurringTerms.model_validate(stored).method_markup_percent == 0
+
+
+async def test_terms_name_the_saved_card_only_where_one_tap_is_on() -> None:
+    on = {"payment_mode": "both", "one_tap_enabled": "true"}
+    plain_texts, card_texts = _EchoTexts(), _EchoTexts()
+    plain = await _terms(plain_texts, recurring_policy({"payment_mode": "both"}))
+    with_card = await _terms(card_texts, recurring_policy(on))
+    assert (plain.one_tap, with_card.one_tap) == (False, True)
+    assert plain_texts.calls[0][1]["one_tap"] == "no"
+    assert card_texts.calls[0][1]["one_tap"] == "yes"
+    assert plain.terms_id != with_card.terms_id
+    # a shop without auto-renewal saves no cards
+    assert not recurring_policy({**on, "payment_mode": "single"}).one_tap

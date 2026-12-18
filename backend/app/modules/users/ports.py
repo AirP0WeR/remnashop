@@ -20,6 +20,10 @@ class PasskeyRevoker(Protocol):
     async def delete_all_by_user(self, user_id: int) -> int: ...
 
 
+class SavedMethodEraser(Protocol):
+    async def delete_all_by_user(self, user_id: int) -> int: ...
+
+
 class OAuthIdentityLookup(Protocol):
     async def user_ids_with_identities(
         self, user_ids: list[int], providers: Iterable[OAuthProvider]

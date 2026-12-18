@@ -154,6 +154,11 @@ def yookassa_recurring_prechecked(values: dict[str, Any]) -> bool:
     )
 
 
+def yookassa_one_tap_enabled(values: Mapping[str, Any]) -> bool:
+    # a card is saved only with an auto-renewal consent
+    return yookassa_recurring_enabled(dict(values)) and values.get("one_tap_enabled") == "true"
+
+
 # auto-renewal timings a shop may tune: default, minimum, maximum
 RECURRING_TIMINGS: Final[dict[str, tuple[int, int, int]]] = {
     "recurring_lead_hours": (24, 0, 24),
@@ -218,6 +223,10 @@ class YooKassaSettings(GatewaySettings):
     )
     # the shop's call: the customer still sees the box and may untick it
     recurring_consent_prechecked: bool = Field(
+        False, json_schema_extra={HIDDEN_WHEN_KEY: ["payment_mode", "single"]}
+    )
+    # later purchases may be charged to the saved card without the payment page
+    one_tap_enabled: bool = Field(
         False, json_schema_extra={HIDDEN_WHEN_KEY: ["payment_mode", "single"]}
     )
     recurring_lead_hours: Optional[NumericStr] = _recurring_timing()

@@ -203,8 +203,10 @@ def test_yookassa_recurring_settings_are_hidden_in_single_payment_mode() -> None
         "recurring_max_overdue_hours",
         "recurring_notice_lead_hours",
         "recurring_consent_prechecked",
+        "one_tap_enabled",
     }
     assert fields["recurring_consent_prechecked"].default == "false"
+    assert fields["one_tap_enabled"].default == "false"
     assert fields["payment_mode"].hidden_when is None
 
 

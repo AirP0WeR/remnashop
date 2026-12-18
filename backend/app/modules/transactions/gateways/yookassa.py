@@ -1,3 +1,4 @@
+import re
 import time
 from dataclasses import replace
 from typing import Any, Final, Optional
@@ -11,6 +12,7 @@ from app.core.enums import Currency, PaymentMethodKind, TransactionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, PaymentGatewayError
 from app.modules.gateways import YooKassaSettings
+from app.modules.saved_methods import CardLabelDto
 from app.modules.transactions.dto import PaymentTextDto, TransactionDto, WebhookRequest
 from app.modules.transactions.gateways.base import (
     NOT_PAID,
@@ -58,6 +60,9 @@ _REFUND_EVENT_PREFIX: Final[str] = "refund."
 _REFUND_PENDING_STATUS: Final[str] = "pending"
 # the largest page the API gives; more refunds than that for one payment is no real case
 _REFUND_LIST_LIMIT: Final[int] = 100
+_LAST4: Final[re.Pattern[str]] = re.compile(r"[0-9]{4}")
+_EXPIRY_MONTH: Final[re.Pattern[str]] = re.compile(r"0?[1-9]|1[0-2]")
+_EXPIRY_YEAR: Final[re.Pattern[str]] = re.compile(r"20[0-9]{2}")
 _PAYMENT_SUBJECT: Final[str] = "service"
 _PAYMENT_MODE: Final[str] = "full_payment"
 
@@ -65,7 +70,12 @@ _PAYMENT_MODE: Final[str] = "full_payment"
 def _build_receipt(
     order: TransactionDto, text: PaymentTextDto, settings: YooKassaSettings
 ) -> Optional[dict[str, object]]:
-    vat_code = order.yookassa_receipt_vat_code if order.is_recurring else settings.vat_code
+    # a repeated request must carry the body its key was first sent with
+    vat_code = (
+        order.yookassa_receipt_vat_code
+        if order.is_recurring or order.saved_charge_at is not None
+        else settings.vat_code
+    )
     if not order.customer_email or vat_code is None:
         return None
     item: dict[str, object] = {
@@ -77,6 +87,19 @@ def _build_receipt(
         "payment_mode": _PAYMENT_MODE,
     }
     return {"customer": {"email": order.customer_email}, "items": [item]}
+
+
+def _card_label(card: object) -> Optional[CardLabelDto]:
+    if not isinstance(card, dict):
+        return None
+    last4, month, year = (
+        str(card.get(key) or "") for key in ("last4", "expiry_month", "expiry_year")
+    )
+    return CardLabelDto(
+        last4=last4 if _LAST4.fullmatch(last4) else None,
+        expiry_month=int(month) if _EXPIRY_MONTH.fullmatch(month) else None,
+        expiry_year=int(year) if _EXPIRY_YEAR.fullmatch(year) else None,
+    )
 
 
 def _account_for(settings: YooKassaSettings, *, in_telegram: bool) -> Optional[str]:
@@ -146,6 +169,17 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
             return self.settings.relay_forward_secret is not None
         except PaymentGatewayError:
             return False
+
+    def can_send(self, account: Optional[str]) -> bool:
+        """False when a request to this shop would fail before it leaves."""
+        try:
+            if account == RELAY_ACCOUNT:
+                settings = self.settings
+                return settings.relay_url is not None and settings.relay_ingress_secret is not None
+            self._auth(account)
+        except PaymentGatewayError:
+            return False
+        return True
 
     def _auth(self, account: Optional[str]) -> tuple[str, str]:
         settings = self.settings
@@ -261,13 +295,24 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
         data = await self._post_payment(order, body)
         return PaymentIntent(confirmation_url=None, provider_payment_id=str(data["id"]))
 
-    async def _post_payment(self, order: TransactionDto, body: dict[str, object]) -> dict[str, Any]:
+    async def charge_saved_method(
+        self, order: TransactionDto, text: PaymentTextDto, provider_method_id: str
+    ) -> PaymentIntent:
+        body = self._payment_body(order, text)
+        body["payment_method_id"] = provider_method_id
+        data = await self._post_payment(order, body, timeout=PROVIDER_API_TIMEOUT_S)
+        return PaymentIntent(confirmation_url=None, provider_payment_id=str(data["id"]))
+
+    async def _post_payment(
+        self, order: TransactionDto, body: dict[str, object], timeout: Optional[float] = None
+    ) -> dict[str, Any]:
         data = await self._request(
             "POST",
             "/payments",
             order.gateway_account,
             body=body,
             headers={"Idempotence-Key": order.idempotency_key},
+            timeout=timeout,
         )
         if not isinstance(data, dict) or not isinstance(data.get("id"), str) or not data["id"]:
             raise PaymentGatewayError("YooKassa returned no payment ID")
@@ -414,6 +459,7 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
             reference=str((data.get("metadata") or {}).get("order_ref") or ""),
             provider_payment_id=str(data.get("id") or order.external_payment_id),
             saved_payment_method_id=saved_method,
+            card=_card_label(method.get("card")),
             # the card lives in the shop the order was paid into; None: the main shop
             payment_method_shop_id=(
                 (order.gateway_account or self.settings.shop_id) if saved_method else None

@@ -41,6 +41,7 @@ from app.modules.recurring_payments.policy import (
     recurring_policy,
 )
 from app.modules.recurring_payments.terms import build_recurring_terms
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings.dto import UpdateShopSettingsDto
 from app.modules.subscriptions.tasks import purchase_subscription_task
 from app.modules.subscriptions.usecases import FulfillPurchaseUseCase
@@ -165,8 +166,8 @@ async def test_blocked_customer_is_not_charged(case, user_repository, uow) -> No
 
 async def test_plaintext_tokens_are_not_stored_or_returned(case, session) -> None:
     stored = await session.scalar(
-        text("SELECT payment_method_id FROM recurring_payments WHERE subscription_id = :id"),
-        {"id": case.subscription.id},
+        text("SELECT provider_method_id FROM saved_payment_methods WHERE user_id = :id"),
+        {"id": case.user.id},
     )
     state = await case.get_state(case.user, case.subscription.id)
     assert stored != "method-token"
@@ -551,7 +552,7 @@ async def test_http400_stops_the_debit_whatever_its_wording(case, session, body)
     current = await case.repository.get(case.subscription.id)
     assert current.last_error == "provider_request_rejected" and current.enabled
     # the method stays, so an admin can retry once the shop side is fixed
-    assert current.payment_method_id is not None
+    assert current.saved_method_id is not None
     assert current.bank_retry_at is None and current.first_failure_at is None
     assert len(await notice_types(session)) == 1
     reason = RecurringReason.PROVIDER_REQUEST_REJECTED
@@ -773,6 +774,7 @@ async def test_webhook_before_record_settles_once(
         uow,
         case.dispatch,
         make_recurring_lifecycle(session),
+        SavedMethodRepository(transaction_repository.session),
     )
     seen: list[int] = []
 

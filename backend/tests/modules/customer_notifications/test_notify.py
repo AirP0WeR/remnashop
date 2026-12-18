@@ -58,6 +58,7 @@ from app.modules.users.repository import UserRepository
 from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.recurring import ShippedRecurringTermsTexts, make_recurring_lifecycle
 from tests.modules.customer_notifications.factories import FakeBotSignals, create_order
+from tests.modules.saved_methods.factories import save_card
 from tests.modules.subscriptions.factories import make_plan_snapshot
 from tests.modules.transactions.test_usecases import _seed_subscription
 
@@ -1026,13 +1027,14 @@ async def _subscription_with_mandate(
             channel=PurchaseChannel.BOT,
             telegram_id=user.telegram_id,
         )
+        card = await save_card(fx.orders.session, user.id)
         fx.orders.session.add(
             RecurringPayment(
                 subscription_id=subscription_id,
                 enabled=enabled,
                 last_error=last_error,
                 next_attempt_at=datetime_now(),
-                payment_method_id="method-token",
+                saved_method_id=card.id,
                 shop_id="1000",
                 consent_id=consent_id,
             )

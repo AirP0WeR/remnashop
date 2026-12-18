@@ -35,7 +35,6 @@ from app.telegram.routers.purchase.handlers import (
     on_plan_selected,
     on_purchase_start,
     on_recurring_choice,
-    on_recurring_terms,
     on_renew_instead,
 )
 from app.telegram.states import MainMenu, Purchase
@@ -169,13 +168,6 @@ confirm = Window(
         id="recurring_choice",
         item_id_getter=lambda item: item["id"],
         items="recurring_choices",
-    ),
-    Button(
-        Format("{recurring_terms_text}"),
-        style=LabelIcon("recurring_terms_text"),
-        id="recurring_terms",
-        on_click=on_recurring_terms,
-        when="recurring_terms",
     ),
     Button(
         Format("{back_text}"), style=LabelIcon("back_text"), id="back", on_click=on_confirm_back

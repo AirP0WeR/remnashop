@@ -10,6 +10,7 @@ from app.modules.recurring_payments import (
 
 _SUMMARY_KEY: Final[str] = "recurring-terms-summary"
 _TEXT_KEY: Final[str] = "recurring-terms-text"
+_SAVED_CARD_KEY: Final[str] = "recurring-terms-saved-card"
 _SHIPPED_LOCALES: Final[tuple[Locale, ...]] = (Locale.RU, Locale.EN)
 
 _SHIPPED: Final[dict[str, NotificationRenderer]] = {}
@@ -34,6 +35,15 @@ class RecurringTermsTextRenderer:
         if not (rendered.summary and rendered.text):
             # a customer never consents to an empty text, even with the keys deleted
             rendered = self._render(self._shipped(), locale, args)
+        if args.get("one_tap") == "yes":
+            # its own key: a shop that rewrote the figures still names the saved card
+            line = (
+                renderer.render_message(locale, _SAVED_CARD_KEY, args).strip()
+                or self._shipped().render_message(locale, _SAVED_CARD_KEY, args).strip()
+            )
+            rendered = RecurringTermsTextDto(
+                summary=rendered.summary, text=f"{rendered.text}\n{line}"
+            )
         # the purchase's figures, then the shop's terms document where it shows one
         document = await self._legal_document_texts.body(
             LegalDocumentKind.RECURRING_TERMS, channel, locale

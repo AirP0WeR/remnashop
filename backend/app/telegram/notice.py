@@ -9,6 +9,8 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message, Telegram
 from app.core.utils.telegram_text import plain_to_html, premium_emoji_glyphs
 
 _NOTICE_TTL_S: Final[int] = 5
+# money, or a longer text asking for a step: long enough to read before it goes
+_IMPORTANT_NOTICE_TTL_S: Final[int] = 10
 # keeps the deletion tasks referenced until they finish
 _deletions: Final[set[asyncio.Task[Any]]] = set()
 
@@ -41,6 +43,7 @@ async def answer_notice(
     text: str,
     *,
     keep: bool = False,
+    important: bool = False,
     reply_markup: Optional[InlineKeyboardMarkup] = None,
 ) -> None:
     # a restart within the TTL leaves the message in the chat
@@ -61,4 +64,4 @@ async def answer_notice(
         return
     if keep:
         return
-    delete_later(sent, _NOTICE_TTL_S)
+    delete_later(sent, _IMPORTANT_NOTICE_TTL_S if important else _NOTICE_TTL_S)

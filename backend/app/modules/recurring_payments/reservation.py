@@ -179,6 +179,7 @@ class RecurringReservation:
                     gateway_account=current.shop_id,
                     recurring_consent_id=current.consent_id,
                     is_recurring=True,
+                    saved_method_id=current.saved_method_id,
                     yookassa_receipt_vat_code=int(vat_code) if vat_code is not None else None,
                 )
             )
@@ -207,7 +208,7 @@ class RecurringReservation:
         self, mandate: RecurringPaymentDto, customer_email: Optional[str]
     ) -> Optional[YooKassaGateway]:
         gateway = await self._poller.gateway()
-        if not gateway.takes_payments_into(mandate.shop_id) or not mandate.payment_method_id:
+        if not gateway.takes_payments_into(mandate.shop_id) or not mandate.saved_method_id:
             await self._lifecycle.pause(mandate.subscription_id, RecurringReason.SHOP_CHANGED)
             return None
         if gateway.settings.vat_code is not None and not customer_email:

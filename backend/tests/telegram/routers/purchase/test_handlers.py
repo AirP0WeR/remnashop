@@ -28,6 +28,7 @@ from app.core.exceptions import (
     PermissionDeniedError,
     ValidationError,
 )
+from app.core.utils.money import format_amount
 from app.modules.dialogs import catalog
 from app.modules.subscriptions import (
     CatalogDurationDto,
@@ -40,7 +41,6 @@ from app.modules.transactions import CreateCheckoutDto, PaymentMethodDto
 from app.modules.transactions.dto import CheckoutResultDto
 from app.telegram.dialogs import state_pool
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
-from app.telegram.i18n import format_price
 from app.telegram.routers.purchase.catalog import register_purchase_catalog
 from app.telegram.routers.purchase.handlers import (
     CUSTOMER_EMAIL_KEY,
@@ -115,6 +115,8 @@ def _quote(final: str = "199", base: str = "199", credit: str = "0") -> AsyncMoc
             method_change_credit=Decimal(credit),
             method_markup_percent=Decimal(0),
             min_amount_raise=Decimal(0),
+            plan_discount_percent=0,
+            discount_percent=0,
         )
     )
 
@@ -175,6 +177,7 @@ async def test_renew_without_a_plan_to_renew_into_opens_the_plan_change(
         list_active_plans=list_active_plans,
         list_own_subscriptions=AsyncMock(return_value=[_target(0)]),
         list_payment_methods=AsyncMock(),
+        list_saved_methods=AsyncMock(return_value=[]),
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
@@ -242,10 +245,15 @@ def test_price_label_uses_the_anchor_currency() -> None:
 
 @pytest.mark.parametrize(
     ("price", "expected"),
-    [(Decimal("199"), "199"), (Decimal("199.00"), "199"), (Decimal("2.5"), "2.50")],
+    [
+        (Decimal("199"), "199"),
+        (Decimal("199.00"), "199"),
+        (Decimal("2.5"), "2,50"),
+        (Decimal("1259.1"), "1\xa0259,10"),
+    ],
 )
-def test_format_price_drops_only_zero_cents(price: Decimal, expected: str) -> None:
-    assert format_price(price) == expected
+def test_prices_read_as_the_cabinet_writes_them(price: Decimal, expected: str) -> None:
+    assert format_amount(price, Locale.RU) == expected
 
 
 async def test_start_failure_answers_the_callback_and_closes() -> None:
@@ -261,6 +269,7 @@ async def test_start_failure_answers_the_callback_and_closes() -> None:
         ),
         list_own_subscriptions=AsyncMock(return_value=[]),
         list_payment_methods=AsyncMock(),
+        list_saved_methods=AsyncMock(return_value=[]),
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
@@ -288,6 +297,7 @@ async def test_start_with_payments_off_joins_the_waitlist_and_closes(
         list_active_plans=list_active_plans,
         list_own_subscriptions=AsyncMock(),
         list_payment_methods=AsyncMock(),
+        list_saved_methods=AsyncMock(return_value=[]),
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(payments_enabled=False),
         join_payment_waitlist=join,
@@ -295,7 +305,7 @@ async def test_start_with_payments_off_joins_the_waitlist_and_closes(
     )
 
     join.assert_awaited_once_with(manager.middleware_data[USER_KEY])
-    notice.assert_awaited_once_with(manager.event, "ntf-access.payments-disabled")
+    notice.assert_awaited_once_with(manager.event, "ntf-access.payments-disabled", important=True)
     manager.done.assert_awaited_once()
     list_active_plans.assert_not_awaited()
 
@@ -330,6 +340,7 @@ async def _start_new(owned: list, closed: frozenset[int] = frozenset()) -> Async
         list_active_plans=list_active_plans,
         list_own_subscriptions=AsyncMock(return_value=owned),
         list_payment_methods=AsyncMock(),
+        list_saved_methods=AsyncMock(return_value=[]),
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
@@ -810,6 +821,7 @@ async def _retry_start(manager: AsyncMock, methods: list[PaymentMethodDto], plan
         ),
         list_own_subscriptions=AsyncMock(return_value=[]),
         list_payment_methods=AsyncMock(return_value=methods),
+        list_saved_methods=AsyncMock(return_value=[]),
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),

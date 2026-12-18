@@ -2,7 +2,6 @@ import html
 import math
 from contextvars import ContextVar
 from datetime import datetime, tzinfo
-from decimal import Decimal
 from typing import Final, Optional
 
 from fluent_compiler.bundle import FluentBundle
@@ -79,10 +78,6 @@ def format_datetime(value: Optional[datetime]) -> str:
 
 def format_date(value: Optional[datetime]) -> str:
     return value.astimezone(_shop_zone.get()).strftime(DATE_FORMAT) if value else "—"
-
-
-def format_price(price: Decimal) -> str:
-    return f"{price:.2f}".removesuffix(".00")
 
 
 def format_expiry(runner: TranslatorRunner, value: datetime, *, with_time: bool = False) -> str:

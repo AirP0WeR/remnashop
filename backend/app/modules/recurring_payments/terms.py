@@ -2,10 +2,9 @@ from decimal import Decimal
 from hashlib import sha256
 from typing import Final, Optional
 
-from babel.numbers import format_decimal
-
 from app.core.constants import ZERO_AMOUNT
 from app.core.enums import Currency, Locale, PurchaseChannel, PurchaseType
+from app.core.utils.money import format_amount
 from app.modules.pricing import CurrencyRateDto, apply_markup
 from app.modules.recurring_payments.dto import RecurringTerms
 from app.modules.recurring_payments.policy import (
@@ -61,11 +60,11 @@ async def build_recurring_terms(
         locale,
         channel,
         {
-            # grouped as the locale writes numbers: "16 915", "16,915"
-            "initial": format_decimal(initial, locale=locale.value),
+            # grouped as the locale writes numbers: "16 915", "134,10"
+            "initial": format_amount(initial, locale),
             # a renewal switched on later charges nothing now: its line is left out
             "has_initial": "yes" if initial > 0 else "no",
-            "amount": format_decimal(amount, locale=locale.value),
+            "amount": format_amount(amount, locale),
             "currency": currency.value,
             "currency_symbol": currency.symbol,
             "days": duration_days,
@@ -79,6 +78,7 @@ async def build_recurring_terms(
             "retry_minutes": policy.retry_minutes,
             "overdue_hours": policy.max_overdue_hours,
             "retention_days": METHOD_RETENTION_DAYS,
+            "one_tap": "yes" if policy.one_tap else "no",
         },
     )
     terms = RecurringTerms(
@@ -94,6 +94,7 @@ async def build_recurring_terms(
         duration_days=duration_days,
         method_markup_percent=method_markup_percent,
         gateway_min_amount=gateway_min_amount,
+        one_tap=policy.one_tap,
         lead_minutes=lead_minutes,
         retry_minutes=policy.retry_minutes,
         max_overdue_hours=policy.max_overdue_hours,

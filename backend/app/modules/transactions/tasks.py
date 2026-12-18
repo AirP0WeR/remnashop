@@ -20,10 +20,12 @@ from app.modules.transactions.usecases import (
     NotifyPaymentWaitlistUseCase,
     PruneExpiredTransactionsUseCase,
     ReconcilePaidTransactionsUseCase,
+    SettleSavedChargesUseCase,
 )
 
 _RECONCILE_LOCK_TTL_S: Final[int] = 14 * 60
 _PRUNE_LOCK_TTL_S: Final[int] = 9 * 60
+_SAVED_CHARGES_LOCK_TTL_S: Final[int] = 10 * 60
 
 
 @broker.task(schedule=[{"cron": "*/10 * * * *"}])
@@ -55,6 +57,21 @@ async def reconcile_paid_transactions_task(
             logger.debug("reconcile_paid_transactions_task already running, skipping this tick")
             return
         await use_case.system(ReconcilePaidTransactionsDto())
+
+
+@broker.task(schedule=[{"cron": "*/1 * * * *"}])
+@inject(patch_module=True)
+async def settle_saved_charges_task(
+    use_case: FromDishka[SettleSavedChargesUseCase],
+    redis: FromDishka[Redis],
+) -> None:
+    async with cron_lock(
+        redis, "settle_saved_charges", ttl_seconds=_SAVED_CHARGES_LOCK_TTL_S
+    ) as acquired:
+        if not acquired:
+            logger.debug("settle_saved_charges_task already running, skipping this tick")
+            return
+        await use_case.system()
 
 
 @broker.task(retry_on_error=True, max_retries=3)

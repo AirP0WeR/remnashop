@@ -37,12 +37,14 @@ from app.modules.subscriptions.usecases.change_subscription_plan import (
 )
 from tests.fakes.recurring import ShippedRecurringTermsTexts, fulfil
 from tests.fakes.remnawave import _user_payload
+from tests.fakes.saved_cards import token_of
 from tests.modules.recurring_payments.harness import (
     new_subscription,
     notice_types,
     paid_order_with_consent,
     tick_again,
 )
+from tests.modules.saved_methods.factories import save_card
 from tests.modules.transactions.test_handle_payment_webhook import (
     _order,
     _refunded,
@@ -195,7 +197,11 @@ async def test_plan_change_preserves_the_actual_withdrawal_time(
     if withdraw_after_consent:
         assert changed.disabled_at == old.disabled_at
     else:
-        assert changed.payment_method_id == "new-method"
+        assert (
+            changed.saved_method_id
+            == (await transaction_repository.get_by_id(order.id)).saved_method_id
+        )
+        assert changed.saved_method_id is not None
         assert changed.consent_id == order.recurring_consent_id
 
 
@@ -228,11 +234,11 @@ async def test_manual_renewal_mandate_decision_table(
         await fulfil(transaction_repository.session, order.id, case.subscription.id)
     after = await case.repository.get(case.subscription.id)
     if consent and saved:
-        assert after.enabled and after.payment_method_id == "new-method"
+        assert after.enabled and await token_of(case) == "new-method"
         assert after.consent_id == order.recurring_consent_id
     else:
         assert after.enabled == before.enabled
-        assert after.payment_method_id == before.payment_method_id
+        assert after.saved_method_id == before.saved_method_id
         assert after.consent_id == before.consent_id
         assert after.customer_disabled == before.customer_disabled
     if consent and saved and before.consent_id:
@@ -319,7 +325,7 @@ async def test_first_enrollment_without_saved_method_is_reported(
             update(RecurringPayment)
             .where(RecurringPayment.subscription_id == case.subscription.id)
             .values(
-                source_transaction_id=None, consent_id=None, payment_method_id=None, enabled=False
+                source_transaction_id=None, consent_id=None, saved_method_id=None, enabled=False
             )
         )
     order = await paid_order_with_consent(
@@ -367,12 +373,13 @@ async def _mandate(session, uow, subscription_repository, order) -> tuple[int, i
             .where(Transaction.id == order.id)
             .values(target_subscription_id=subscription_id, is_recurring=True)
         )
+        card = await save_card(session, order.user_id)
         session.add(
             RecurringPayment(
                 subscription_id=subscription_id,
                 enabled=True,
                 consent_id=consent_id,
-                payment_method_id="pm-saved",
+                saved_method_id=card.id,
                 source_transaction_id=order.id,
                 next_attempt_at=datetime_now(),
             )

@@ -50,6 +50,7 @@ from app.modules.transactions.dto import (
 )
 from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.recurring import ShippedRecurringTermsTexts, fulfil
+from tests.fakes.saved_cards import remember_card
 
 
 class FakeYooKassa:
@@ -58,6 +59,7 @@ class FakeYooKassa:
         self.keys: dict[str, str] = {}
         self.references: dict[str, str] = {}
         self.status = "succeeded"
+        self.amount = "500.00"
         self.lose_response = False
         self.reject = False
         self.reject_code = 400
@@ -91,9 +93,14 @@ class FakeYooKassa:
                 "id": payment_id,
                 "status": self.status,
                 "paid": self.status == "succeeded",
-                "amount": {"value": "500.00", "currency": "RUB"},
+                "amount": {"value": self.amount, "currency": "RUB"},
                 "metadata": {"order_ref": self.references[payment_id]},
-                "payment_method": {"id": "method-token", "saved": True},
+                "payment_method": {
+                    "id": "method-token",
+                    "type": "bank_card",
+                    "saved": True,
+                    "card": {"last4": "4444", "expiry_month": "08", "expiry_year": "2028"},
+                },
                 "cancellation_details": {"reason": self.cancellation_reason},
             },
         )
@@ -249,7 +256,7 @@ async def manual_renewal(case, transaction_repository, session, uow, *, consent=
         )
         order = await transaction_repository.create(CreateTransactionDto(**values))
         await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
-        await transaction_repository.remember_payment_method(order.id, "fresh-method", "1000")
+        await remember_card(transaction_repository, order.id, "fresh-method")
         await session.execute(
             update(Subscription)
             .where(Subscription.id == case.subscription.id)
@@ -268,6 +275,7 @@ async def paid_order_with_consent(
     consent=True,
     saved=True,
     plan=None,
+    one_tap=False,
 ):
     snapshot = plan or case.source.plan_snapshot
     consent_id = None
@@ -276,7 +284,9 @@ async def paid_order_with_consent(
             consent_id = await case.repository.record_consent(
                 await build_recurring_terms(
                     texts=ShippedRecurringTermsTexts(),
-                    policy=recurring_policy({}),
+                    policy=recurring_policy(
+                        {"payment_mode": "both", "one_tap_enabled": str(one_tap).lower()}
+                    ),
                     user_id=case.user.id,
                     plan_id=snapshot.plan_id,
                     target_subscription_id=case.subscription.id,
@@ -305,7 +315,7 @@ async def paid_order_with_consent(
         order = await transaction_repository.create(CreateTransactionDto(**values))
         await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
         if saved:
-            await transaction_repository.remember_payment_method(order.id, "new-method", "1000")
+            await remember_card(transaction_repository, order.id, "new-method")
     return order
 
 
