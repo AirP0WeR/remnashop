@@ -101,6 +101,10 @@ _ERROR_KEYS: Final[dict[ErrorCode, str]] = {
 }
 _IMPORTANT_REFUSALS: Final[frozenset[ErrorCode]] = frozenset(
     {
+        ErrorCode.PAYMENTS_DISABLED,
+        ErrorCode.RECURRING_TERMS_CHANGED,
+        ErrorCode.RECURRING_CONSENT_REQUIRED,
+        ErrorCode.RECURRING_PAYMENT_IN_PROGRESS,
         ErrorCode.SAVED_METHOD_DECLINED,
         ErrorCode.SAVED_METHOD_NOT_AVAILABLE,
         ErrorCode.SAVED_CHARGE_IN_PROGRESS,
@@ -322,7 +326,7 @@ async def on_recurring_terms(
     runner = get_translator(i18n, user)
     terms = dialog_manager.dialog_data.get(RECURRING_TERMS_KEY)
     if not terms:
-        await answer_notice(callback, runner.get("ntf-recurring.unavailable"))
+        await answer_notice(callback, runner.get("ntf-recurring.unavailable"), important=True)
         return
     await send_recurring_terms(
         callback, redis, user, runner, list_visible_legal_documents, terms["text"]
@@ -516,7 +520,7 @@ async def on_purchase_start(
     if not (await get_access_settings.system()).payments_enabled:
         await join_payment_waitlist(user)
         text = get_translator(i18n, user).get("ntf-access.payments-disabled")
-        await answer_notice(manager.event, text)
+        await answer_notice(manager.event, text, important=True)
         await _leave_purchase(manager, nothing_below=by_link or retry)
         return
     subscriptions = await list_own_subscriptions(user)
@@ -729,7 +733,7 @@ async def on_confirm(
         and not data.get(RECURRING_ACCEPTED_KEY)
         and selected_price(data) > 0
     ):
-        await answer_notice(callback, runner.get("ntf-recurring.consent-required"))
+        await answer_notice(callback, runner.get("ntf-recurring.consent-required"), important=True)
         return
     try:
         result = await create_checkout(user, checkout_data(dialog_manager))

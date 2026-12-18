@@ -9,7 +9,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message, Telegram
 from app.core.utils.telegram_text import plain_to_html, premium_emoji_glyphs
 
 _NOTICE_TTL_S: Final[int] = 5
-# a refusal about money: long enough to read before it goes
+# money, or a longer text asking for a step: long enough to read before it goes
 _IMPORTANT_NOTICE_TTL_S: Final[int] = 10
 # keeps the deletion tasks referenced until they finish
 _deletions: Final[set[asyncio.Task[Any]]] = set()

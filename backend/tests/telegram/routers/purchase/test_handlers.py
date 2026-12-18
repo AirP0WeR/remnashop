@@ -298,7 +298,7 @@ async def test_start_with_payments_off_joins_the_waitlist_and_closes(
     )
 
     join.assert_awaited_once_with(manager.middleware_data[USER_KEY])
-    notice.assert_awaited_once_with(manager.event, "ntf-access.payments-disabled")
+    notice.assert_awaited_once_with(manager.event, "ntf-access.payments-disabled", important=True)
     manager.done.assert_awaited_once()
     list_active_plans.assert_not_awaited()
 
