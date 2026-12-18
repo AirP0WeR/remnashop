@@ -4677,7 +4677,6 @@
       "commentPlaceholder": "Клиент увидит этот текст",
       "submit": "Приостановить",
       "error": "Не удалось приостановить подписку.",
-      "commentLabel": "Комментарий к паузе",
       "torrents_one": "Торрент-репортов за 7 дней: {{count}}",
       "torrents_few": "Торрент-репортов за 7 дней: {{count}}",
       "torrents_many": "Торрент-репортов за 7 дней: {{count}}",
@@ -4784,12 +4783,14 @@
       "neverConnectedHint": "{{percent}} от платных"
     },
     "switchOff": {
-      "label": "Выключение",
-      "pausedUntil": "Пауза до {{date}} — {{reason}}",
-      "pausedIndefinitely": "Пауза до снятия — {{reason}}",
-      "EXPIRY": "Выключена: истёк срок",
-      "CHANNEL": "Выключена: вышел из канала",
-      "BLACKLIST": "Выключена: чёрный список",
+      "title": "Выключение",
+      "pause": "Пауза",
+      "until": "до {{date}}",
+      "untilLifted": "до снятия",
+      "placedAt": "Поставлена",
+      "EXPIRY": "Истёк срок",
+      "CHANNEL": "Вышел из канала",
+      "BLACKLIST": "Чёрный список",
       "PANEL": "Выключена в панели"
     }
   },

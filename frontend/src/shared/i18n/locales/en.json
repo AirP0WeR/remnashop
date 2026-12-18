@@ -4551,7 +4551,6 @@
       "commentPlaceholder": "Shown to the customer",
       "submit": "Pause",
       "error": "Failed to pause the subscription.",
-      "commentLabel": "Pause comment",
       "torrents_one": "Torrent reports in 7 days: {{count}}",
       "torrents_other": "Torrent reports in 7 days: {{count}}",
       "reasons": {
@@ -4650,12 +4649,14 @@
       "neverConnectedHint": "{{percent}} of paid"
     },
     "switchOff": {
-      "label": "Switched off",
-      "pausedUntil": "Paused until {{date}} — {{reason}}",
-      "pausedIndefinitely": "Paused until lifted — {{reason}}",
-      "EXPIRY": "Off: expired",
-      "CHANNEL": "Off: left the channel",
-      "BLACKLIST": "Off: blacklisted",
+      "title": "Switched off",
+      "pause": "Pause",
+      "until": "until {{date}}",
+      "untilLifted": "until lifted",
+      "placedAt": "Placed",
+      "EXPIRY": "Expired",
+      "CHANNEL": "Left the channel",
+      "BLACKLIST": "Blacklisted",
       "PANEL": "Off in the panel"
     }
   },

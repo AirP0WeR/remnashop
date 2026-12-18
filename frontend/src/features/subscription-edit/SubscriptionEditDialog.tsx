@@ -18,9 +18,7 @@ import {
   Package,
   PackagePlus,
   Pencil,
-  Pause,
   Plug,
-  PowerOff,
   RefreshCw,
   Replace,
   Server,
@@ -31,7 +29,7 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { Fragment, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -61,6 +59,7 @@ import { SubscriptionDevicesTab } from "@features/subscription-edit/Subscription
 import { ChangePlanDialog } from "@features/subscription-edit/ChangePlanDialog";
 import { SubscriptionPlanTab } from "@features/subscription-edit/SubscriptionPlanTab";
 import { SubscriptionField } from "@features/subscription-edit/SubscriptionField";
+import { SwitchOffCard } from "@features/subscription-edit/SwitchOffCard";
 import { useSquadName } from "@features/subscription-edit/use-squad-name";
 import { useSubscriptionActions } from "@features/subscription-edit/use-subscription-actions";
 import { getErrorMessage } from "@shared/api/http";
@@ -364,6 +363,7 @@ function SubscriptionParamsView({ subscription }: { subscription: SubscriptionLi
   return (
     <div className="flex flex-col gap-3">
       <SubscriptionCard subscription={subscription} used={panel?.used_traffic ?? null} />
+      <SwitchOffCard subscription={subscription} />
       <DialogCard title={t("subscriptions.details.subscription")} icon={Layers}>
         <SubscriptionField
           icon={Wallet}
@@ -380,21 +380,6 @@ function SubscriptionParamsView({ subscription }: { subscription: SubscriptionLi
           }
           mono={!isUnlimitedExpiry(subscription.expire_at)}
         />
-        {subscription.switch_offs.map((off) => {
-          const reason = off.reason ? t(`subscriptions.hold.reasons.${off.reason}`) : "";
-          const line =
-            off.source === "ADMIN"
-              ? off.until
-                ? t("subscriptions.switchOff.pausedUntil", { date: dateTime(off.until), reason })
-                : t("subscriptions.switchOff.pausedIndefinitely", { reason })
-              : t(`subscriptions.switchOff.${off.source}`);
-          return (
-            <Fragment key={off.source}>
-              <SubscriptionField icon={off.source === "ADMIN" ? Pause : PowerOff} label={t("subscriptions.switchOff.label")} value={line} />
-              {off.comment && <SubscriptionField icon={Pause} label={t("subscriptions.hold.commentLabel")} value={off.comment} />}
-            </Fragment>
-          );
-        })}
         <SubscriptionField
           icon={CalendarDays}
           label={t("subscriptions.details.createdAt")}
