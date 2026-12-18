@@ -945,7 +945,7 @@
       "UsersBulkUnblockedEvent": "Пользователи разблокированы массово",
       "TransactionRefundedEvent": "Транзакция возвращена",
       "PaidOrderNotFulfilledEvent": "Оплаченный заказ не выдан",
-      "SavedChargeUnknownEvent": "Исход списания с карты неизвестен",
+      "SavedChargeUnknownEvent": "Списание с карты не подтверждено",
       "SavedMethodRemovedEvent": "Сохранённая карта отвязана",
       "PanelSyncStartedEvent": "Синхронизация с панелью запущена",
       "PanelSyncCompletedEvent": "Синхронизация с панелью завершена",

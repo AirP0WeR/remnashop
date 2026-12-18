@@ -869,7 +869,7 @@
       "UsersBulkUnblockedEvent": "Users bulk unblocked",
       "TransactionRefundedEvent": "Transaction refunded",
       "PaidOrderNotFulfilledEvent": "Paid order not issued",
-      "SavedChargeUnknownEvent": "Saved card charge outcome unknown",
+      "SavedChargeUnknownEvent": "Saved card charge unconfirmed",
       "SavedMethodRemovedEvent": "Saved card unlinked",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
