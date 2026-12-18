@@ -185,10 +185,17 @@ class SwitchOffService:
             unchanged = [off for off in locked.switch_offs if off in seen]
             if seen and not unchanged:
                 if not locked.is_switched_off:
-                    # lifted by someone else meanwhile: the panel is on, as it should be
-                    return await self._lifecycle_service.sync_status(
+                    # lifted meanwhile: the panel is on, as it should be
+                    synced = await self._lifecycle_service.sync_status(
                         subscription_id, panel_status, lifted_by=lifted_by
                     )
+                    # by the webhook of our own switch-on, which records no lift of its own
+                    echoed = await self._subscription_repository.claim_panel_lifts(
+                        [off.id for off in seen], lifted_by=lifted_by
+                    )
+                    if echoed and on_lifted is not None:
+                        await on_lifted(synced)
+                    return synced
                 # every reason it came for was put again: nothing lifted
                 lifted = locked
             else:

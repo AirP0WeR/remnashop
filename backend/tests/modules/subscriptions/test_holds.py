@@ -828,6 +828,43 @@ async def test_double_lift_racing_through_the_panel_keeps_it_on(
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "lift"]
 
 
+async def test_lift_records_itself_when_its_own_echo_lifted_first(
+    holds: _Holds,
+    uow: UnitOfWork,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_136)
+    await holds.place(OWNER, _hold(target.id))
+    enable_user = remnawave_sdk.users.enable_user
+
+    async def echo_synced_first(*args: Any) -> Any:
+        enabled = await enable_user(*args)
+        # the user.enabled webhook beats the lift's second transaction
+        async with uow:
+            await holds.lifecycle.sync_status(target.id, SubscriptionStatus.ACTIVE)
+        return enabled
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", echo_synced_first)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert lifted.status is SubscriptionStatus.ACTIVE
+    events = await _hold_events(session, target.id)
+    assert [e["action"] for e in events] == ["add", "lift"]
+    assert (events[1]["lifted_by"], events[1]["restored"]) == ("ADMIN", True)
+    lifted_by = await session.scalars(
+        select(SubscriptionSwitchOff.lifted_by).where(
+            SubscriptionSwitchOff.subscription_id == target.id
+        )
+    )
+    assert lifted_by.all() == ["ADMIN"]
+
+
 async def test_timer_leaves_a_hold_extended_before_the_lock(
     holds: _Holds,
     session: AsyncSession,

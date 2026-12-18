@@ -642,6 +642,19 @@ class SubscriptionRepository:
             off.lifted_by = lifted_by.value
         return await self._flushed_dto(row)
 
+    async def claim_panel_lifts(self, ids: list[int], *, lifted_by: SwitchOffLiftedBy) -> bool:
+        """Relabels those of `ids` the panel's webhook lifted; whether any was."""
+        result = await self.session.execute(
+            update(SubscriptionSwitchOff)
+            .where(
+                in_ids(SubscriptionSwitchOff.id, ids),
+                SubscriptionSwitchOff.lifted_by == SwitchOffLiftedBy.PANEL.value,
+            )
+            .values(lifted_by=lifted_by.value)
+            .returning(SubscriptionSwitchOff.id)
+        )
+        return bool(result.scalars().all())
+
     async def list_due_admin_holds(self, now: datetime, limit: int) -> list[SubscriptionDto]:
         until = (
             select(SubscriptionSwitchOff.until)
