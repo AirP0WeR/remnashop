@@ -153,7 +153,7 @@ function DashboardShell({ onLogout, isLeaving, onLeft }: DashboardShellProps) {
         {/* a dialog's backdrop dims only the padding box, so the border dims along with it */}
         <motion.div
           data-dashboard-panel
-          className="flex min-h-0 flex-1 flex-col overflow-hidden md:my-3 md:mr-3 md:rounded-[32px] md:border md:border-glass-border md:transition-[border-color] md:duration-150 md:has-[[data-dialog]]:border-white/[0.04] md:bg-surface/50 md:shadow-2xl md:backdrop-blur-[28px] md:backdrop-saturate-150"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden md:my-3 md:mr-3 md:rounded-[32px] md:border md:border-glass-border md:transition-[border-color] md:duration-150 md:has-[[data-dialog]]:border-tint/[0.04] md:bg-surface/50 md:shadow-2xl md:backdrop-blur-[28px] md:backdrop-saturate-150"
           initial={isIntro ? { opacity: 0, y: 14 } : false}
           animate={isLeaving ? { opacity: 0, y: 14 } : { opacity: 1, y: 0 }}
           transition={isLeaving ? { duration: 0.25, ease: "easeIn" } : { delay: 0.1, duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}

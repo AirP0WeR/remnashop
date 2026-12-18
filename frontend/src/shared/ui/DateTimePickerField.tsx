@@ -14,7 +14,7 @@ import { PortalPopover } from "@shared/ui/PortalPopover";
 const POPOVER_MAX_HEIGHT = 380;
 
 const SURFACE_CLASS = {
-  glass: "border border-glass-border bg-white/[0.03] backdrop-blur-md transition-colors hover:bg-white/[0.06] font-medium",
+  glass: "border border-glass-border bg-tint/[0.03] backdrop-blur-md transition-colors hover:bg-tint/[0.06] font-medium",
   well: "glass-well ring-inset focus:ring-1 focus:ring-primary",
 } as const;
 
@@ -115,7 +115,7 @@ export function DateTimePickerField({
         className="flex w-64 flex-col gap-3 p-3"
       >
         <MonthCalendar value={date} onPick={(picked) => onChange(`${picked}T${time || nextHour()}`)} />
-        <label className="flex items-center gap-2 border-t border-white/[0.08] pt-3">
+        <label className="flex items-center gap-2 border-t border-tint/[0.08] pt-3">
           <Clock className="size-3.5 text-muted-foreground" />
           <span className="flex-1 text-sm text-muted-foreground">{t("common.time")}</span>
           {/* plain text, not type="time": no browser picker of its own */}

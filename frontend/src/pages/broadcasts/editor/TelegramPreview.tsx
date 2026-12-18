@@ -60,7 +60,7 @@ export function TelegramPreview({ form, locale, mediaType, mediaName, promocodeC
       <div className={`${GLASS_PLATE_CLASS} p-2.5`}>
         <div className="flex flex-col gap-1.5">
           {mediaType && (
-            <div className="flex aspect-video w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-white/[0.12] bg-white/[0.02] text-xs text-muted-foreground">
+            <div className="flex aspect-video w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-tint/[0.12] bg-tint/[0.02] text-xs text-muted-foreground">
               <Image className="size-5" />
               {[t(`broadcasts.media.${mediaType}`), mediaName].filter(Boolean).join(" · ")}
             </div>
@@ -75,12 +75,12 @@ export function TelegramPreview({ form, locale, mediaType, mediaName, promocodeC
         </div>
         {buttons.length > 0 && (
           <>
-            <div className="my-2.5 h-px bg-white/[0.08]" />
+            <div className="my-2.5 h-px bg-tint/[0.08]" />
             <div className="flex flex-col gap-1.5">
               {buttons.map((label, index) => (
                 <span
                   key={index}
-                  className="truncate rounded-lg border border-white/[0.12] px-3 py-2 text-center text-sm text-foreground"
+                  className="truncate rounded-lg border border-tint/[0.12] px-3 py-2 text-center text-sm text-foreground"
                 >
                   {form.buttons[index].icon_custom_emoji_id && (
                     <>
@@ -97,7 +97,7 @@ export function TelegramPreview({ form, locale, mediaType, mediaName, promocodeC
       )}
       {onTest && (
         // the test send under a line across the card, apart from the preview
-        <div className="-mx-4 mt-1 border-t border-white/[0.08] px-4 pt-4">
+        <div className="-mx-4 mt-1 border-t border-tint/[0.08] px-4 pt-4">
           <Button
             variant="glass"
             type="button"

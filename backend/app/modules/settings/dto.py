@@ -16,6 +16,7 @@ from app.core.constants import (
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
     AccessMode,
+    BackgroundMode,
     CaptchaMode,
     CaptchaProvider,
     OAuthProvider,
@@ -28,6 +29,21 @@ from app.core.utils.time import time_zone
 class AppearanceTarget(StrEnum):
     DASHBOARD = auto()
     CABINET = auto()
+
+
+# a --color-<value> variable of the frontends' theme a shop may repaint
+class ThemeColor(StrEnum):
+    FOREGROUND = "foreground"
+    MUTED_FOREGROUND = "muted-foreground"
+    SURFACE = "surface"
+    POPOVER = "popover"
+    BORDER = "border"
+    GLASS_BORDER = "glass-border"
+    TINT = "tint"
+    WELL = "well"
+    SUCCESS = "success"
+    WARNING = "warning"
+    ERROR = "error"
 
 
 class AppearanceImageFormat(StrEnum):
@@ -316,15 +332,22 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     primary_color: Optional[str] = None
     shader_base: Optional[str] = None
     shader_tones: Optional[list[Optional[str]]] = None
-    shader_enabled: bool = True
+    background_mode: BackgroundMode = BackgroundMode.ANIMATED
     snow_enabled: bool = False
     snow_drifts_enabled: bool = False
+    theme_enabled: bool = False
+    theme_colors: dict[ThemeColor, str] = Field(default_factory=dict)
+    custom_css: Optional[str] = None
     has_logo: bool = False
     has_favicon: bool = False
     has_app_icon: bool = False
     logo_content_type: Optional[str] = None
     favicon_content_type: Optional[str] = None
     app_icon_content_type: Optional[str] = None
+
+    @property
+    def shader_enabled(self) -> bool:
+        return self.background_mode == BackgroundMode.ANIMATED
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -335,9 +358,18 @@ class UpdateAppearanceSettingsDto:
     # "" clears it back to the accent-derived base
     shader_base: Optional[str] = None
     shader_tones: Optional[list[Optional[str]]] = None
-    shader_enabled: Optional[bool] = None
+    background_mode: Optional[BackgroundMode] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class UpdateAppearanceThemeDto:
+    target: AppearanceTarget
+    theme_enabled: bool
+    theme_colors: dict[ThemeColor, str]
+    # "" clears it
+    custom_css: str
 
 
 @dataclass(frozen=True, kw_only=True)

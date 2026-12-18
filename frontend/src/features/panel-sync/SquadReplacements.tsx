@@ -8,7 +8,7 @@ import { ErrorState } from "@shared/ui/glass/EmptyState";
 import { Spinner } from "@shared/ui/Spinner";
 import { Tag } from "@shared/ui/Tag";
 
-const PLATE_CLASS = "rounded-xl bg-error/[0.06] p-3 shadow-[inset_0_0_0_1px_rgb(251_44_54/0.22)]";
+const PLATE_CLASS = "rounded-xl bg-error/[0.06] p-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-error)_22%,transparent)]";
 
 // the translated sentence with the uuid set in mono, without markup in the locale
 function withMonoUuid(text: string, uuid: string) {

@@ -37,7 +37,7 @@ const HINT_TONE_CLASS: Record<BadgeTone, string> = {
   success: "border-success/20 bg-success/[0.06]",
   warning: "border-warning/20 bg-warning/[0.06]",
   error: "border-error/20 bg-error/[0.06]",
-  neutral: "border-white/[0.08] bg-white/[0.03]",
+  neutral: "border-tint/[0.08] bg-tint/[0.03]",
   accent: "border-primary/20 bg-primary/[0.06]",
   violet: "border-violet-400/20 bg-violet-400/[0.06]",
 };
@@ -237,7 +237,7 @@ function RecurringPaymentContent({
         </div>
       </div>
 
-      <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2 border-t border-white/[0.08] p-4">
+      <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2 border-t border-tint/[0.08] p-4">
         <Button variant="glass" onClick={() => openSubscription(item.subscription_id)}>
           <Repeat className="size-3.5" />
           <span className="truncate">{t("transactions.recurring.dialog.openSubscription")}</span>

@@ -37,7 +37,7 @@ export function DialogTabs<T extends string>({
 
   // same shape as TabBar: the pill stays put, the tabs scroll inside it
   return (
-    <div className="flex rounded-full border border-glass-border bg-white/[0.03] p-1 backdrop-blur-md">
+    <div className="flex rounded-full border border-glass-border bg-tint/[0.03] p-1 backdrop-blur-md">
       <div
         ref={(el) => {
           stripRef.current = el;

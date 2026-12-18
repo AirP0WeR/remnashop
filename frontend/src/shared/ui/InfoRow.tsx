@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "@shared/lib/clipboard";
 import { Ripple } from "@shared/ui/Ripple";
 
-const ROW_CLASS = "flex h-9 items-center justify-between gap-3 rounded-full px-2.5 transition-colors hover:bg-white/[0.04]";
+const ROW_CLASS = "flex h-9 items-center justify-between gap-3 rounded-full px-2.5 transition-colors hover:bg-tint/[0.04]";
 
 interface InfoRowProps {
   icon: ComponentType<{ className?: string }>;

@@ -41,10 +41,10 @@ export function LanguagePicker({ row = false, capsule = false }: { row?: boolean
         onClick={() => setIsOpen((open) => !open)}
         className={
           capsule
-            ? "flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+            ? "flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground"
             : row
               ? MOBILE_NAV_ROW_CLASSNAME
-              : "glass-panel flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.06]"
+              : "glass-panel flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.06]"
         }
       >
         <Languages className="size-4 shrink-0" />
@@ -71,7 +71,7 @@ export function LanguagePicker({ row = false, capsule = false }: { row?: boolean
             key={language}
             type="button"
             onClick={() => handleSelect(language)}
-            className="flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-white/[0.07]"
+            className="flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.07]"
           >
             <span className="flex-1">{LANGUAGE_LABELS[language]}</span>
             {language === currentLanguage && <Check className="size-[15px] text-primary" />}

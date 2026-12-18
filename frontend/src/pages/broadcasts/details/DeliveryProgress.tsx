@@ -24,7 +24,7 @@ const SEGMENT_CLASS = {
   failed: "bg-error",
   recalled: "bg-violet-400",
   canceled: "bg-muted-foreground",
-  queued: "bg-white/20",
+  queued: "bg-tint/20",
 } as const;
 
 export function DeliveryProgress({ broadcast: b, now, children }: DeliveryProgressProps) {
@@ -97,7 +97,7 @@ export function DeliveryProgress({ broadcast: b, now, children }: DeliveryProgre
       </div>
       {children && (
         // the line runs the panel's width; the rows' pills sit 6px in, their text on the status text's line
-        <div className="-mx-4 mt-1.5 border-t border-white/[0.08] px-1.5 pt-2.5">{children}</div>
+        <div className="-mx-4 mt-1.5 border-t border-tint/[0.08] px-1.5 pt-2.5">{children}</div>
       )}
     </div>
   );

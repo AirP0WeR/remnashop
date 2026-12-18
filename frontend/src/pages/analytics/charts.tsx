@@ -231,7 +231,7 @@ export function Legend({ items }: { items: { className: string; label: ReactNode
 export function CurrencyNote({ currency }: { currency: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex gap-2.5 rounded-2xl border border-dashed border-white/[0.12] p-3.5">
+    <div className="flex gap-2.5 rounded-2xl border border-dashed border-tint/[0.12] p-3.5">
       <Info className="mt-px size-4 shrink-0 text-muted-foreground" />
       <p className="text-xs leading-relaxed text-muted-foreground">{t("analytics.currencyNote", { currency })}</p>
     </div>

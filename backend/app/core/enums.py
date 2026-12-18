@@ -239,6 +239,15 @@ class CaptchaProvider(UpperStrEnum):
     HCAPTCHA = auto()
 
 
+# appearance_settings.background_mode
+class BackgroundMode(UpperStrEnum):
+    ANIMATED = auto()
+    # the shader's last frame, standing still
+    STATIC = auto()
+    # the base color alone, no shader
+    SOLID = auto()
+
+
 class CaptchaMode(UpperStrEnum):
     ALWAYS = auto()
     # only while signups or trials surge across the bot and the cabinet

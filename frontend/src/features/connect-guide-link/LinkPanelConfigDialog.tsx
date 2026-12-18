@@ -111,7 +111,7 @@ function LinkPanelConfigDialogBody({ guides, onLinked }: Pick<LinkPanelConfigDia
                 disabled={config.linked_guide_id !== null}
                 onClick={() => setSelected(config.uuid)}
                 className={`flex h-11 items-center gap-3 rounded-full px-3.5 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  isSelected ? "bg-accent text-primary" : "text-foreground/90 hover:bg-white/[0.04]"
+                  isSelected ? "bg-accent text-primary" : "text-foreground/90 hover:bg-tint/[0.04]"
                 }`}
               >
                 <span className="min-w-0 flex-1 truncate">{config.name}</span>

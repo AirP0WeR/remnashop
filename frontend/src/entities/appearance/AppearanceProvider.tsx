@@ -1,11 +1,36 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { appearanceImageUrl, DEFAULT_FAVICON_HREF, getAppearance } from "@entities/appearance/api";
+import {
+  type AppearanceSettings,
+  type BackgroundMode,
+  appearanceImageUrl,
+  DEFAULT_FAVICON_HREF,
+  getAppearance,
+  THEME_COLOR_DEFAULTS,
+  type ThemeColor,
+  type ThemeColors,
+} from "@entities/appearance/api";
 import { deriveTheme } from "@shared/lib/color";
+import { readStorage, writeStorage } from "@shared/lib/safe-storage";
 import type { ShaderColors } from "@shared/lib/shader-palette";
-import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { type AsyncState, useAsyncResource } from "@shared/lib/use-async-resource";
 
-import { AppearanceContext, AppearancePreviewContext, AppearanceReloadContext } from "./context";
+import { AppearanceContext, AppearancePreviewContext, AppearanceReloadContext, type ThemePreview } from "./context";
+
+const NO_THEME_COLORS: ThemeColors = {};
+// the last appearance seen: a reload paints the shop's colors and theme before the request answers
+const STORAGE_KEY = "remnashop_appearance";
+
+function storedAppearance(): AppearanceSettings | null {
+  const raw = readStorage(STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AppearanceSettings;
+  } catch {
+    return null;
+  }
+}
+const CUSTOM_CSS_ELEMENT_ID = "custom-css";
 
 const THEME_CSS_PROPERTIES = [
   "--color-primary",
@@ -31,6 +56,30 @@ function applyTheme(primaryColor: string | null) {
   root.setProperty("--color-accent-foreground", theme.accentForeground);
 }
 
+function applyThemeColors(colors: ThemeColors) {
+  const root = document.documentElement.style;
+  for (const name of Object.keys(THEME_COLOR_DEFAULTS) as ThemeColor[]) {
+    const value = colors[name];
+    if (value) root.setProperty(`--color-${name}`, value);
+    else root.removeProperty(`--color-${name}`);
+  }
+}
+
+// last in <head>, so it overrides every stylesheet the build ships; textContent keeps it CSS only
+function applyCustomCss(css: string) {
+  let style = document.getElementById(CUSTOM_CSS_ELEMENT_ID);
+  if (!css) {
+    style?.remove();
+    return;
+  }
+  if (!style) {
+    style = document.createElement("style");
+    style.id = CUSTOM_CSS_ELEMENT_ID;
+  }
+  style.textContent = css;
+  document.head.append(style);
+}
+
 // Fill baked into public/favicon.svg. A tab icon is its own document that
 // --color-primary can't reach, so the SVG itself is rewritten.
 const DEFAULT_FAVICON_COLOR = "#22D3EE";
@@ -44,18 +93,39 @@ async function defaultFaviconHref(color: string | null): Promise<string> {
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
-  const [state, reload] = useAsyncResource((signal) => getAppearance("dashboard", signal));
+  const [fetched, reload] = useAsyncResource((signal) => getAppearance("dashboard", signal), {
+    onSuccess: (data) => writeStorage(STORAGE_KEY, JSON.stringify(data)),
+  });
+  const [stored] = useState(storedAppearance);
+  const state = useMemo<AsyncState<AppearanceSettings>>(
+    () => (fetched.kind === "ready" || !stored ? fetched : { kind: "ready", data: stored }),
+    [fetched, stored],
+  );
+  // the sign-in and appearance pages skip the saved CSS: a broken one can't lock the owner out
+  const [savedCssHolds, setSavedCssHolds] = useState(0);
   // unsaved picks from the Appearance settings form; null falls back to the fetched value
   const [previewColor, setPreviewColor] = useState<string | null>(null);
   const effectiveColor = previewColor ?? (state.kind === "ready" ? state.data.primary_color : null);
   const [previewShaderColors, setPreviewShaderColors] = useState<ShaderColors | null>(null);
-  const [previewShaderEnabled, setPreviewShaderEnabled] = useState<boolean | null>(null);
+  const [previewBackgroundMode, setPreviewBackgroundMode] = useState<BackgroundMode | null>(null);
   const [previewSnowEnabled, setPreviewSnowEnabled] = useState<boolean | null>(null);
   const [previewSnowDriftsEnabled, setPreviewSnowDriftsEnabled] = useState<boolean | null>(null);
+  const [previewTheme, setPreviewTheme] = useState<ThemePreview | null>(null);
+  const savedData = state.kind === "ready" ? state.data : null;
+  const themeColors = previewTheme?.colors ?? savedData?.theme_colors ?? NO_THEME_COLORS;
+  const customCss = previewTheme?.css ?? (savedCssHolds > 0 ? "" : (savedData?.custom_css ?? ""));
 
   useEffect(() => {
     applyTheme(effectiveColor);
   }, [effectiveColor]);
+
+  useEffect(() => {
+    applyThemeColors(themeColors);
+  }, [themeColors]);
+
+  useEffect(() => {
+    applyCustomCss(customCss);
+  }, [customCss]);
 
   useEffect(() => {
     if (state.kind !== "ready") return;
@@ -88,12 +158,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
             setPreviewColor,
             previewShaderColors,
             setPreviewShaderColors,
-            previewShaderEnabled,
-            setPreviewShaderEnabled,
+            previewBackgroundMode,
+            setPreviewBackgroundMode,
             previewSnowEnabled,
             setPreviewSnowEnabled,
             previewSnowDriftsEnabled,
             setPreviewSnowDriftsEnabled,
+            previewTheme,
+            setPreviewTheme,
+            setSavedCssHolds,
           }}
         >
           {children}

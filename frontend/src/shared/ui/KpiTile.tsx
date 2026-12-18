@@ -24,7 +24,7 @@ function trendTone({ delta, lowerIsBetter = false }: KpiTrend): { Icon: Componen
   const error = { badge: "bg-error/10 text-error", text: "text-error" };
   if (delta > 0) return { Icon: TrendingUp, ...(good ? success : error) };
   if (delta < 0) return { Icon: TrendingDown, ...(good ? success : error) };
-  return { Icon: Minus, badge: "bg-white/[0.06] text-muted-foreground", text: "text-muted-foreground" };
+  return { Icon: Minus, badge: "bg-tint/[0.06] text-muted-foreground", text: "text-muted-foreground" };
 }
 
 // First number in an already-formatted value ("1 234 ₽", "12,5%", "$1,234.56"):
@@ -124,7 +124,7 @@ export function KpiTile({
         panel
           ? "glass-panel h-full rounded-3xl p-4"
           : `border ${glass ? "h-full rounded-xl p-3.5" : "rounded-2xl max-md:rounded-card px-[18px] py-4"} ${
-              highlighted ? "border-primary/25 bg-accent/60" : "border-white/[0.08] bg-white/[0.03]"
+              highlighted ? "border-primary/25 bg-accent/60" : "border-tint/[0.08] bg-tint/[0.03]"
             }`
       }`}
     >

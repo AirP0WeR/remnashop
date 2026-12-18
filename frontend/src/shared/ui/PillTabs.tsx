@@ -39,7 +39,7 @@ export function PillTabs<T extends string>({
   }, [activeKey]);
 
   return (
-    <div className={`flex w-full rounded-full border border-glass-border bg-white/[0.03] p-1 ${blurred ? "backdrop-blur-md" : ""}`}>
+    <div className={`flex w-full rounded-full border border-glass-border bg-tint/[0.03] p-1 ${blurred ? "backdrop-blur-md" : ""}`}>
       <div ref={scrollerRef} className="no-scrollbar relative isolate flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-full">
         <ActivePill activeIndex={items.findIndex((item) => item.key === activeKey)} />
         {items.map((item) => (

@@ -331,7 +331,7 @@ function GitInfoRows({ git, repositoryUrl }: { git: GitInfo; repositoryUrl: stri
   if (!git.is_official_build || !(git.branch || git.commit_sha)) return null;
 
   return (
-    <div className="flex flex-col border-t border-white/[0.08] px-1 py-1.5">
+    <div className="flex flex-col border-t border-tint/[0.08] px-1 py-1.5">
       {git.branch && (
         <InfoRow icon={GitBranch} label={t("buildInfo.branch")} copyValue={git.branch} mono>
           {git.branch}

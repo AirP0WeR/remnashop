@@ -347,7 +347,7 @@ function TransactionDetailsDialogBody({
               <DetailValue value={user?.email ?? none} />
             </InfoRow>
             {telegramId !== undefined && (
-              <div className="mt-1 rounded-md border border-white/[0.08] bg-white/[0.02] p-1">
+              <div className="mt-1 rounded-md border border-tint/[0.08] bg-tint/[0.02] p-1">
                 <h4 className={SECTION_TITLE_CLASS}>
                   <Send className="size-3.5" />
                   {t("transactions.details.sections.telegram")}

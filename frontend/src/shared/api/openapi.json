@@ -1843,6 +1843,9 @@
       },
       "AppearanceResponse": {
         "properties": {
+          "background_mode": {
+            "$ref": "#/components/schemas/BackgroundMode"
+          },
           "brand_name": {
             "anyOf": [
               {
@@ -1853,6 +1856,17 @@
               }
             ],
             "title": "Brand Name"
+          },
+          "custom_css": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Css"
           },
           "has_app_icon": {
             "title": "Has App Icon",
@@ -1920,6 +1934,16 @@
           "snow_enabled": {
             "title": "Snow Enabled",
             "type": "boolean"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
           }
         },
         "required": [
@@ -1927,9 +1951,12 @@
           "primary_color",
           "shader_base",
           "shader_tones",
+          "background_mode",
           "shader_enabled",
           "snow_enabled",
           "snow_drifts_enabled",
+          "theme_colors",
+          "custom_css",
           "has_logo",
           "has_favicon",
           "has_app_icon"
@@ -1944,6 +1971,42 @@
         ],
         "title": "AppearanceTarget",
         "type": "string"
+      },
+      "AppearanceThemeResponse": {
+        "properties": {
+          "custom_css": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Css"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
+          },
+          "theme_enabled": {
+            "title": "Theme Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme_enabled",
+          "theme_colors",
+          "custom_css"
+        ],
+        "title": "AppearanceThemeResponse",
+        "type": "object"
       },
       "AttachInvitedUserPreviewResponse": {
         "properties": {
@@ -2230,6 +2293,15 @@
         ],
         "title": "AuthResponse",
         "type": "object"
+      },
+      "BackgroundMode": {
+        "enum": [
+          "ANIMATED",
+          "STATIC",
+          "SOLID"
+        ],
+        "title": "BackgroundMode",
+        "type": "string"
       },
       "BackupKind": {
         "enum": [
@@ -13239,6 +13311,8 @@
           "APPEARANCE_SETTINGS_MANAGE",
           "APPEARANCE_IMAGE_UPLOAD",
           "APPEARANCE_IMAGE_DELETE",
+          "APPEARANCE_THEME_MANAGE",
+          "APPEARANCE_THEME_VIEW",
           "GATEWAYS_VIEW",
           "GATEWAYS_UPDATE",
           "GATEWAYS_ACTIVE_SET",
@@ -20493,6 +20567,23 @@
         "title": "TestPushResponse",
         "type": "object"
       },
+      "ThemeColor": {
+        "enum": [
+          "foreground",
+          "muted-foreground",
+          "surface",
+          "popover",
+          "border",
+          "glass-border",
+          "tint",
+          "well",
+          "success",
+          "warning",
+          "error"
+        ],
+        "title": "ThemeColor",
+        "type": "string"
+      },
       "TimeToPayBucketResponse": {
         "properties": {
           "direct": {
@@ -21677,6 +21768,16 @@
       },
       "UpdateAppearanceRequest": {
         "properties": {
+          "background_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_name": {
             "anyOf": [
               {
@@ -21713,17 +21814,6 @@
               }
             ],
             "title": "Shader Base"
-          },
-          "shader_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shader Enabled"
           },
           "shader_tones": {
             "anyOf": [
@@ -21773,6 +21863,37 @@
           }
         },
         "title": "UpdateAppearanceRequest",
+        "type": "object"
+      },
+      "UpdateAppearanceThemeRequest": {
+        "properties": {
+          "custom_css": {
+            "maxLength": 20000,
+            "title": "Custom Css",
+            "type": "string"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
+          },
+          "theme_enabled": {
+            "title": "Theme Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme_enabled",
+          "theme_colors",
+          "custom_css"
+        ],
+        "title": "UpdateAppearanceThemeRequest",
         "type": "object"
       },
       "UpdateBackupSettingsRequest": {

@@ -57,7 +57,7 @@ function CommandRow({ row, onChange, readOnly }: CommandRowProps) {
           type="button"
           {...attributes}
           {...listeners}
-          className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-full bg-white/[0.06] text-foreground/70 transition-colors hover:bg-white/[0.1] hover:text-foreground active:cursor-grabbing"
+          className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-full bg-tint/[0.06] text-foreground/70 transition-colors hover:bg-tint/[0.1] hover:text-foreground active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
         </button>

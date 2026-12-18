@@ -123,7 +123,7 @@ export function Header({ onLogout }: HeaderProps) {
             type="button"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="group flex size-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-white/[0.05] text-foreground transition-colors enabled:hover:bg-white/[0.08]"
+            className="group flex size-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-tint/[0.05] text-foreground transition-colors enabled:hover:bg-tint/[0.08]"
           >
             {isRefreshing ? (
               <RefreshCw className="size-4 animate-spin" />
@@ -172,7 +172,7 @@ export function Header({ onLogout }: HeaderProps) {
           />
         </div>
 
-        {!mobile && <span className="mx-1 h-5 w-px shrink-0 bg-white/[0.08]" />}
+        {!mobile && <span className="mx-1 h-5 w-px shrink-0 bg-tint/[0.08]" />}
 
         <div ref={menuRef} className={`relative shrink-0 ${coveredClass}`}>
           <Pressable
@@ -208,7 +208,7 @@ export function Header({ onLogout }: HeaderProps) {
             <Pressable as="link"
               to="/dashboard/profile"
               onClick={() => setOpenPopover(null)}
-              className="flex h-9 items-center gap-2.5 rounded-popover-item px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.07]"
+              className="flex h-9 items-center gap-2.5 rounded-popover-item px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.07]"
             >
               <UserIcon className="size-4 shrink-0" />
               {t("header.profile")}
@@ -216,7 +216,7 @@ export function Header({ onLogout }: HeaderProps) {
             <Pressable
               type="button"
               onClick={onLogout}
-              className="flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-error transition-colors hover:bg-white/[0.07]"
+              className="flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-error transition-colors hover:bg-tint/[0.07]"
             >
               <LogOut className="size-4 shrink-0" />
               {t("header.logout")}
@@ -258,7 +258,7 @@ function MaintenanceBadge() {
     // the capsule's first item, 36px like the rest; leads to the switch that set it
     <Pressable
       onClick={() => navigate(`/dashboard/settings#${ACCESS_SECTION_ID}`)}
-      className="flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-warning transition-colors hover:bg-white/[0.06]"
+      className="flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-warning transition-colors hover:bg-tint/[0.06]"
     >
       <span className="size-1.5 shrink-0 rounded-full bg-current" />
       {t("header.maintenance")}

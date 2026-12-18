@@ -9,7 +9,7 @@ import { PICKER_ICON_CLASS } from "@shared/ui/classes";
 
 const POPOVER_MAX_HEIGHT = 288;
 const SURFACE_CLASS = {
-  glass: "border border-glass-border bg-white/[0.03] backdrop-blur-md transition-colors hover:bg-white/[0.06]",
+  glass: "border border-glass-border bg-tint/[0.03] backdrop-blur-md transition-colors hover:bg-tint/[0.06]",
   well: "glass-well ring-inset focus:ring-1 focus:ring-primary",
 } as const;
 
@@ -169,7 +169,7 @@ export function SelectDropdown({
               type="button"
               onClick={() => selectIndex(index)}
               onMouseEnter={() => setActiveIndex(index)}
-              className={`relative flex h-9 w-full items-center justify-between gap-2 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-white/[0.07] ${index === activeIndex ? "bg-white/[0.07]" : ""}`}
+              className={`relative flex h-9 w-full items-center justify-between gap-2 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.07] ${index === activeIndex ? "bg-tint/[0.07]" : ""}`}
             >
               <Ripple />
               <span className="flex min-w-0 items-center gap-2">

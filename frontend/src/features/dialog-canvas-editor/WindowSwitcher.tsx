@@ -74,7 +74,7 @@ export function WindowSwitcher({
         />
         {aside}
       </div>
-      <div ref={wheelRef} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-white/[0.08] px-1">
+      <div ref={wheelRef} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-tint/[0.08] px-1">
         {windows
           .filter((window) => window.flow === flow)
           .map((window) => {
@@ -94,7 +94,7 @@ export function WindowSwitcher({
               >
                 {/* hover previews the underline the tab gets once open */}
                 {!isActive && (
-                  <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors group-hover:bg-white/20" />
+                  <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors group-hover:bg-tint/20" />
                 )}
                 <span className={`${window.is_enabled ? "" : "line-through decoration-muted-foreground/60"}`}>
                   {labelOf(window)}

@@ -42,7 +42,7 @@ export function DialogCanvas({
     <div className="glass-well flex w-full flex-col items-center rounded-2xl bg-[radial-gradient(circle_at_30%_20%,rgb(96_165_250/0.10),transparent_60%)] px-4 py-6">
       <div className="flex w-full max-w-sm flex-col gap-1.5">
         <div
-          className={`overflow-hidden rounded-2xl rounded-bl-md border border-white/[0.08] bg-white/[0.06] shadow-lg ${
+          className={`overflow-hidden rounded-2xl rounded-bl-md border border-tint/[0.08] bg-tint/[0.06] shadow-lg ${
             window.is_enabled ? "" : "opacity-60"
           }`}
         >
@@ -56,7 +56,7 @@ export function DialogCanvas({
             as="div"
             onClick={() => onSelect({ kind: "text" })}
             className={`m-1 cursor-pointer whitespace-pre-line rounded-xl px-2.5 py-2 text-sm leading-relaxed text-foreground transition-colors ${
-              selection?.kind === "text" ? "bg-primary/10 ring-1 ring-inset ring-primary" : "hover:bg-white/[0.05]"
+              selection?.kind === "text" ? "bg-primary/10 ring-1 ring-inset ring-primary" : "hover:bg-tint/[0.05]"
             }`}
           >
             {window.text_keys[0] && textByKey[window.text_keys[0]] ? (
@@ -79,7 +79,7 @@ export function DialogCanvas({
           <Pressable
             type="button"
             onClick={onAddButton}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/[0.14] text-sm text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground"
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-tint/[0.14] text-sm text-muted-foreground transition-colors hover:bg-tint/[0.04] hover:text-foreground"
           >
             <Plus className="size-3.5" />
             {t("dialogs.inspector.buttonAdd")}

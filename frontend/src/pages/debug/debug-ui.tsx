@@ -138,7 +138,7 @@ export function DebugSection({ id, children }: { id: string; children: ReactNode
   return (
     // the scroller's scroll-pt clears the nav on desktop; scroll-mt clears the fixed mobile header
     <section id={id} className="flex max-md:scroll-mt-16 flex-col gap-3.5">
-      <div className="flex items-baseline justify-between gap-4 border-b border-white/[0.08] px-1 pb-2.5">
+      <div className="flex items-baseline justify-between gap-4 border-b border-tint/[0.08] px-1 pb-2.5">
         <h2 className="text-base font-semibold tracking-tight text-foreground">{k(`sections.${id}.title`)}</h2>
         <span className={`truncate ${EYEBROW_CLASS}`}>{k(`sections.${id}.meta`)}</span>
       </div>

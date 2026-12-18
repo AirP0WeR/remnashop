@@ -38,7 +38,7 @@ const SQUAD_FIELDS: ReadonlySet<string> = new Set(["internal_squads", "external_
 type SquadMark = "plain" | "gone" | "onlyShop" | "onlyPanel";
 
 const SQUAD_CLASS: Record<SquadMark, string> = {
-  plain: "border-white/[0.08] bg-white/[0.04] text-foreground",
+  plain: "border-tint/[0.08] bg-tint/[0.04] text-foreground",
   gone: "border-error/35 bg-error/[0.08] text-error line-through decoration-error/60",
   onlyShop: "border-warning/35 bg-warning/[0.08] text-warning",
   onlyPanel: "border-primary/35 bg-accent text-accent-foreground",
@@ -248,7 +248,7 @@ export function PanelDiffTable({
     return (
       <div
         key={field.field}
-        className="col-span-3 grid grid-cols-subgrid items-start border-t border-white/[0.06] py-2.5 text-sm"
+        className="col-span-3 grid grid-cols-subgrid items-start border-t border-tint/[0.06] py-2.5 text-sm"
       >
         <span className="pt-0.5 text-xs text-muted-foreground">
           {t(`subscriptions.panelSync.fieldNames.${field.field}` as ParseKeys)}

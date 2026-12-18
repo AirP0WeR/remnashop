@@ -389,7 +389,7 @@ function InlineAction({ onClick, disabled = false, children }: { onClick: () => 
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-50"
+      className="flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground disabled:opacity-50"
     >
       {children}
     </Pressable>

@@ -33,7 +33,7 @@ interface EmojiPickerProps {
 
 const POPOVER_MAX_HEIGHT = 360;
 const CELL_CLASS =
-  "flex h-7 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg text-[17px] transition-colors hover:bg-white/[0.07]";
+  "flex h-7 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg text-[17px] transition-colors hover:bg-tint/[0.07]";
 
 // a pack item has no name of its own: it is found by its fallback emoji's Unicode name
 const stripVariation = (glyph: string) => glyph.replace(/\uFE0F/g, "");
@@ -66,7 +66,7 @@ export function PackTab({
     >
       <motion.span
         className={`absolute inset-0 rounded-full transition-colors ${
-          isActive ? "bg-accent" : "group-hover:bg-white/[0.06]"
+          isActive ? "bg-accent" : "group-hover:bg-tint/[0.06]"
         }`}
       />
       <span
@@ -278,7 +278,7 @@ export function EmojiPicker({
               onClear();
               setIsOpen(false);
             }}
-            className="mt-1 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border text-xs text-foreground/70 transition-colors hover:bg-white/[0.06]"
+            className="mt-1 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border text-xs text-foreground/70 transition-colors hover:bg-tint/[0.06]"
           >
             <X className="size-3" />
             {t("dialogs.inspector.emojiClear")}

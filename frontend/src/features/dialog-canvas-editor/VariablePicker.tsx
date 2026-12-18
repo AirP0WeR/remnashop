@@ -112,7 +112,7 @@ export function VariablePicker({ variables, format, onPick, disabled = false }: 
                     onPick(format(name));
                     setIsOpen(false);
                   }}
-                  className="flex w-full flex-col items-start rounded-popover-item px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.07]"
+                  className="flex w-full flex-col items-start rounded-popover-item px-2.5 py-1.5 text-left transition-colors hover:bg-tint/[0.07]"
                 >
                   <span className="text-sm font-medium text-foreground">{label(name)}</span>
                   <span className="font-mono text-xs text-muted-foreground">{format(name)}</span>

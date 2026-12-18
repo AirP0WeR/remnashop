@@ -295,7 +295,7 @@ export function TranslationsEditorForm() {
                 )}
               </div>
             </div>
-            <div ref={wheelRef} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-white/[0.08] px-1">
+            <div ref={wheelRef} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-tint/[0.08] px-1">
               {groups.map((item) => {
                 const isActive = item === group;
                 return (
@@ -312,7 +312,7 @@ export function TranslationsEditorForm() {
                     }`}
                   >
                     {!isActive && (
-                      <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors group-hover:bg-white/20" />
+                      <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors group-hover:bg-tint/20" />
                     )}
                     {groupLabel(item)}
                     <span className="text-xs tabular-nums opacity-60">{byGroup.get(item)?.length}</span>
@@ -348,7 +348,7 @@ export function TranslationsEditorForm() {
                         }
                       }}
                       className={`flex min-w-0 items-center gap-2 rounded-full px-2.5 text-left font-mono text-xs transition-colors ${
-                        key === selectedKey ? "bg-accent font-medium text-primary" : "text-foreground/80 hover:bg-white/[0.04]"
+                        key === selectedKey ? "bg-accent font-medium text-primary" : "text-foreground/80 hover:bg-tint/[0.04]"
                       }`}
                     >
                       <span className="min-w-0 flex-1 truncate leading-[30px]">{key}</span>
@@ -393,7 +393,7 @@ export function TranslationsEditorForm() {
                   }
                 />
                 {activeLocale !== SOURCE_LOCALE && englishValues.has(selectedKey) && (
-                  <div className="flex flex-col gap-1 rounded-xl border border-dashed border-white/[0.12] px-3.5 py-2.5">
+                  <div className="flex flex-col gap-1 rounded-xl border border-dashed border-tint/[0.12] px-3.5 py-2.5">
                     <span className="text-xs text-muted-foreground">
                       {t("dialogs.texts.source", { locale: localeLabel(SOURCE_LOCALE, i18n.language) })}
                     </span>

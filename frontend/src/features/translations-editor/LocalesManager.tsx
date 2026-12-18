@@ -64,11 +64,11 @@ export function LocalesManager({ locales, onChange }: LocalesManagerProps) {
           locale === defaultLocale || isPending || !permissions.includes(isActive ? "LOCALES_REMOVE" : "LOCALES_ADD")
         }
         onClick={() => void run(() => (isActive ? removeLocale(locale) : addLocale(locale)))}
-        className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-white/[0.07] disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
+        className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.07] disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
       >
         <span
           className={`flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
-            isActive ? "border-primary bg-primary/20 text-primary" : "border-white/[0.18]"
+            isActive ? "border-primary bg-primary/20 text-primary" : "border-tint/[0.18]"
           }`}
         >
           {isActive && <Check className="size-3" />}
@@ -83,7 +83,7 @@ export function LocalesManager({ locales, onChange }: LocalesManagerProps) {
           type="button"
           disabled={locale === defaultLocale || isPending || !canSetDefault}
           onClick={() => void run(() => setDefaultLocale(locale))}
-          className={`flex size-9 shrink-0 items-center justify-center rounded-popover-item transition-colors hover:bg-white/[0.07] disabled:cursor-default disabled:hover:bg-transparent ${
+          className={`flex size-9 shrink-0 items-center justify-center rounded-popover-item transition-colors hover:bg-tint/[0.07] disabled:cursor-default disabled:hover:bg-transparent ${
             locale === defaultLocale ? "text-primary" : "text-muted-foreground disabled:opacity-60"
           }`}
         >
@@ -100,7 +100,7 @@ export function LocalesManager({ locales, onChange }: LocalesManagerProps) {
         type="button"
         onClick={toggleOpen}
         // the PillTabs capsule next to it: same border, fill, text and hover
-        className="flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-full border border-glass-border bg-white/[0.03] px-4 text-sm font-medium text-foreground transition-colors hover:bg-white/[0.06]"
+        className="flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-full border border-glass-border bg-tint/[0.03] px-4 text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.06]"
       >
         <Globe className="size-3.5" />
         {t("dialogs.texts.languages", { total: active.length })}
@@ -128,11 +128,11 @@ export function LocalesManager({ locales, onChange }: LocalesManagerProps) {
         <div className={`max-h-72 ${POPOVER_SCROLL_CLASS}`}>
           {active.map((locale) => row(locale, true))}
           {active.length > 0 && available.length > 0 && (
-            <div className="my-1 h-px bg-white/[0.08]" />
+            <div className="my-1 h-px bg-tint/[0.08]" />
           )}
           {available.map((locale) => row(locale, false))}
         </div>
-        <p className="mt-1 border-t border-white/[0.08] px-2.5 pt-2 pb-1 text-xs text-muted-foreground">
+        <p className="mt-1 border-t border-tint/[0.08] px-2.5 pt-2 pb-1 text-xs text-muted-foreground">
           {t("dialogs.texts.defaultLanguageHint")}
         </p>
       </PortalPopover>
