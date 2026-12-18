@@ -11,7 +11,6 @@ from dishka.integrations.aiogram_dialog import inject
 from fluentogram import TranslatorHub, TranslatorRunner
 from pydantic import EmailStr, TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
-from redis.asyncio import Redis
 
 from app.core.constants import USER_KEY
 from app.core.enums import (
@@ -26,7 +25,6 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError
 from app.core.utils.email import normalize_email
 from app.modules.gateways import YOOKASSA_ALL_METHODS
-from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.settings import GetAccessSettingsUseCase
 from app.modules.subscriptions import (
     CatalogDurationDto,
@@ -55,7 +53,6 @@ from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY, selected_sub
 from app.telegram.i18n import get_translator
 from app.telegram.notice import answer_notice
 from app.telegram.recurring import consent_callback_id
-from app.telegram.routers.legal.handlers import send_recurring_terms
 from app.telegram.saved_method_label import saved_offer_label
 from app.telegram.states import MainMenu, Purchase, TrialCheck
 
@@ -313,27 +310,6 @@ def checkout_data(manager: DialogManager) -> CreateCheckoutDto:
     )
 
 
-@inject
-async def on_recurring_terms(
-    callback: CallbackQuery,
-    widget: Button,
-    dialog_manager: DialogManager,
-    list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
-    i18n: FromDishka[TranslatorHub],
-    redis: FromDishka[Redis],
-) -> None:
-    user: UserDto = dialog_manager.middleware_data[USER_KEY]
-    runner = get_translator(i18n, user)
-    terms = dialog_manager.dialog_data.get(RECURRING_TERMS_KEY)
-    if not terms:
-        await answer_notice(callback, runner.get("ntf-recurring.unavailable"), important=True)
-        return
-    await send_recurring_terms(
-        callback, redis, user, runner, list_visible_legal_documents, terms["text"]
-    )
-    await callback.answer()
-
-
 async def on_recurring_choice(
     callback: CallbackQuery, widget: Button, dialog_manager: DialogManager
 ) -> None:
@@ -436,6 +412,17 @@ async def select_duration(
     data["prices"] = {key: str(q.final_price) for key, q in quotes.items()}
     data["base_prices"] = {
         key: str(q.method_base_price - q.method_change_credit) for key, q in quotes.items()
+    }
+    # each method's receipt lines, as the cabinet's summary counts them
+    data["receipts"] = {
+        key: {
+            "base": str(q.method_base_price),
+            "credit": str(q.method_change_credit),
+            "promo_percent": q.plan_discount_percent,
+            "discount_percent": q.discount_percent,
+            "min_raise": str(q.min_amount_raise),
+        }
+        for key, q in quotes.items()
     }
     # the same discount whatever the currency
     data["discount_percent"] = first.discount_percent

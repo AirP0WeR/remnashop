@@ -223,18 +223,19 @@ async def _windows(card: SavedMethodOfferDto) -> tuple[str, dict[str, Any]]:
         list_own_subscriptions=AsyncMock(return_value=[]),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
         get_recurring_terms=AsyncMock(),
-        get_own_recurring_payment=AsyncMock(),
+        bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
         i18n=hub,
     )
     return methods["methods"][0]["label"].text, confirm
 
 
-async def test_the_card_is_named_in_the_list_and_on_the_confirmation() -> None:
+async def test_the_card_is_set_apart_in_the_list_and_named_plainly_on_the_confirmation() -> None:
     row, confirm = await _windows(_card())
 
+    # set apart from a new card in the list; beside the price, the cabinet's name
     assert row == "Сохранённая карта •• 4444 — 199 ₽"
-    assert "Сохранённая карта •• 4444" in confirm["window_text"]
-    assert confirm["pay_text"].text.endswith("Оплатить: Сохранённая карта •• 4444")
+    assert "<b>Способ оплаты</b>: Карта •• 4444" in confirm["window_text"]
+    assert confirm["pay_text"].text.endswith("Оплатить 199\xa0₽")
 
 
 async def test_a_method_without_digits_differs_from_its_ordinary_row() -> None:

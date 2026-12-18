@@ -66,6 +66,9 @@ DEVICES_START_PAYLOAD: Final[str] = "devices"
 REFERRALS_START_PAYLOAD: Final[str] = "referrals"
 PROMOCODE_INPUT_START_PAYLOAD: Final[str] = "promocode"
 LEGAL_START_PAYLOAD: Final[str] = "terms"
+# the purchase confirmation's links: the offer, and the auto-renewal terms on screen
+OFFER_START_PAYLOAD: Final[str] = "terms-offer"
+RECURRING_TERMS_START_PAYLOAD: Final[str] = "terms-recurring"
 RENEW_START_PAYLOAD: Final[str] = "renew"
 BOT_SECTION_START_PAYLOADS: Final[frozenset[str]] = frozenset(
     {

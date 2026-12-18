@@ -2,10 +2,9 @@ from decimal import Decimal
 from hashlib import sha256
 from typing import Final, Optional
 
-from babel.numbers import format_decimal
-
 from app.core.constants import ZERO_AMOUNT
 from app.core.enums import Currency, Locale, PurchaseChannel, PurchaseType
+from app.core.utils.money import format_amount
 from app.modules.pricing import CurrencyRateDto, apply_markup
 from app.modules.recurring_payments.dto import RecurringTerms
 from app.modules.recurring_payments.policy import (
@@ -36,12 +35,6 @@ def renewal_amount_limit(
     return limit
 
 
-def _amount(value: Decimal, locale: Locale) -> str:
-    # kopecks shown in full ("134,10"), a whole sum without them ("149")
-    pattern = "#,##0" if value == value.to_integral_value() else "#,##0.00"
-    return format_decimal(value, format=pattern, locale=locale.value)
-
-
 async def build_recurring_terms(
     *,
     texts: RecurringTermsTexts,
@@ -68,10 +61,10 @@ async def build_recurring_terms(
         channel,
         {
             # grouped as the locale writes numbers: "16 915", "134,10"
-            "initial": _amount(initial, locale),
+            "initial": format_amount(initial, locale),
             # a renewal switched on later charges nothing now: its line is left out
             "has_initial": "yes" if initial > 0 else "no",
-            "amount": _amount(amount, locale),
+            "amount": format_amount(amount, locale),
             "currency": currency.value,
             "currency_symbol": currency.symbol,
             "days": duration_days,

@@ -463,10 +463,6 @@ frg-purchase-plan =
     </blockquote>
 frg-purchase-discount = <i>Цены указаны с учётом вашей скидки { $percent }%</i>
 frg-purchase-plan-changed = <i>ℹ️ Условия тарифа изменились с момента покупки. После продления подписка перейдёт на новые условия — они указаны выше.</i>
-frg-purchase-type-notice = { $purchase_type ->
-        [RENEW] <i>⚠️ Текущая подписка будет <u>продлена</u> на выбранный срок.</i>
-       *[other] <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. Неиспользованная часть оплаты добавится к новому сроку.</i>
-    }
 msg-purchase-confirm =
     <b>🛒 { $purchase_type ->
         [RENEW] Подтверждение продления
@@ -475,7 +471,7 @@ msg-purchase-confirm =
     }</b>
 
     <blockquote>
-    • <b>Тариф</b>: { $plan_name }
+    • <b>Тариф</b>: { $plan_name } · { $period }
     • <b>Лимит трафика</b>: { $traffic_limit ->
         [0] Безлимит
        *[other] { $traffic_limit } ГБ
@@ -484,35 +480,49 @@ msg-purchase-confirm =
         [0] Безлимит
        *[other] { $device_limit }
     }
-    • <b>Длительность</b>: { $period }
     • <b>Способ оплаты</b>: { $method }
-    • <b>Без скидки</b>: <s>{ $original_price } { $currency_symbol }</s>
-    • <b>К оплате</b>: { $is_free ->
-        [1] Бесплатно
-       *[0] { $price } { $currency_symbol }
-    }
     </blockquote>
 
-    { $type_notice }
+    <blockquote>
+    • <b>Цена тарифа</b>: { $base_price }
+    • <b>Зачёт оплаты прежнего тарифа</b>: −{ $credit }
+    • <b>Акция тарифа</b>: { $promo_percent }%
+    • <b>Ваша скидка</b>: { $discount_percent }%
+    • <b>Минимальный платёж</b>: { $min_amount }
+    • <b>Итого</b>: { $is_free ->
+        [1] Бесплатно
+       *[0] { $has_saving ->
+            [1] <s>{ $total_before }</s> <b>{ $total }</b>
+           *[0] <b>{ $total }</b>
+        }
+    }
+    <i>Вы экономите { $savings }</i>
+    </blockquote>
 
     { $plan_changed_notice }
 
-    { $terms_notice }
-
     { $recurring_notice }
+
+    { $type_notice }
+
+    { $terms_notice }
 frg-purchase-change-unlimited-notice = { $kind ->
         [credit] <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. Оплаченное за текущую бессрочную подписку уже вычтено из цены.</i>
        *[other] <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. Неиспользованная часть оплаты <u>не переносится</u>.</i>
     }
 frg-purchase-change-credit-days-notice = <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. За неиспользованную часть оплаты к новому сроку добавится <b>{ $days }</b>.</i>
-frg-purchase-terms-notice = <i>Оплачивая, вы принимаете условия — /terms</i>
+frg-purchase-terms-notice = <i>Оплачивая, вы принимаете { $documents ->
+        [offer] <a href="https://t.me/{ $bot_username }?start={ $offer_payload }">Публичную оферту</a>
+        [recurring] <a href="https://t.me/{ $bot_username }?start={ $recurring_payload }">условия автоплатежей</a>
+       *[both] <a href="https://t.me/{ $bot_username }?start={ $offer_payload }">Публичную оферту</a> и <a href="https://t.me/{ $bot_username }?start={ $recurring_payload }">условия автоплатежей</a>
+    }</i>
 frg-subscription-recurring = <b>Автопродление включено</b>
 frg-subscription-recurring-off = <b>Автопродление отключено</b>
 frg-subscription-recurring-paused = <b>Автопродление приостановлено</b>
 btn-recurring =
-    .consent-off = Автопродление: выключено
+    .consent-off = Включить автопродление
     .consent-off-icon = ⬜
-    .consent-on = Автопродление: включено
+    .consent-on = Автопродление включено
     .consent-on-icon = ✅
     .terms = Условия автоплатежей
     .terms-icon = 📄
@@ -554,10 +564,10 @@ btn-purchase =
            *[other] {" "}(+{ $markup }%)
         }
     }
-    .pay = Оплатить
+    .pay = Оплатить { $amount }
     .pay-icon = 💳
-    .pay-card = Оплатить: { $card }
-    .pay-card-icon = 💳
+    .get-free = Получить бесплатно
+    .get-free-icon = 🎁
     .go-to-payment = Перейти к оплате
     .go-to-payment-icon = 💳
     .menu = Главное меню
@@ -857,10 +867,6 @@ frg-subscription-recurring-reason = Причина: { $reason }.
 frg-subscription-recurring-next-retry = Мы попробуем снова { $when }. Можно не ждать и продлить подписку вручную.
 frg-subscription-recurring-next-payment = Следующее списание: { $when }.
 frg-subscription-recurring-next-check = Следующая проверка платежа: { $when }.
-
-frg-purchase-recurring-preserved = Разовая оплата не отменяет ранее подключённое автопродление. Выключить его можно в карточке подписки.
-
-frg-purchase-recurring-plan-change = При смене тарифа автопродление прежней подписки отключается. Для нового тарифа нужно отдельное согласие.
 
 msg-trial-captcha =
     Подтвердите, что вы не робот. Нажмите на эмодзи с картинки — он самый большой.

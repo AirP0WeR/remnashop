@@ -28,6 +28,7 @@ from app.core.exceptions import (
     PermissionDeniedError,
     ValidationError,
 )
+from app.core.utils.money import format_amount
 from app.modules.dialogs import catalog
 from app.modules.subscriptions import (
     CatalogDurationDto,
@@ -40,7 +41,6 @@ from app.modules.transactions import CreateCheckoutDto, PaymentMethodDto
 from app.modules.transactions.dto import CheckoutResultDto
 from app.telegram.dialogs import state_pool
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
-from app.telegram.i18n import format_price
 from app.telegram.routers.purchase.catalog import register_purchase_catalog
 from app.telegram.routers.purchase.handlers import (
     CUSTOMER_EMAIL_KEY,
@@ -115,6 +115,8 @@ def _quote(final: str = "199", base: str = "199", credit: str = "0") -> AsyncMoc
             method_change_credit=Decimal(credit),
             method_markup_percent=Decimal(0),
             min_amount_raise=Decimal(0),
+            plan_discount_percent=0,
+            discount_percent=0,
         )
     )
 
@@ -243,10 +245,15 @@ def test_price_label_uses_the_anchor_currency() -> None:
 
 @pytest.mark.parametrize(
     ("price", "expected"),
-    [(Decimal("199"), "199"), (Decimal("199.00"), "199"), (Decimal("2.5"), "2.50")],
+    [
+        (Decimal("199"), "199"),
+        (Decimal("199.00"), "199"),
+        (Decimal("2.5"), "2,50"),
+        (Decimal("1259.1"), "1\xa0259,10"),
+    ],
 )
-def test_format_price_drops_only_zero_cents(price: Decimal, expected: str) -> None:
-    assert format_price(price) == expected
+def test_prices_read_as_the_cabinet_writes_them(price: Decimal, expected: str) -> None:
+    assert format_amount(price, Locale.RU) == expected
 
 
 async def test_start_failure_answers_the_callback_and_closes() -> None:

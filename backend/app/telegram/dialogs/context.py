@@ -3,11 +3,11 @@ from typing import Any, Final, Optional
 from aiogram_dialog import DialogManager
 
 from app.core.enums import SubscriptionStatus
+from app.core.utils.money import format_amount
 from app.modules.referrals import GetReferralSettingsUseCase
 from app.modules.settings import GetCabinetAuthSettingsUseCase, GetShopSettingsUseCase
 from app.modules.subscriptions import GetAvailableTrialUseCase, SubscriptionDto
 from app.modules.users import UserDto
-from app.telegram.i18n import format_price
 
 SELECTED_SUBSCRIPTION_KEY: Final[str] = "subscription_id"
 
@@ -92,7 +92,7 @@ async def build_condition_data(
         "trial_available": offers_trial and trial.is_free,
         "trial_paid_available": offers_trial and not trial.is_free,
         "trial_price": (
-            f"{format_price(trial.price)} {trial.currency.symbol}"
+            f"{format_amount(trial.price, user.language)} {trial.currency.symbol}"
             if offers_trial and trial.currency is not None
             else ""
         ),
