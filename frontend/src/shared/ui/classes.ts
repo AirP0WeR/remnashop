@@ -2,7 +2,7 @@
 
 /** A dropdown's edge and shadow, under a frosted or an opaque fill. */
 export const POPOVER_EDGE_CLASS =
-  "rounded-popover border border-tint/[0.14] shadow-[0_24px_48px_-20px_rgba(4,8,20,0.6),inset_0_1px_0_rgba(232,236,251,0.16)]";
+  "rounded-popover border border-tint/[0.14] shadow-[0_24px_48px_-20px_rgba(4,8,20,0.6),inset_0_1px_0_color-mix(in_srgb,var(--color-tint)_16%,transparent)]";
 
 /** Glass dropdown shell; padding is the caller's (p-1.5 for menus, p-3 for pickers). */
 export const POPOVER_CLASS = `${POPOVER_EDGE_CLASS} bg-popover/60 backdrop-blur-2xl backdrop-saturate-150`;

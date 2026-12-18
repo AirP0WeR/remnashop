@@ -261,12 +261,12 @@ body {
 
 .slider:enabled:hover::-webkit-slider-thumb,
 .slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 5px rgb(34 211 238 / 0.25);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-primary) 25%, transparent);
 }
 
 .slider:enabled:hover::-moz-range-thumb,
 .slider:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 5px rgb(34 211 238 / 0.25);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-primary) 25%, transparent);
 }
 
 /* Native search-input "clear" (x) button, hidden: SearchClearButton draws

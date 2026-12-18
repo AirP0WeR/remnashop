@@ -176,7 +176,7 @@ function ImageSlot({ target, kind, hasImage, label, hint, canUpload, canDelete, 
       <div className="flex flex-col gap-2">
         <div
           className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-3xl ${
-            hasImage ? "glass-well" : "border border-dashed border-tint/[0.18] bg-black/[0.24]"
+            hasImage ? "glass-well" : "border border-dashed border-tint/[0.18] bg-well"
           }`}
         >
           {hasImage ? (
@@ -255,10 +255,10 @@ function SnowOption({
     >
       <span className="relative h-12 w-20 shrink-0 overflow-hidden rounded-xl bg-black/30">
         {SNOW_PREVIEW_FLAKES.map(([left, top]) => (
-          <span key={left} className="absolute size-[3px] rounded-full bg-tint/80" style={{ left, top }} />
+          <span key={left} className="absolute size-[3px] rounded-full bg-white/80" style={{ left, top }} />
         ))}
         <span className="absolute inset-x-2.5 top-4 bottom-2 rounded-lg bg-tint/10" />
-        {drifts && <span className="absolute inset-x-2.5 top-3 h-1.5 rounded-t-lg rounded-b-sm bg-tint/90" />}
+        {drifts && <span className="absolute inset-x-2.5 top-3 h-1.5 rounded-t-lg rounded-b-sm bg-white/90" />}
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="text-sm font-medium text-foreground">{title}</span>
