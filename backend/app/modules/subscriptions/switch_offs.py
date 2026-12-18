@@ -30,6 +30,9 @@ async def carry_switch_offs(
         if off.source is SwitchOffSource.EXPIRY and new.expire_at > datetime_now():
             # the paid term ends it, as a renewal does
             continue
+        if off.source is SwitchOffSource.CHANNEL and not new.is_trial:
+            # the channel guards trials only: a rejoin would never lift it from a paid row
+            continue
         new = await repository.add_switch_off(
             new.id,
             off.source,

@@ -214,7 +214,7 @@ class NewPurchase:
     ) -> SubscriptionDto:
         # the trial's panel user, reconfigured for the purchased plan; no
         # create_user/delete_user here. Enabled too, unless something other than its
-        # expiry switched it off: that reason moves to the paid subscription
+        # expiry or a channel leave switched it off: that reason moves to the paid subscription
         now = datetime_now()
         expire_at = expiry_after(now, data.duration_days, exact_days=data.exact_days)
         anchor_day = term_anchor(now, data.duration_days, exact_days=data.exact_days)
@@ -327,4 +327,8 @@ class NewPurchase:
 
 
 def _kept_off(trial: SubscriptionDto) -> bool:
-    return any(off.source is not SwitchOffSource.EXPIRY for off in trial.switch_offs)
+    # the paid term ends the expiry's, and a paid row is out of the channel guard's reach
+    return any(
+        off.source not in (SwitchOffSource.EXPIRY, SwitchOffSource.CHANNEL)
+        for off in trial.switch_offs
+    )
