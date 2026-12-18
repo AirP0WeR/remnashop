@@ -75,9 +75,7 @@ const ACCENT_COLOR_PRESETS: readonly string[] = [
   "#14b8a6",
 ];
 
-// a solid background reaches only the dashboard; the cabinet shows it as a still gradient
-const DASHBOARD_BACKGROUND_MODES: readonly BackgroundMode[] = ["ANIMATED", "STATIC", "SOLID"];
-const CABINET_BACKGROUND_MODES: readonly BackgroundMode[] = ["ANIMATED", "STATIC"];
+const BACKGROUND_MODES: readonly BackgroundMode[] = ["ANIMATED", "STATIC", "SOLID"];
 
 const NO_PINNED_TONES: readonly null[] = Array(SHADER_TONE_COUNT).fill(null);
 
@@ -298,7 +296,6 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("ANIMATED");
   const [snowEnabled, setSnowEnabled] = useState(false);
   const [snowDriftsEnabled, setSnowDriftsEnabled] = useState(false);
-  const theme = useThemeDraft(isDashboard);
   // null: open while a theme is saved, so custom CSS can't be forgotten behind it
   const [advancedOpen, setAdvancedOpen] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -331,6 +328,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
       seedColors(data);
     },
   });
+  const theme = useThemeDraft(target, state.kind === "ready" ? state.data : null);
 
   // picker, preset or load changed the color: the hex field follows
   useEffect(() => {
@@ -420,7 +418,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     event.preventDefault();
     setIsSaving(true);
     try {
-      if (theme.dirty) await theme.save();
+      const themed = theme.dirty ? await theme.save() : null;
+      if (themed) setData(themed);
       if (!dirty) {
         reloadAppearance();
         toast.success(t("settings.appearance.saveSuccess"));
@@ -488,7 +487,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const canAppIcon =
     permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canImages = canLogo || canFavicon || canAppIcon;
-  const canTheme = isDashboard && permissions.includes("APPEARANCE_THEME_MANAGE");
+  const canTheme = permissions.includes("APPEARANCE_THEME_MANAGE");
   const isAdvancedOpen = canTheme && (advancedOpen ?? theme.isSet);
 
   const dirty =
@@ -657,7 +656,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                       stretch
                       value={backgroundMode}
                       onChange={setBackgroundMode}
-                      options={(isDashboard ? DASHBOARD_BACKGROUND_MODES : CABINET_BACKGROUND_MODES).map((mode) => ({
+                      options={BACKGROUND_MODES.map((mode) => ({
                         value: mode,
                         label: t(`settings.appearance.backgroundModes.${mode}`),
                       }))}
@@ -769,7 +768,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                       />
                     </div>
                   </InnerCard>
-                  {isAdvancedOpen && <ThemeFields theme={theme} />}
+                  {isAdvancedOpen && <ThemeFields theme={theme} target={target} />}
                 </div>
               )}
             </div>

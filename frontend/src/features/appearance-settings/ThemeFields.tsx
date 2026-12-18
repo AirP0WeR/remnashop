@@ -4,13 +4,15 @@ import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 
 import {
+  type AppearanceSettings,
+  type AppearanceTarget,
   THEME_COLOR_DEFAULTS,
   type ThemeColor,
   type ThemeColors,
   updateAppearanceTheme,
 } from "@entities/appearance/api";
 import type { ThemePreview } from "@entities/appearance/context";
-import { useAppearance, useAppearancePreview } from "@entities/appearance/use-appearance";
+import { useAppearancePreview } from "@entities/appearance/use-appearance";
 import { EYEBROW_CLASS, GLASS_INNER_CARD_CLASS } from "@shared/ui/classes";
 import { ColorPickerField } from "@shared/ui/ColorPickerField";
 import { TextArea } from "@shared/ui/glass/Input";
@@ -33,19 +35,20 @@ export interface ThemeDraft {
   dirty: boolean;
   edit: (next: Partial<ThemePreview>) => void;
   discard: () => void;
-  save: () => Promise<void>;
+  /** the target's settings after the save; null when nothing changed */
+  save: () => Promise<AppearanceSettings | null>;
 }
 
-/** The dashboard's theme colors and custom CSS, previewed live until saved; inactive in the cabinet's form. */
-export function useThemeDraft(active: boolean): ThemeDraft {
-  const state = useAppearance();
+/** A target's theme colors and custom CSS; the dashboard's own are previewed live until saved. */
+export function useThemeDraft(target: AppearanceTarget, data: AppearanceSettings | null): ThemeDraft {
+  const active = target === "dashboard";
   const { setPreviewTheme } = useAppearancePreview();
   // null: untouched, the saved theme shows
   const [draft, setDraft] = useState<ThemePreview | null>(null);
 
   const saved = useMemo<ThemePreview | null>(
-    () => (state.kind === "ready" ? { colors: state.data.theme_colors, css: state.data.custom_css ?? "" } : null),
-    [state],
+    () => (data ? { colors: data.theme_colors, css: data.custom_css ?? "" } : null),
+    [data],
   );
   const shown = draft ?? saved;
 
@@ -74,13 +77,12 @@ export function useThemeDraft(active: boolean): ThemeDraft {
     dirty: draft !== null && saved !== null && !sameTheme(draft, saved),
     edit: (next) => shown && setDraft({ ...shown, ...next }),
     discard: () => setDraft(null),
-    save: async () => {
-      if (draft) await updateAppearanceTheme("dashboard", { theme_colors: draft.colors, custom_css: draft.css });
-    },
+    save: async () =>
+      draft ? updateAppearanceTheme(target, { theme_colors: draft.colors, custom_css: draft.css }) : null,
   };
 }
 
-export function ThemeFields({ theme }: { theme: ThemeDraft }) {
+export function ThemeFields({ theme, target }: { theme: ThemeDraft; target: AppearanceTarget }) {
   const { t, i18n } = useTranslation();
   const { shown, edit } = theme;
   if (!shown) return null;
@@ -139,7 +141,7 @@ export function ThemeFields({ theme }: { theme: ThemeDraft }) {
           onChange={(event) => edit({ css: event.target.value })}
           className="flex-1"
         />
-        <p className="text-xs text-muted-foreground">{t("settings.appearance.theme.cssHint")}</p>
+        <p className="text-xs text-muted-foreground">{t(target === "dashboard" ? "settings.appearance.theme.cssHint" : "settings.appearance.theme.cssHintCabinet")}</p>
       </div>
     </div>
   );

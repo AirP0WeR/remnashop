@@ -1647,6 +1647,7 @@
         "colorsLabel": "Interface colors",
         "cssLabel": "Custom CSS",
         "cssHint": "Applied on top of the dashboard’s styles. --color-* and --radius-* variables stay stable across versions; interface classes may change",
+        "cssHintCabinet": "Applied on top of the cabinet’s styles once saved. --color-* and --radius-* variables stay stable across versions; interface classes may change",
         "resetAll": "Reset colors and CSS",
         "colors": {
           "foreground": "Main text",
