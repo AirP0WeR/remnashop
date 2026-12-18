@@ -7,7 +7,12 @@ from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.users.dto import DeleteAdminDto
 from app.modules.users.events import AdminChangedEvent
-from app.modules.users.ports import PasskeyRevoker, SessionRevoker, SubscriptionRevoker
+from app.modules.users.ports import (
+    PasskeyRevoker,
+    SavedMethodEraser,
+    SessionRevoker,
+    SubscriptionRevoker,
+)
 from app.modules.users.repository import UserRepository
 
 
@@ -22,6 +27,7 @@ class DeleteAdminUseCase(UseCase[DeleteAdminDto, None]):
         subscription_revoker: SubscriptionRevoker,
         session_revoker: SessionRevoker,
         passkey_revoker: PasskeyRevoker,
+        saved_method_eraser: SavedMethodEraser,
     ) -> None:
         self._user_repository = user_repository
         self._uow = uow
@@ -29,6 +35,7 @@ class DeleteAdminUseCase(UseCase[DeleteAdminDto, None]):
         self._subscription_revoker = subscription_revoker
         self._session_revoker = session_revoker
         self._passkey_revoker = passkey_revoker
+        self._saved_method_eraser = saved_method_eraser
 
     async def _execute(self, actor: Actor, data: DeleteAdminDto) -> None:
         async with self._uow:
@@ -51,6 +58,7 @@ class DeleteAdminUseCase(UseCase[DeleteAdminDto, None]):
             await self._user_repository.demote_from_admin(target.id)
             await self._session_revoker.revoke_all_by_user(target.id)
             await self._passkey_revoker.delete_all_by_user(target.id)
+            await self._saved_method_eraser.delete_all_by_user(target.id)
             deleted = await self._user_repository.anonymize(target.id)
             if deleted is None:
                 raise NotFoundError("Admin not found", code=ErrorCode.ADMIN_NOT_FOUND)

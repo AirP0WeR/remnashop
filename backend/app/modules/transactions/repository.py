@@ -169,8 +169,8 @@ class TransactionRepository:
             recurring_consent_id=row.recurring_consent_id,
             is_recurring=row.is_recurring,
             yookassa_receipt_vat_code=row.yookassa_receipt_vat_code,
-            saved_payment_method_id=row.saved_payment_method_id,
-            payment_method_shop_id=row.payment_method_shop_id,
+            saved_method_id=row.saved_method_id,
+            saved_charge_at=row.saved_charge_at,
             fulfillment_hold=row.fulfillment_hold,
             fulfillment_approved=row.fulfillment_approved,
             purchase_discount_returned=row.purchase_discount_returned,
@@ -216,6 +216,8 @@ class TransactionRepository:
             recurring_consent_id=data.recurring_consent_id,
             is_recurring=data.is_recurring,
             yookassa_receipt_vat_code=data.yookassa_receipt_vat_code,
+            saved_method_id=data.saved_method_id,
+            saved_charge_at=data.saved_charge_at,
         )
         self.session.add(row)
         await self.session.flush()
@@ -358,6 +360,8 @@ class TransactionRepository:
                 Transaction.id == order_id,
                 Transaction.user_id == user_id,
                 Transaction.is_recurring.is_(False),
+                # the money may already be on its way
+                Transaction.saved_charge_at.is_(None),
                 Transaction.status == TransactionStatus.PENDING,
             )
             .values(status=TransactionStatus.CANCELED, updated_at=NOW_FUNC)
@@ -370,9 +374,41 @@ class TransactionRepository:
             select(Transaction).where(
                 Transaction.status == TransactionStatus.PENDING,
                 Transaction.expires_at <= cutoff,
+                # followed by its own sweep: a charge may have gone through
+                Transaction.saved_charge_at.is_(None),
             )
         )
         return [self._to_dto(row) for row in rows.all()]
+
+    async def list_open_saved_charges(
+        self, sent_before: datetime, limit: int
+    ) -> list[TransactionDto]:
+        rows = await self.session.scalars(
+            select(Transaction)
+            .where(
+                Transaction.status == TransactionStatus.PENDING,
+                Transaction.saved_charge_at <= sent_before,
+            )
+            .order_by(Transaction.saved_charge_at)
+            .limit(limit)
+        )
+        return [self._to_dto(row) for row in rows.all()]
+
+    async def has_open_saved_charge(self, user_id: int, order_id: Optional[int] = None) -> bool:
+        one_order = [Transaction.id == order_id] if order_id is not None else []
+        return (
+            await self.session.scalar(
+                select(Transaction.id)
+                .where(
+                    *one_order,
+                    Transaction.user_id == user_id,
+                    Transaction.status == TransactionStatus.PENDING,
+                    Transaction.saved_charge_at.is_not(None),
+                )
+                .limit(1)
+            )
+            is not None
+        )
 
     async def cancel_expired_pending(
         self, cutoff: datetime, ids: list[int]
@@ -479,24 +515,28 @@ class TransactionRepository:
         )
         return self._to_dto(row) if row is not None else None
 
-    async def remember_payment_method(
-        self, order_id: int, payment_method_id: Optional[str], shop_id: Optional[str]
-    ) -> None:
-        if not payment_method_id or not shop_id:
-            return
+    async def attach_saved_method(self, order_id: int, saved_method_id: int) -> None:
         await self.session.execute(
             update(Transaction)
-            .where(
-                Transaction.id == order_id,
-                Transaction.recurring_consent_id.is_not(None),
-                Transaction.is_test.is_(False),
-                Transaction.gateway_type == PaymentGatewayType.YOOKASSA,
-            )
-            .values(
-                saved_payment_method_id=payment_method_id,
-                payment_method_shop_id=shop_id,
-            )
+            .where(Transaction.id == order_id)
+            .values(saved_method_id=saved_method_id)
         )
+
+    async def last_paid_by_saved_method(self, user_id: int) -> dict[int, datetime]:
+        rows = await self.session.execute(
+            select(Transaction.saved_method_id, func.max(Transaction.paid_at))
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.saved_method_id.is_not(None),
+                Transaction.paid_at.is_not(None),
+            )
+            .group_by(Transaction.saved_method_id)
+        )
+        return {
+            method_id: paid_at
+            for method_id, paid_at in rows.tuples()
+            if method_id is not None and paid_at is not None
+        }
 
     async def fill_payment_method(self, order_id: int, method: PaymentMethodKind) -> None:
         # a method chosen at checkout stays: it is what the customer picked

@@ -15,6 +15,7 @@ from app.modules.recurring_payments.submission import (
     SubmissionOutcome,
     submit_recurring,
 )
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions import SubscriptionDto, SubscriptionRepository
 from app.modules.transactions import (
     PaymentTexts,
@@ -39,6 +40,7 @@ class RecurringDebit:
         user_repository: UserRepository,
         payment_texts: PaymentTexts,
         uow: UnitOfWork,
+        saved_method_repository: SavedMethodRepository,
     ) -> None:
         self._checks = checks
         self._recurring = recurring_repository
@@ -49,6 +51,7 @@ class RecurringDebit:
         self._users = user_repository
         self._payment_texts = payment_texts
         self._uow = uow
+        self._saved_methods = saved_method_repository
 
     async def charge_or_poll(self, subscription_id: int) -> None:
         async with self._uow:
@@ -85,7 +88,12 @@ class RecurringDebit:
         # possibly charged key into an unsent order
         async with self._uow:
             context = await self._submission_context(subscription_id, order)
-            if context is None:
+            card = (
+                await self._saved_methods.find(context[1].saved_method_id)
+                if context is not None and context[1].saved_method_id is not None
+                else None
+            )
+            if context is None or card is None:
                 await self._abandon_submission(subscription_id, order, unsubmitted, submitted_at)
                 return None
             order, mandate, terms, gateway = context
@@ -94,7 +102,7 @@ class RecurringDebit:
         # no transaction or row lock while the provider answers; a withdrawal landing
         # now stops the next cycle, this already-sent payment may still complete
         result = await submit_recurring(
-            gateway, order, text, mandate.payment_method_id or "", first_attempt=first_attempt
+            gateway, order, text, card.provider_method_id, first_attempt=first_attempt
         )
         async with self._uow:
             current = await self._transactions.get_by_id_for_update(order.id)
@@ -138,7 +146,7 @@ class RecurringDebit:
             if order.external_payment_id is None and order.status is TransactionStatus.PENDING:
                 if (
                     not mandate.enabled
-                    or not mandate.payment_method_id
+                    or not mandate.saved_method_id
                     or not await self._checks.enabled()
                     or await self._transactions.has_open_manual_order(
                         subscription_id, datetime_now()
@@ -159,7 +167,7 @@ class RecurringDebit:
         mandate = await self._recurring.get(subscription_id, for_update=True)
         if mandate is None or mandate.pending_transaction_id != order.id:
             return None
-        if not mandate.enabled or not mandate.payment_method_id or not await self._checks.enabled():
+        if not mandate.enabled or not mandate.saved_method_id or not await self._checks.enabled():
             await self._lifecycle.cancel_unsent(subscription_id, order.id)
             return None
         if await self._transactions.has_open_manual_order(subscription_id, datetime_now()):

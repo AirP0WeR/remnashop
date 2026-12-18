@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.core.constants import RECURRING_TERMS_ID_PATTERN
+from app.core.constants import INT32_MAX, RECURRING_TERMS_ID_PATTERN
 from app.core.dto import ResponseModel
 from app.core.enums import (
     Currency,
@@ -37,6 +37,9 @@ class CreateCheckoutRequest(BaseModel):
     legal_locale: Optional[Locale] = None
     expected_price: Optional[Decimal] = None
     replaces_order_id: Optional[int] = None
+    # a card from the checkout methods' saved_methods: charged without the payment page;
+    # gateway_type and payment_method are then ignored and expected_price is required
+    saved_method_id: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
     recurring_consent: bool = False
     recurring_terms_id: Optional[str] = Field(default=None, pattern=RECURRING_TERMS_ID_PATTERN)
 
@@ -277,6 +280,24 @@ class PaymentMethodResponse(ResponseModel):
     is_recommended: bool = False
 
 
+class SavedMethodOfferResponse(ResponseModel):
+    saved_method_id: int
+    gateway_type: PaymentGatewayType
+    currency: Currency
+    kind: Optional[PaymentMethodKind]
+    last4: Optional[str]
+    expiry_month: Optional[int]
+    expiry_year: Optional[int]
+    # quote the price with this method; null: the gateway's own page
+    payment_method: Optional[PaymentMethodKind]
+    requires_email: bool
+    asks_email: bool
+    recurring_available: bool
+    recurring_required: bool
+
+
 class PaymentMethodListResponse(ResponseModel):
     items: list[PaymentMethodResponse]
     total: int
+    # cards charged without the payment page; empty unless the shop allows it
+    saved_methods: list[SavedMethodOfferResponse]

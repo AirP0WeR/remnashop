@@ -27,6 +27,7 @@ from app.modules.recurring_payments.usecases import (
     SetOwnRecurringPaymentUseCase,
     WipeStalePaymentMethodsUseCase,
 )
+from app.modules.saved_methods import SavedMethodUsage
 from app.modules.subscriptions import RecurringPaymentCloser
 from app.modules.transactions import RecurringCheckout, RecurringOrderHooks
 
@@ -46,6 +47,7 @@ class RecurringPaymentsProvider(Provider):
     recurring_checkout = alias(source=RecurringCheckoutConsent, provides=RecurringCheckout)
     recurring_order_hooks = alias(source=RecurringLifecycle, provides=RecurringOrderHooks)
     recurring_payment_closer = alias(source=RecurringLifecycle, provides=RecurringPaymentCloser)
+    saved_method_usage = alias(source=RecurringLifecycle, provides=SavedMethodUsage)
     use_cases = provide_all(
         CheckRecurringPaymentUseCase,
         EnqueueRecurringPaymentsUseCase,

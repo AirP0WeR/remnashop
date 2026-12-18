@@ -2,15 +2,17 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.filters import in_ids
 from app.core.db.models.recurring_consent import RecurringConsent
 from app.core.db.models.recurring_payment import RecurringPayment
+from app.core.db.models.saved_payment_method import SavedPaymentMethod
 from app.core.db.models.subscription import Subscription
-from app.core.enums import PurchaseChannel
+from app.core.db.models.transaction import Transaction
+from app.core.enums import PurchaseChannel, TransactionStatus
 from app.core.utils.time import datetime_now
 from app.modules.recurring_payments.dto import (
     ConsentFacts,
@@ -36,7 +38,7 @@ class RecurringPaymentRepository:
         return RecurringPaymentDto(
             subscription_id=row.subscription_id,
             source_transaction_id=row.source_transaction_id,
-            payment_method_id=row.payment_method_id,
+            saved_method_id=row.saved_method_id,
             shop_id=row.shop_id,
             enabled=row.enabled,
             customer_disabled=row.customer_disabled,
@@ -245,18 +247,45 @@ class RecurringPaymentRepository:
             .values(subscription_id=subscription_id)
         )
 
-    async def wipe_stale_methods(self, before: datetime) -> int:
-        result = await self.session.execute(
-            update(RecurringPayment)
-            .where(
-                RecurringPayment.customer_disabled.is_(True),
-                RecurringPayment.disabled_at < before,
-                RecurringPayment.pending_transaction_id.is_(None),
-                RecurringPayment.payment_method_id.is_not(None),
-            )
-            .values(payment_method_id=None)
+    async def list_by_saved_methods(self, method_ids: list[int]) -> list[RecurringPaymentDto]:
+        rows = await self.session.scalars(
+            select(RecurringPayment)
+            .where(in_ids(RecurringPayment.saved_method_id, method_ids))
+            .order_by(RecurringPayment.subscription_id)
+            .execution_options(populate_existing=True)
         )
-        return int(result.rowcount or 0)  # type: ignore[attr-defined]
+        return [self._to_dto(row) for row in rows]
+
+    async def stale_method_ids(self, before: datetime) -> list[int]:
+        """Cards every subscription's owner withdrew before then, and cards nothing uses."""
+        used = exists().where(RecurringPayment.saved_method_id == SavedPaymentMethod.id)
+        still_needed = used.where(
+            or_(
+                RecurringPayment.customer_disabled.is_(False),
+                RecurringPayment.disabled_at.is_(None),
+                RecurringPayment.disabled_at >= before,
+                RecurringPayment.pending_transaction_id.is_not(None),
+            )
+        )
+        # paid with it and still undecided, or paid and about to renew from it
+        open_order = exists().where(
+            Transaction.saved_method_id == SavedPaymentMethod.id,
+            or_(
+                Transaction.status == TransactionStatus.PENDING,
+                and_(
+                    Transaction.status == TransactionStatus.PAID,
+                    Transaction.fulfilled_at.is_(None),
+                ),
+            ),
+        )
+        rows = await self.session.scalars(
+            select(SavedPaymentMethod.id).where(
+                ~open_order,
+                ~still_needed,
+                or_(used, SavedPaymentMethod.one_tap.is_(False)),
+            )
+        )
+        return list(rows)
 
     async def mark_submitted(self, subscription_id: int) -> datetime:
         token = await self.session.scalar(

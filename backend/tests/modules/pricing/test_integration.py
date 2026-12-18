@@ -191,6 +191,9 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
         FixedPaymentTexts(),
         make_recurring_checkout(plan_repository.session),
         AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
     )
     result = await create_checkout(
         user,

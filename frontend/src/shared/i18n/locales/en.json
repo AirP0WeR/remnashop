@@ -869,6 +869,8 @@
       "UsersBulkUnblockedEvent": "Users bulk unblocked",
       "TransactionRefundedEvent": "Transaction refunded",
       "PaidOrderNotFulfilledEvent": "Paid order not issued",
+      "SavedChargeUnknownEvent": "Saved card charge unconfirmed",
+      "SavedMethodRemovedEvent": "Saved card unlinked",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",
@@ -1893,7 +1895,8 @@
         "relay_enabled": "Every channel pays through one paygate relay, which holds its shop’s key; the shop fields aren’t used for new payments. Set paygate’s FORWARD_URL to the webhook URL above: its notifications are checked by signature instead of the YooKassa IP.",
         "payment_mode": "Single payments do not enable auto-renewal. Recurring only requires separate customer consent before payment. Single + recurring lets customers choose whether to enable auto-renewal. Enable recurring payments for the shop in YooKassa first.",
         "payment_methods": "Each enabled method is its own button in the bot and the cabinet, in this order; the customer lands straight on that method's page. “All methods” is the full YooKassa page. None enabled: one YooKassa button, as before. A method must be enabled in the contract of every YooKassa shop. SBP with auto-renewal consent lists only banks that support recurring payments.",
-        "recurring_consent_prechecked": "The auto-renewal consent box at checkout starts ticked; the customer can untick it. A pre-ticked consent to further charges may breach consumer protection law and YooKassa’s rules — turn on at your own risk."
+        "recurring_consent_prechecked": "At checkout the auto-renewal consent box is already ticked; the customer can untick it. A pre-ticked box may breach consumer protection law and YooKassa’s rules: turn on at your own risk.",
+        "one_tap_enabled": "A customer who agrees to auto-renewal also saves the card to their account and pays for later purchases with it in one tap, without the payment page. The consent text gains a line about it. Cards saved earlier become available for one-tap payment after the customer’s next consent."
       },
       "title": "Payment gateways",
       "description": "Configure payment gateways and their availability to customers",
@@ -1970,7 +1973,8 @@
         "recurring_retry_minutes": "Retry after a provider error",
         "recurring_max_overdue_hours": "Stop retrying after expiry",
         "recurring_notice_lead_hours": "Notice before charge",
-        "recurring_consent_prechecked": "Auto-renewal box ticked in advance",
+        "recurring_consent_prechecked": "Auto-renewal on by default",
+        "one_tap_enabled": "One-tap payment with a saved card",
         "min_amount": "Minimum payment amount"
       },
       "choices": {
@@ -5318,6 +5322,12 @@
     "REMNAWAVE_UNAVAILABLE": "The Remnawave panel is temporarily unavailable.",
     "RENEW_PLAN_MISMATCH": "Renewing to a different plan is a plan change.",
     "REQUEST_INVALID": "Some fields are filled in incorrectly.",
+    "SAVED_CHARGE_IN_PROGRESS": "The previous payment is still being processed. Don’t pay again: wait for its result.",
+    "SAVED_METHOD_CHARGING": "A payment with this card is still being processed. You can unlink the card once it has a result.",
+    "SAVED_METHOD_DECLINED": "The bank declined the payment. Choose another payment method.",
+    "SAVED_METHOD_NOT_AVAILABLE": "This saved card can’t be used for this payment. Choose another payment method.",
+    "SAVED_METHOD_NOT_FOUND": "Saved card not found.",
+    "SAVED_METHOD_PRICE_REQUIRED": "Paying with a saved card needs the price the customer saw.",
     "SESSION_AUDIENCE_MISMATCH": "This session can’t be used here. Sign in again.",
     "SESSION_NOT_FOUND": "Session not found.",
     "GRACE_SETTINGS_INVALID": "The grace period settings are invalid.",

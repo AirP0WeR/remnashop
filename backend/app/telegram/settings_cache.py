@@ -10,6 +10,7 @@ from app.modules.legal import LegalDocumentDto, LegalRepository
 from app.modules.plans import PlanDto, PlanRepository
 from app.modules.pricing import CurrencyRateTable, PricingRepository, PricingSettingsDto
 from app.modules.referrals import ReferralRepository, ReferralSettingsDto
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings import (
     AccessSettingsDto,
     BotCommandDto,
@@ -128,6 +129,15 @@ class CachedPlanRepository(PlanRepository):
         return [plan for plan in await self.list_all() if plan.id in wanted]
 
 
+class CachedSavedMethodRepository(SavedMethodRepository):
+    def __init__(self, session: AsyncSession, cache: SettingsSnapshotCache) -> None:
+        super().__init__(session)
+        self._cache = cache
+
+    async def shop_has_any(self) -> bool:
+        return await self._cache.get("saved_methods", super().shop_has_any)
+
+
 class SettingsCacheProvider(Provider):
     """Registered after the module providers in the bot's container only: api
     and worker keep reading these rows fresh."""
@@ -169,3 +179,9 @@ class SettingsCacheProvider(Provider):
         self, session: AsyncSession, cache: SettingsSnapshotCache
     ) -> PlanRepository:
         return CachedPlanRepository(session, cache)
+
+    @provide(scope=Scope.REQUEST)
+    def saved_method_repository(
+        self, session: AsyncSession, cache: SettingsSnapshotCache
+    ) -> SavedMethodRepository:
+        return CachedSavedMethodRepository(session, cache)

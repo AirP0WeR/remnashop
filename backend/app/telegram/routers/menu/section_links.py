@@ -1,6 +1,8 @@
+from contextlib import suppress
 from typing import Any, Optional
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandStart
 from aiogram.fsm.state import State
 from aiogram.types import Message
@@ -13,12 +15,14 @@ from app.core.constants import (
     BUY_START_PAYLOAD,
     DEVICES_START_PAYLOAD,
     LEGAL_START_PAYLOAD,
+    OFFER_START_PAYLOAD,
     PROMOCODE_INPUT_START_PAYLOAD,
+    RECURRING_TERMS_START_PAYLOAD,
     REFERRALS_START_PAYLOAD,
     RENEW_START_PAYLOAD,
     SUBSCRIPTIONS_START_PAYLOAD,
 )
-from app.core.enums import PurchaseType
+from app.core.enums import LegalDocumentKind, PurchaseChannel, PurchaseType
 from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.referrals import GetReferralSettingsUseCase
 from app.modules.settings import GetShopSettingsUseCase
@@ -30,7 +34,12 @@ from app.modules.users import UserDto
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY, menu_flags
 from app.telegram.i18n import get_translator
 from app.telegram.notice import answer_notice
-from app.telegram.routers.legal.handlers import send_legal_list
+from app.telegram.routers.legal.handlers import (
+    send_legal_document,
+    send_legal_list,
+    send_recurring_terms,
+)
+from app.telegram.routers.purchase.handlers import RECURRING_TERMS_KEY
 from app.telegram.routers.subscriptions.handlers import open_devices, open_subscriptions
 from app.telegram.states import MainMenu, Promocode, Purchase, Referrals
 
@@ -172,3 +181,51 @@ async def on_legal_link(
 ) -> None:
     if not await send_legal_list(message, user, list_visible_legal_documents, i18n, redis):
         await _open_menu(dialog_manager)
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args == OFFER_START_PAYLOAD))
+async def on_offer_link(
+    message: Message,
+    user: UserDto,
+    list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
+    i18n: FromDishka[TranslatorHub],
+    redis: FromDishka[Redis],
+) -> None:
+    # the window it was tapped in stays: only the document comes, and the /start goes
+    await _drop_command(message)
+    documents = await list_visible_legal_documents.execute(PurchaseChannel.BOT, user.language)
+    offer = next((d for d in documents if d.kind is LegalDocumentKind.OFFER), None)
+    if offer is None:
+        return
+    runner = get_translator(i18n, user)
+    await send_legal_document(message, redis, user, runner, f"# {offer.title}\n\n{offer.body}")
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args == RECURRING_TERMS_START_PAYLOAD))
+async def on_recurring_terms_link(
+    message: Message,
+    user: UserDto,
+    dialog_manager: DialogManager,
+    list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
+    i18n: FromDishka[TranslatorHub],
+    redis: FromDishka[Redis],
+) -> None:
+    await _drop_command(message)
+    runner = get_translator(i18n, user)
+    # the terms of the purchase on screen, as its confirmation stored them
+    terms: Any = (
+        dialog_manager.current_context().dialog_data.get(RECURRING_TERMS_KEY)
+        if dialog_manager.has_context()
+        else None
+    )
+    if not isinstance(terms, dict) or not terms.get("text"):
+        await answer_notice(message, runner.get("ntf-recurring.unavailable"), important=True)
+        return
+    await send_recurring_terms(
+        message, redis, user, runner, list_visible_legal_documents, terms["text"]
+    )
+
+
+async def _drop_command(message: Message) -> None:
+    with suppress(TelegramAPIError):
+        await message.delete()

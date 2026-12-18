@@ -58,9 +58,15 @@ class _Message:
         self.sent: list[dict[str, Any]] = []
 
     async def answer(
-        self, text: str, reply_markup: Optional[Any] = None, parse_mode: Optional[str] = None
+        self,
+        text: str,
+        reply_markup: Optional[Any] = None,
+        parse_mode: Optional[str] = None,
+        important: bool = False,
     ) -> dict[str, Any]:
         sent = {"text": text, "markup": reply_markup}
+        if important:
+            sent["important"] = True
         self.sent.append(sent)
         return sent
 
@@ -205,6 +211,7 @@ async def test_start_without_a_cabinet_url_sends_no_button(
     )  # type: ignore[arg-type]
 
     assert message.sent[0]["text"] == "ntf-cabinet-login.unavailable"
+    assert message.sent[0]["important"]
     assert message.sent[0]["markup"] is None
     # the start link isn't spent by a misconfigured cabinet
     assert await store.peek(start) is not None
@@ -340,6 +347,7 @@ async def test_staff_link_start_needs_no_cabinet_and_promises_no_merge(
     else:
         # the Telegram has an account of its own: refused at once, never merged
         assert message.sent[0]["text"] == "ntf-cabinet-link.staff-taken"
+        assert message.sent[0]["important"]
         assert answer.calls == [(start, None, True)]
 
 

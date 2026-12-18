@@ -40,6 +40,17 @@ class PaidOrderNotFulfilledEvent(SystemEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SavedChargeUnknownEvent(SystemEvent):
+    """Charged to a saved card, and YooKassa never said whether the money left it."""
+
+    category: ClassVar[EventCategory] = EventCategory.PAYMENT
+    order_id: int
+    user_id: int
+    amount: str
+    currency: Currency
+
+
+@dataclass(frozen=True, kw_only=True)
 class TransactionFulfilledManuallyEvent(ActorTargetEvent):
     category: ClassVar[EventCategory] = EventCategory.PAYMENT
     order_id: int
@@ -91,6 +102,8 @@ class TransactionCanceledEvent(SystemEvent):
     category: ClassVar[EventCategory] = EventCategory.PAYMENT
     order_id: int
     user_id: int
+    # the customer was told in the checkout itself
+    answered: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -145,6 +145,8 @@ async def _on_not_fulfilled(event: PaidOrderNotFulfilledEvent, entry: StoredEven
 async def _on_abandoned(
     event: Union[TransactionCanceledEvent, TransactionExpiredEvent], entry: StoredEvent
 ) -> None:
+    if isinstance(event, TransactionCanceledEvent) and event.answered:
+        return
     await _show_payment_canceled.kiq(order_id=event.order_id)
 
 

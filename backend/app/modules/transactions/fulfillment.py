@@ -4,10 +4,12 @@ from typing import Optional
 from app.core.db.uow import UnitOfWork
 from app.core.enums import TransactionStatus
 from app.core.ports import EventPublisher
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions import PurchaseIdempotencyRepository, PurchaseSubscriptionDispatch
 from app.modules.transactions.dto import TransactionDto
 from app.modules.transactions.gateways.base import ProviderPayment
 from app.modules.transactions.repository import TransactionRepository
+from app.modules.transactions.saved_cards import remember_saved_card
 from app.modules.transactions.unpaid_orders import UNPAID_FINAL, clear_late_payment
 from app.modules.users import UserRepository
 
@@ -21,6 +23,7 @@ async def settle_verified_payment(
     event_publisher: EventPublisher,
     uow: UnitOfWork,
     dispatch: PurchaseSubscriptionDispatch,
+    saved_method_repository: SavedMethodRepository,
 ) -> bool:
     if order.status is TransactionStatus.PAID:
         return False
@@ -36,8 +39,11 @@ async def settle_verified_payment(
         )
         if not moved:
             return False
-        await transaction_repository.remember_payment_method(
-            order.id, payment.saved_payment_method_id, payment.payment_method_shop_id
+        await remember_saved_card(
+            current,
+            payment,
+            saved_methods=saved_method_repository,
+            transactions=transaction_repository,
         )
         if payment.payment_method is not None:
             await transaction_repository.fill_payment_method(order.id, payment.payment_method)

@@ -145,6 +145,9 @@ def checkout_use_case(
         FixedPaymentTexts(),
         make_recurring_checkout(plan_repository.session),
         AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
     )
 
 

@@ -24,6 +24,7 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, PaymentGatewayError
 from app.core.utils.time import datetime_now
 from app.modules.gateways.repository import GatewayRepository
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions.dto import (
     CheckTransactionPaymentDto,
     CreateTransactionDto,
@@ -135,6 +136,7 @@ def _use_case(
         events,
         uow,
         dispatch,
+        SavedMethodRepository(session),
     )
 
 

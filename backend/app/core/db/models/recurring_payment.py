@@ -5,7 +5,6 @@ from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import BaseSql
-from app.core.db.encrypted_string import EncryptedString
 from app.core.db.timestamp import TimestampMixin
 
 
@@ -16,7 +15,10 @@ class RecurringPayment(BaseSql, TimestampMixin):
         ForeignKey("subscriptions.id", ondelete="CASCADE"), primary_key=True
     )
     source_transaction_id: Mapped[Optional[int]] = mapped_column(ForeignKey("transactions.id"))
-    payment_method_id: Mapped[Optional[str]] = mapped_column(EncryptedString())
+    saved_method_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("saved_payment_methods.id", ondelete="SET NULL"), index=True
+    )
+    # outlives the card: a payment already sent is still polled in its shop
     shop_id: Mapped[str] = mapped_column(String(128), default="", server_default="")
     consent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("recurring_consents.id"))
     enabled: Mapped[bool] = mapped_column(default=False, server_default="false")
