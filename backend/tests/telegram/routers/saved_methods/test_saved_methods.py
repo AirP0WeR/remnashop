@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 from app.core.constants import USER_KEY
 from app.core.enums import Locale, PaymentMethodKind, PurchaseChannel
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import AppError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.modules.saved_methods.dto import OwnSavedMethodDto, RemoveSavedMethodDto
 from app.telegram.routers.saved_methods.dialog import router
 from app.telegram.routers.saved_methods.getters import confirm_remove_getter, list_getter
@@ -148,4 +148,14 @@ async def test_a_second_tap_on_remove_also_ends_in_the_list() -> None:
     manager, _, callback = await _remove(NotFoundError("x", code=ErrorCode.SAVED_METHOD_NOT_FOUND))
 
     callback.answer.assert_awaited_once()
+    manager.switch_to.assert_awaited_once_with(SavedMethods.LIST)
+
+
+async def test_a_card_being_charged_stays_and_says_so_for_longer() -> None:
+    manager, _, callback = await _remove(ConflictError("x", code=ErrorCode.SAVED_METHOD_CHARGING))
+
+    callback.answer.assert_awaited_once_with(
+        "⏳ Оплата этой картой ещё обрабатывается. Отвязать карту можно после её результата.",
+        important=True,
+    )
     manager.switch_to.assert_awaited_once_with(SavedMethods.LIST)

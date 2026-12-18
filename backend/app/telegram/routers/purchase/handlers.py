@@ -99,6 +99,13 @@ _ERROR_KEYS: Final[dict[ErrorCode, str]] = {
     ErrorCode.SAVED_CHARGE_IN_PROGRESS: "ntf-purchase.charge-in-progress",
     ErrorCode.RECURRING_PAYMENT_IN_PROGRESS: "ntf-recurring.payment-in-progress",
 }
+_IMPORTANT_REFUSALS: Final[frozenset[ErrorCode]] = frozenset(
+    {
+        ErrorCode.SAVED_METHOD_DECLINED,
+        ErrorCode.SAVED_METHOD_NOT_AVAILABLE,
+        ErrorCode.SAVED_CHARGE_IN_PROGRESS,
+    }
+)
 
 
 def checkout_error_key(error: AppError) -> str:
@@ -734,7 +741,11 @@ async def on_confirm(
         if error.code is ErrorCode.PAYMENTS_DISABLED:
             # the text promises a message once payments are back
             await join_payment_waitlist(user)
-        await answer_notice(callback, runner.get(checkout_error_key(error)))
+        await answer_notice(
+            callback,
+            runner.get(checkout_error_key(error)),
+            important=error.code in _IMPORTANT_REFUSALS,
+        )
         await _after_refusal(error, dialog_manager)
         return
     if result.confirmation_url is None:

@@ -54,6 +54,21 @@ async def test_button_press_gets_a_message_instead_of_an_alert() -> None:
     sent.delete.assert_awaited_once()
 
 
+@pytest.mark.parametrize(("important", "seconds"), [(False, 5), (True, 10)])
+async def test_an_important_notice_stays_longer(
+    monkeypatch: pytest.MonkeyPatch, important: bool, seconds: int
+) -> None:
+    scheduled: list[int] = []
+    monkeypatch.setattr(notice, "delete_later", lambda sent, ttl: scheduled.append(ttl))
+    monkeypatch.setattr(notice, "_NOTICE_TTL_S", 5)
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock(return_value=MagicMock(spec=Message))
+
+    await answer_notice(message, "❌ Declined.", important=important)
+
+    assert scheduled == [seconds]
+
+
 async def test_premium_emoji_markup_becomes_a_tg_emoji() -> None:
     message = MagicMock(spec=Message)
     message.answer = AsyncMock(return_value=MagicMock(spec=Message, delete=AsyncMock()))

@@ -10,7 +10,10 @@ from app.telegram import notice
 def _plain_notices(monkeypatch: pytest.MonkeyPatch) -> None:
     # handlers are checked for what they say; the notice itself in test_notice.py
     async def _answer(event: Any, text: str, **kwargs: Any) -> None:
-        await event.answer(text)
+        if kwargs.get("important"):
+            await event.answer(text, important=True)
+        else:
+            await event.answer(text)
 
     for name, module in list(sys.modules.items()):
         if (

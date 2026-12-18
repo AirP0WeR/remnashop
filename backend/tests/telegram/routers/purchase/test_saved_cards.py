@@ -200,7 +200,8 @@ async def test_a_refused_charge_says_why(
 ) -> None:
     manager, callback = await _paid_with_card(error=error)
 
-    callback.answer.assert_awaited_once_with(notice)
+    # a refusal about money stays twice as long
+    callback.answer.assert_awaited_once_with(notice, important=True)
     if window is None:
         manager.switch_to.assert_not_awaited()
     else:

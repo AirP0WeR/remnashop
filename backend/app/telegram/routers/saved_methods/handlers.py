@@ -49,5 +49,9 @@ async def on_remove(
         key = "ntf-saved-method.gone"
     except ConflictError:
         key = "ntf-saved-method.charging"
-    await answer_notice(callback, get_translator(i18n, user).get(key))
+    await answer_notice(
+        callback,
+        get_translator(i18n, user).get(key),
+        important=key == "ntf-saved-method.charging",
+    )
     await dialog_manager.switch_to(SavedMethods.LIST)
