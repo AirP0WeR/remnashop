@@ -30,7 +30,9 @@ class TranslationRepository:
         return TranslationEntryDto.model_validate(row, from_attributes=True)
 
     async def list_active_locales(self) -> list[Locale]:
-        result = await self.session.execute(select(ActiveLocale.locale))
+        result = await self.session.execute(
+            select(ActiveLocale.locale).order_by(ActiveLocale.is_default.desc(), ActiveLocale.id)
+        )
         return list(result.scalars())
 
     async def lock_active_locales(self) -> None:
