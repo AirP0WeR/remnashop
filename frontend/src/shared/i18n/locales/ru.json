@@ -1729,7 +1729,7 @@
       "snowOnlyFlakesHint": "Без сугробов",
       "snowWithDrifts": "Снегопад и сугробы",
       "snowWithDriftsHint": "Снег лежит на карточках",
-      "advancedLabel": "Продвинутые настройки",
+      "advancedLabel": "Расширенные настройки",
       "advancedHint": "Цвета интерфейса и свой CSS",
       "theme": {
         "colorsLabel": "Цвета интерфейса",

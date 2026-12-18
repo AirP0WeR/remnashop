@@ -189,8 +189,13 @@ body {
 
 .react-colorful__hue,
 .react-colorful__alpha {
-  height: 14px;
   margin-top: 10px;
+  border-radius: 9999px;
+}
+
+/* the library's own .react-colorful__last-control (bottom corners only) is
+   injected after this sheet and would win at equal specificity */
+.react-colorful .react-colorful__last-control {
   border-radius: 9999px;
 }
 
