@@ -1192,6 +1192,51 @@ async def test_a_renewal_switches_the_panel_back_off_for_a_pause_placed_meanwhil
     assert "droppedConnections" in remnawave_store[96_331]
 
 
+async def test_a_failed_switch_back_off_is_left_to_the_restore_cron(
+    rule: _Rule,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    plan_repository: PlanRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _switch_on(settings_repository)
+    plan = await _plan(plan_repository)
+    target = await _expired(
+        subscription_repository, user_repository, remnawave_store, 96_332, days_ago=8, plan=plan
+    )
+    await rule.sweep.system()
+    switched_off = await subscription_repository.get_by_id(target.id)
+    buyer = await user_repository.find_by_id(target.user_id)
+    assert buyer is not None
+    _paused_during_panel_call(remnawave_sdk, uow, subscription_repository, target.id, monkeypatch)
+
+    async def panel_down(*args: Any) -> Any:
+        raise RuntimeError("panel down")
+
+    monkeypatch.setattr(remnawave_sdk.users, "disable_user", panel_down)
+
+    renewed = await rule.purchase(buyer, _renewal(switched_off, plan))
+
+    assert renewed.status is SubscriptionStatus.DISABLED
+    assert remnawave_store[96_332]["status"] == "ACTIVE"
+    assert (await subscription_repository.get_by_id(target.id)).panel_restore_due_at is not None
+    monkeypatch.undo()
+
+    await RestoreDuePanelConfigsUseCase(
+        subscription_repository, settings_repository, remnawave_sdk, uow
+    ).system()
+
+    assert remnawave_store[96_332]["status"] == "DISABLED"
+    assert "droppedConnections" in remnawave_store[96_332]
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.panel_restore_due_at is None
+    assert [off.source for off in after.switch_offs] == [SwitchOffSource.ADMIN]
+
+
 async def test_a_plan_change_switches_the_panel_back_off_for_a_pause_placed_meanwhile(
     rule: _Rule,
     subscription_repository: SubscriptionRepository,

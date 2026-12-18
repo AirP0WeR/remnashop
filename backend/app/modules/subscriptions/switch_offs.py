@@ -55,12 +55,20 @@ def paused_meanwhile(before: SubscriptionDto, locked: SubscriptionDto) -> bool:
     )
 
 
-async def switch_back_off(remnawave_sdk: RemnawaveSDK, subscription: SubscriptionDto) -> None:
-    """After the purchase's commit; the row is DISABLED with the pause's reason either way."""
+async def switch_back_off(
+    remnawave_sdk: RemnawaveSDK,
+    repository: SubscriptionRepository,
+    uow: UnitOfWork,
+    subscription: SubscriptionDto,
+) -> None:
+    """The row is DISABLED with its reasons either way; a failure is left to the restore
+    cron, before the panel's next webhook reads the switched-on user as lifting them."""
     try:
         await remnawave_sdk.users.disable_user(subscription.remnawave_user_id)
     except Exception:
-        logger.exception(f"Failed to switch paused subscription '{subscription.id}' back off")
+        logger.exception(f"Failed to switch subscription '{subscription.id}' back off")
+        async with uow:
+            await repository.mark_panel_restore_due(subscription.id, datetime_now())
         return
     await drop_connections(remnawave_sdk, subscription.remnawave_user_id)
 
@@ -178,34 +186,15 @@ class SwitchOffService:
         async with self._uow:
             locked = await self._subscription_repository.get_by_id_for_update(subscription_id)
             if locked.status is SubscriptionStatus.DELETED:
-                # a plan change meanwhile handed the panel user to a new row, which may
-                # carry the reasons on
-                successor = (
-                    await self._subscription_repository.find_by_remnawave_user_id_for_update(
-                        current.remnawave_user_id
-                    )
-                )
-                if successor is None or not successor.is_switched_off:
-                    return locked
-                # under the new row's lock: its switch-on webhook waits and finds the reasons
-                await self._remnawave_sdk.users.disable_user(current.remnawave_user_id)
-                await drop_connections(self._remnawave_sdk, current.remnawave_user_id)
+                await self._switch_successor_back_off(current)
                 return locked
             # a reason put again meanwhile (new terms, new claim) is a new one: it stays
             unchanged = [off for off in locked.switch_offs if off in seen]
             if seen and not unchanged:
                 if not locked.is_switched_off:
-                    # lifted meanwhile: the panel is on, as it should be
-                    synced = await self._lifecycle_service.sync_status(
-                        subscription_id, panel_status, lifted_by=lifted_by
+                    return await self._lifted_meanwhile(
+                        subscription_id, seen, panel_status, lifted_by, on_lifted
                     )
-                    # by the webhook of our own switch-on, which records no lift of its own
-                    echoed = await self._subscription_repository.claim_panel_lifts(
-                        [off.id for off in seen], lifted_by=lifted_by
-                    )
-                    if echoed and on_lifted is not None:
-                        await on_lifted(synced)
-                    return synced
                 # every reason it came for was put again: nothing lifted
                 lifted = locked
             else:
@@ -222,9 +211,41 @@ class SwitchOffService:
                     return lifted
 
         # a reason put meanwhile wants it off
-        await self._remnawave_sdk.users.disable_user(current.remnawave_user_id)
-        await drop_connections(self._remnawave_sdk, current.remnawave_user_id)
+        await switch_back_off(self._remnawave_sdk, self._subscription_repository, self._uow, lifted)
         return lifted
+
+    async def _switch_successor_back_off(self, current: SubscriptionDto) -> None:
+        # a plan change meanwhile handed the panel user to a new row, which may carry the
+        # reasons on
+        successor = await self._subscription_repository.find_by_remnawave_user_id_for_update(
+            current.remnawave_user_id
+        )
+        if successor is None or not successor.is_switched_off:
+            return
+        # under the new row's lock: its switch-on webhook waits and finds the reasons
+        await switch_back_off(
+            self._remnawave_sdk, self._subscription_repository, self._uow, successor
+        )
+
+    async def _lifted_meanwhile(
+        self,
+        subscription_id: int,
+        seen: list[SwitchOffDto],
+        panel_status: SubscriptionStatus,
+        lifted_by: SwitchOffLiftedBy,
+        on_lifted: Optional[OnLifted],
+    ) -> SubscriptionDto:
+        # the panel is on, as it should be
+        synced = await self._lifecycle_service.sync_status(
+            subscription_id, panel_status, lifted_by=lifted_by
+        )
+        # by the webhook of our own switch-on, which records no lift of its own
+        echoed = await self._subscription_repository.claim_panel_lifts(
+            [off.id for off in seen], lifted_by=lifted_by
+        )
+        if echoed and on_lifted is not None:
+            await on_lifted(synced)
+        return synced
 
     async def _lift(
         self, subscription_id: int, offs: list[SwitchOffDto], lifted_by: SwitchOffLiftedBy

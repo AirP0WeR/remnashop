@@ -61,8 +61,8 @@ from tests.modules.subscriptions.factories import (
     create_subscription,
     make_eligibility,
     make_lift_hold,
-    make_plan_snapshot,
     make_place_hold,
+    make_plan_snapshot,
     make_set_enabled,
     snapshot_from_plan,
 )

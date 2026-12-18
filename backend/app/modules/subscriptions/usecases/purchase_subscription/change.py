@@ -221,7 +221,9 @@ class ChangePurchase:
         paused: bool,
     ) -> SubscriptionDto:
         if paused:
-            await switch_back_off(self._remnawave_sdk, updated)
+            await switch_back_off(
+                self._remnawave_sdk, self._subscription_repository, self._uow, updated
+            )
         if data.duration_days == 0 and old.is_unlimited and data.price_paid == ZERO_AMOUNT:
             # the credit paid for it all: switching back and forth mustn't buy a reset
             data = replace(data, reset_traffic=False)

@@ -316,7 +316,9 @@ class RenewPurchase:
 
         await self._push_after_commit(subscription, left_grace, revived=revived)
         if paused and target.disabled_by_expiry:
-            await switch_back_off(self._remnawave_sdk, subscription)
+            await switch_back_off(
+                self._remnawave_sdk, self._subscription_repository, self._uow, subscription
+            )
 
         logger.info(
             f"{actor.log} Renewed subscription '{subscription.id}' by {data.duration_days}d"

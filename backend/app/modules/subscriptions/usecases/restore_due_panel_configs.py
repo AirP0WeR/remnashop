@@ -12,7 +12,12 @@ from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.settings import GraceSettingsDto, SettingsRepository
 from app.modules.subscriptions.dto import SubscriptionDto
-from app.modules.subscriptions.panel import panel_refused, panel_user_gone, restore
+from app.modules.subscriptions.panel import (
+    drop_connections,
+    panel_refused,
+    panel_user_gone,
+    restore,
+)
 from app.modules.subscriptions.repository import SubscriptionRepository
 
 _BATCH: Final[int] = 100
@@ -87,6 +92,9 @@ class RestoreDuePanelConfigsUseCase(UseCase[None, None]):
             # a paid term whose turning on failed, the expiry rule's switch-off ending:
             # the row says it runs
             request = request.model_copy(update={"status": UserStatus.ACTIVE})
+        elif owner.status is SubscriptionStatus.DISABLED:
+            # switching it back off failed: the row's reasons say it stays off
+            request = request.model_copy(update={"status": UserStatus.DISABLED})
         try:
             await self._remnawave_sdk.users.update_user(request)
         except Exception as error:
@@ -95,5 +103,7 @@ class RestoreDuePanelConfigsUseCase(UseCase[None, None]):
                 return True
             logger.exception(f"Failed to restore the panel config of '{marked_id}'")
             return False
+        if owner.status is SubscriptionStatus.DISABLED:
+            await drop_connections(self._remnawave_sdk, owner.remnawave_user_id)
         logger.info(f"Restored the panel config of subscription '{marked_id}'")
         return True
