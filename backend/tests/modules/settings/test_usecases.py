@@ -11,7 +11,7 @@ from app.core.config import AppConfig
 from app.core.db.models import EventOutboxEntry
 from app.core.db.models.user import User
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, OAuthProvider, Role
+from app.core.enums import BackgroundMode, Locale, OAuthProvider, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import (
     NotFoundError,
@@ -1023,7 +1023,7 @@ async def test_owner_can_update_appearance_settings(
             primary_color="#22d3ee",
             shader_base="#111111",
             shader_tones=["#222222", None, "#444444"],
-            shader_enabled=False,
+            background_mode=BackgroundMode.STATIC,
         ),
     )
 
@@ -1136,7 +1136,7 @@ async def test_owner_can_reset_appearance_settings(
             primary_color="#22d3ee",
             shader_base="#111111",
             shader_tones=["#222222", None, "#444444"],
-            shader_enabled=False,
+            background_mode=BackgroundMode.STATIC,
         ),
     )
     settings = await reset_use_case(OWNER, AppearanceTarget.DASHBOARD)

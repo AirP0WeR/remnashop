@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
+  type BackgroundMode,
   appearanceImageUrl,
   DEFAULT_FAVICON_HREF,
   getAppearance,
@@ -83,7 +84,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [previewColor, setPreviewColor] = useState<string | null>(null);
   const effectiveColor = previewColor ?? (state.kind === "ready" ? state.data.primary_color : null);
   const [previewShaderColors, setPreviewShaderColors] = useState<ShaderColors | null>(null);
-  const [previewShaderEnabled, setPreviewShaderEnabled] = useState<boolean | null>(null);
+  const [previewBackgroundMode, setPreviewBackgroundMode] = useState<BackgroundMode | null>(null);
   const [previewSnowEnabled, setPreviewSnowEnabled] = useState<boolean | null>(null);
   const [previewSnowDriftsEnabled, setPreviewSnowDriftsEnabled] = useState<boolean | null>(null);
   const [previewTheme, setPreviewTheme] = useState<ThemePreview | null>(null);
@@ -134,8 +135,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
             setPreviewColor,
             previewShaderColors,
             setPreviewShaderColors,
-            previewShaderEnabled,
-            setPreviewShaderEnabled,
+            previewBackgroundMode,
+            setPreviewBackgroundMode,
             previewSnowEnabled,
             setPreviewSnowEnabled,
             previewSnowDriftsEnabled,

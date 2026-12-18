@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.models.appearance_settings import AppearanceSettings
 from app.core.db.models.oauth_settings import OAuthSettings
+from app.core.enums import BackgroundMode
 from app.modules.settings.dto import (
     AppearanceImageKind,
     AppearanceTarget,
@@ -323,6 +324,19 @@ async def test_get_appearance_settings_returns_defaults_when_missing(
     assert settings.has_favicon is False
 
 
+async def test_solid_background_turns_the_legacy_shader_flag_off(
+    settings_repository: SettingsRepository,
+) -> None:
+    settings = await settings_repository.update_appearance_settings(
+        UpdateAppearanceSettingsDto(
+            target=AppearanceTarget.DASHBOARD, background_mode=BackgroundMode.SOLID
+        )
+    )
+
+    assert settings.background_mode == BackgroundMode.SOLID
+    assert settings.shader_enabled is False
+
+
 async def test_a_theme_color_no_longer_offered_is_dropped_on_read(
     settings_repository: SettingsRepository, session: AsyncSession
 ) -> None:
@@ -355,7 +369,7 @@ async def test_update_appearance_settings_persists_partial_updates(
             primary_color="#ff0000",
             shader_base="#111111",
             shader_tones=["#222222", None, "#444444"],
-            shader_enabled=False,
+            background_mode=BackgroundMode.STATIC,
             snow_enabled=True,
             snow_drifts_enabled=True,
         )
@@ -416,7 +430,7 @@ async def test_reset_appearance_settings_clears_all_fields(
             primary_color="#ff0000",
             shader_base="#111111",
             shader_tones=["#222222", None, "#444444"],
-            shader_enabled=False,
+            background_mode=BackgroundMode.STATIC,
             snow_enabled=True,
             snow_drifts_enabled=True,
         )

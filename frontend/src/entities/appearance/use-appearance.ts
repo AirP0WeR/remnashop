@@ -1,6 +1,6 @@
 import { useContext, useMemo } from "react";
 
-import type { AppearanceSettings } from "@entities/appearance/api";
+import type { AppearanceSettings, BackgroundMode } from "@entities/appearance/api";
 import { useShaderMuted } from "@shared/lib/shader-mute";
 import type { ShaderColors } from "@shared/lib/shader-palette";
 import type { AsyncState } from "@shared/lib/use-async-resource";
@@ -57,12 +57,13 @@ export function useEffectiveShaderColors(): ShaderColors {
   return previewShaderColors ?? savedColors;
 }
 
-// on while loading, as on the backend; the per-viewer mute wins over both
-export function useEffectiveShaderEnabled(): boolean {
+// animated while loading, as on the backend; the per-viewer mute stills an animated one
+export function useEffectiveBackgroundMode(): BackgroundMode {
   const state = useAppearance();
-  const { previewShaderEnabled } = useAppearancePreview();
+  const { previewBackgroundMode } = useAppearancePreview();
   const muted = useShaderMuted();
-  return !muted && (previewShaderEnabled ?? (state.kind === "ready" ? state.data.shader_enabled : true));
+  const mode = previewBackgroundMode ?? (state.kind === "ready" ? state.data.background_mode : "ANIMATED");
+  return muted && mode === "ANIMATED" ? "STATIC" : mode;
 }
 
 // off while loading, as on the backend

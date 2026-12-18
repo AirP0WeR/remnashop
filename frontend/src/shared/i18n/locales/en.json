@@ -1622,7 +1622,18 @@
       "brandNameLabel": "Brand name",
       "accentColorLabel": "Accent color",
       "presetsLabel": "Presets",
-      "shaderEnabledLabel": "Background animation",
+      "backgroundLabel": "Background",
+      "backgroundModes": {
+        "ANIMATED": "Animated",
+        "STATIC": "Gradient",
+        "SOLID": "Solid"
+      },
+      "backgroundModeHints": {
+        "ANIMATED": "A slow animation of the base color and three tones",
+        "STATIC": "The same gradient, standing still",
+        "SOLID": "One color, no gradient — the lightest on the GPU"
+      },
+      "backgroundColor": "Background color",
       "snowEnabledLabel": "Snow",
       "snowHint": "A seasonal touch: snow falls while you work and settles when you step away",
       "snowHintCabinet": "A seasonal touch: snow falls while a customer browses and settles when they step away",
@@ -1630,6 +1641,27 @@
       "snowOnlyFlakesHint": "No snowdrifts",
       "snowWithDrifts": "Snowfall and drifts",
       "snowWithDriftsHint": "Snow settles on the cards",
+      "advancedLabel": "Advanced settings",
+      "advancedHint": "Interface colors and custom CSS",
+      "theme": {
+        "colorsLabel": "Interface colors",
+        "cssLabel": "Custom CSS",
+        "cssHint": "Applied on top of the dashboard’s styles. --color-* and --radius-* variables stay stable across versions; interface classes may change",
+        "resetAll": "Reset colors and CSS",
+        "colors": {
+          "foreground": "Main text",
+          "muted-foreground": "Secondary text",
+          "surface": "Main panel",
+          "popover": "Dialogs and menus",
+          "border": "Borders",
+          "glass-border": "Panel edges",
+          "tint": "Glass highlights and fill",
+          "well": "Input fields",
+          "success": "Success",
+          "warning": "Warning",
+          "error": "Error"
+        }
+      },
       "shaderOwnBaseLabel": "Custom base color",
       "shaderBase": "Base color",
       "shaderToneAuto": "Tone {{number}} · auto",
@@ -1653,29 +1685,7 @@
       "resetConfirmTitle": "Reset appearance?",
       "resetConfirmMessage": "Brand name, accent color and background shader will return to their defaults. Uploaded logo, favicon and PWA icon will be deleted.",
       "resetSuccess": "Reset to defaults.",
-      "resetError": "Failed to reset appearance settings.",
-      "theme": {
-        "title": "Theme and custom CSS",
-        "description": "Repaint the dashboard's colors and add your own styles",
-        "colorsLabel": "Theme colors",
-        "cssLabel": "Custom CSS",
-        "cssHint": "Loaded after the dashboard's own styles. Only the --color-* and --radius-* variables stay the same between updates; a rule on any other class may stop working after an update.",
-        "resetAll": "Reset all",
-        "colors": {
-          "foreground": "Main text",
-          "muted-foreground": "Secondary text",
-          "surface": "Surface",
-          "popover": "Popovers",
-          "input": "Input fields",
-          "border": "Borders",
-          "glass-border": "Glass panel edges",
-          "tint": "Glass highlights and edges",
-          "well": "Field background",
-          "success": "Success",
-          "warning": "Warning",
-          "error": "Error"
-        }
-      }
+      "resetError": "Failed to reset appearance settings."
     },
     "oauth": {
       "title": "OAuth providers",
@@ -2660,7 +2670,7 @@
     "APPEARANCE_SETTINGS_MANAGE": "Edit appearance",
     "APPEARANCE_IMAGE_UPLOAD": "Upload images",
     "APPEARANCE_IMAGE_DELETE": "Delete images",
-    "APPEARANCE_THEME_MANAGE": "Edit theme colors and custom CSS",
+    "APPEARANCE_THEME_MANAGE": "Edit interface colors and custom CSS",
     "GATEWAYS_VIEW": "View payment gateways",
     "GATEWAYS_UPDATE": "Edit gateway settings",
     "GATEWAYS_ACTIVE_SET": "Enable and disable gateways",

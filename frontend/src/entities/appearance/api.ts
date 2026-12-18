@@ -7,6 +7,8 @@ export type AppearanceTarget = ApiSchema<"AppearanceTarget">;
 
 export const DEFAULT_FAVICON_HREF = "/favicon.svg";
 
+export type BackgroundMode = ApiSchema<"BackgroundMode">;
+
 export type ThemeColor = ApiSchema<"ThemeColor">;
 
 export type ThemeColors = Partial<Record<ThemeColor, string>>;
@@ -23,7 +25,6 @@ export const THEME_COLOR_DEFAULTS: Record<ThemeColor, string> = {
   "muted-foreground": "#8b93b8",
   surface: "#393c47",
   popover: "#393c47",
-  input: "#121212d6",
   border: "#e8ecfb17",
   "glass-border": "#e8ecfb17",
   tint: "#ffffff",

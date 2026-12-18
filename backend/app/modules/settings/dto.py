@@ -16,6 +16,7 @@ from app.core.constants import (
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
     AccessMode,
+    BackgroundMode,
     CaptchaMode,
     CaptchaProvider,
     OAuthProvider,
@@ -36,7 +37,6 @@ class ThemeColor(StrEnum):
     MUTED_FOREGROUND = "muted-foreground"
     SURFACE = "surface"
     POPOVER = "popover"
-    INPUT = "input"
     BORDER = "border"
     GLASS_BORDER = "glass-border"
     TINT = "tint"
@@ -332,7 +332,7 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     primary_color: Optional[str] = None
     shader_base: Optional[str] = None
     shader_tones: Optional[list[Optional[str]]] = None
-    shader_enabled: bool = True
+    background_mode: BackgroundMode = BackgroundMode.ANIMATED
     snow_enabled: bool = False
     snow_drifts_enabled: bool = False
     theme_colors: dict[ThemeColor, str] = Field(default_factory=dict)
@@ -344,6 +344,10 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     favicon_content_type: Optional[str] = None
     app_icon_content_type: Optional[str] = None
 
+    @property
+    def shader_enabled(self) -> bool:
+        return self.background_mode == BackgroundMode.ANIMATED
+
 
 @dataclass(frozen=True, kw_only=True)
 class UpdateAppearanceSettingsDto:
@@ -353,7 +357,7 @@ class UpdateAppearanceSettingsDto:
     # "" clears it back to the accent-derived base
     shader_base: Optional[str] = None
     shader_tones: Optional[list[Optional[str]]] = None
-    shader_enabled: Optional[bool] = None
+    background_mode: Optional[BackgroundMode] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
 

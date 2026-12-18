@@ -1,10 +1,11 @@
-import { Globe, Palette, RotateCcw, Snowflake, Upload, X } from "lucide-react";
+import { Code, Globe, Palette, RotateCcw, Snowflake, Upload, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   type AppearanceImageKind,
+  type BackgroundMode,
   type AppearanceSettings,
   type AppearanceTarget,
   appearanceImageUrl,
@@ -41,6 +42,9 @@ import { GLASS_INNER_CARD_CLASS } from "@shared/ui/classes";
 import { IconButton } from "@shared/ui/IconButton";
 import { Pressable } from "@shared/ui/Pressable";
 import { SaveFooter } from "@shared/ui/SaveFooter";
+import { SegmentedPills } from "@shared/ui/SegmentedPills";
+
+import { ThemeFields, useThemeDraft } from "./ThemeFields";
 
 const SVG_MIME_TYPE = "image/svg+xml";
 const ACCEPTED_FILE_TYPES = `image/jpeg,image/png,image/webp,${SVG_MIME_TYPE}`;
@@ -70,6 +74,10 @@ const ACCENT_COLOR_PRESETS: readonly string[] = [
   "#22c55e",
   "#14b8a6",
 ];
+
+// a solid background reaches only the dashboard; the cabinet shows it as a still gradient
+const DASHBOARD_BACKGROUND_MODES: readonly BackgroundMode[] = ["ANIMATED", "STATIC", "SOLID"];
+const CABINET_BACKGROUND_MODES: readonly BackgroundMode[] = ["ANIMATED", "STATIC"];
 
 const NO_PINNED_TONES: readonly null[] = Array(SHADER_TONE_COUNT).fill(null);
 
@@ -268,7 +276,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const {
     setPreviewColor,
     setPreviewShaderColors,
-    setPreviewShaderEnabled,
+    setPreviewBackgroundMode,
     setPreviewSnowEnabled,
     setPreviewSnowDriftsEnabled,
   } = useAppearancePreview();
@@ -287,9 +295,12 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const [shaderBase, setShaderBase] = useState(DEFAULT_SHADER_BASE);
   const [shaderTones, setShaderTones] = useState<(string | null)[]>([...NO_PINNED_TONES]);
   const [shaderColorsTouched, setShaderColorsTouched] = useState(false);
-  const [shaderEnabled, setShaderEnabled] = useState(true);
+  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("ANIMATED");
   const [snowEnabled, setSnowEnabled] = useState(false);
   const [snowDriftsEnabled, setSnowDriftsEnabled] = useState(false);
+  const theme = useThemeDraft(isDashboard);
+  // null: open while a theme is saved, so custom CSS can't be forgotten behind it
+  const [advancedOpen, setAdvancedOpen] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -309,7 +320,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     setShaderBase(data.shader_base ?? DEFAULT_SHADER_BASE);
     setShaderTones(data.shader_tones ?? [...NO_PINNED_TONES]);
     setShaderColorsTouched(false);
-    setShaderEnabled(data.shader_enabled);
+    setBackgroundMode(data.background_mode);
     setSnowEnabled(data.snow_enabled);
     setSnowDriftsEnabled(data.snow_drifts_enabled);
   };
@@ -340,10 +351,10 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     if (isDashboard) setPreviewShaderColors(shaderColorsTouched ? shaderColors : null);
   }, [isDashboard, shaderColors, shaderColorsTouched, setPreviewShaderColors]);
 
-  // a boolean has no "unset" state, so no touched gate
+  // always has a value, so no touched gate
   useEffect(() => {
-    if (isDashboard) setPreviewShaderEnabled(shaderEnabled);
-  }, [isDashboard, shaderEnabled, setPreviewShaderEnabled]);
+    if (isDashboard) setPreviewBackgroundMode(backgroundMode);
+  }, [isDashboard, backgroundMode, setPreviewBackgroundMode]);
 
   // off until loaded, so an enabled snowfall isn't blanked while the form fetches
   const isLoaded = state.kind === "ready";
@@ -360,7 +371,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     return () => {
       setPreviewColor(null);
       setPreviewShaderColors(null);
-      setPreviewShaderEnabled(null);
+      setPreviewBackgroundMode(null);
       setPreviewSnowEnabled(null);
       setPreviewSnowDriftsEnabled(null);
     };
@@ -368,7 +379,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     isDashboard,
     setPreviewColor,
     setPreviewShaderColors,
-    setPreviewShaderEnabled,
+    setPreviewBackgroundMode,
     setPreviewSnowEnabled,
     setPreviewSnowDriftsEnabled,
   ]);
@@ -409,12 +420,18 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     event.preventDefault();
     setIsSaving(true);
     try {
+      if (theme.dirty) await theme.save();
+      if (!dirty) {
+        reloadAppearance();
+        toast.success(t("settings.appearance.saveSuccess"));
+        return;
+      }
       const saved = await updateAppearance(target, {
         brand_name: isBrandNameChanged ? trimmedBrandName : undefined,
         primary_color: colorTouched ? accentColor : undefined,
         shader_base: shaderColorsTouched ? (ownShaderBase ? shaderBase : "") : undefined,
         shader_tones: shaderColorsTouched ? shaderTones : undefined,
-        shader_enabled: shaderEnabled,
+        background_mode: backgroundMode,
         snow_enabled: snowEnabled,
         snow_drifts_enabled: snowDriftsEnabled,
       });
@@ -471,13 +488,15 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const canAppIcon =
     permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canImages = canLogo || canFavicon || canAppIcon;
+  const canTheme = isDashboard && permissions.includes("APPEARANCE_THEME_MANAGE");
+  const isAdvancedOpen = canTheme && (advancedOpen ?? theme.isSet);
 
   const dirty =
     state.kind === "ready" &&
     (isBrandNameChanged ||
       colorTouched ||
       shaderColorsTouched ||
-      shaderEnabled !== state.data.shader_enabled ||
+      backgroundMode !== state.data.background_mode ||
       snowEnabled !== state.data.snow_enabled ||
       snowDriftsEnabled !== state.data.snow_drifts_enabled);
 
@@ -498,8 +517,22 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
         description={t(isDashboard ? "settings.appearance.dashboardDescription" : "settings.appearance.cabinetDescription")}
         footer={
           state.kind === "ready" &&
-          (canManage ? (
-            <SaveFooter dirty={dirty} saving={isSaving} disabled={isBrandNameEmpty} beside={resetButton} />
+          (canManage || canTheme ? (
+            <SaveFooter
+              dirty={dirty || theme.dirty}
+              saving={isSaving}
+              disabled={canManage && isBrandNameEmpty}
+              beside={
+                <>
+                  {resetButton}
+                  {isAdvancedOpen && (
+                    <Button variant="glass" disabled={theme.isDefault} onClick={() => theme.edit({ colors: {}, css: "" })}>
+                      {t("settings.appearance.theme.resetAll")}
+                    </Button>
+                  )}
+                </>
+              }
+            />
           ) : (
             resetButton && <div className="mt-4 flex items-center gap-3">{resetButton}</div>
           ))
@@ -619,13 +652,28 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                   </Field>
 
                   <div className="flex flex-col gap-2.5 border-t border-tint/[0.08] pt-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium text-foreground">{t("settings.appearance.shaderEnabledLabel")}</span>
-                      <Switch
-                        checked={shaderEnabled}
-                        onChange={setShaderEnabled}
+                    <span className="text-sm font-medium text-foreground">{t("settings.appearance.backgroundLabel")}</span>
+                    <SegmentedPills
+                      stretch
+                      value={backgroundMode}
+                      onChange={setBackgroundMode}
+                      options={(isDashboard ? DASHBOARD_BACKGROUND_MODES : CABINET_BACKGROUND_MODES).map((mode) => ({
+                        value: mode,
+                        label: t(`settings.appearance.backgroundModes.${mode}`),
+                      }))}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t(`settings.appearance.backgroundModeHints.${backgroundMode}`)}
+                    </p>
+                    {backgroundMode === "SOLID" ? (
+                      <ShaderSwatch
+                        label={t("settings.appearance.backgroundColor")}
+                        value={shaderStops[0]}
+                        onChange={(value) => changeShaderColors(true, value, shaderTones)}
+                        onReset={() => changeShaderColors(false, shaderBase, shaderTones)}
+                        resetDisabled={!ownShaderBase}
                       />
-                    </div>
+                    ) : (
                     <div className="flex flex-col gap-2.5">
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm text-foreground">{t("settings.appearance.shaderOwnBaseLabel")}</span>
@@ -664,6 +712,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         ))}
                       </div>
                     </div>
+                    )}
                   </div>
 
                 </InnerCard>
@@ -699,6 +748,28 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                       />
                     </div>
                   </InnerCard>
+                </div>
+              )}
+
+              {canTheme && (
+                <div className="flex flex-col gap-3 lg:col-span-2">
+                  <InnerCard>
+                    <div className="flex items-center gap-3">
+                      <IconCircle icon={Code} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">{t("settings.appearance.advancedLabel")}</p>
+                        <p className="text-xs text-muted-foreground">{t("settings.appearance.advancedHint")}</p>
+                      </div>
+                      <Switch
+                        checked={isAdvancedOpen}
+                        onChange={(on) => {
+                          if (!on) theme.discard();
+                          setAdvancedOpen(on);
+                        }}
+                      />
+                    </div>
+                  </InnerCard>
+                  {isAdvancedOpen && <ThemeFields theme={theme} />}
                 </div>
               )}
             </div>

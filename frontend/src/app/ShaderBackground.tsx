@@ -7,7 +7,7 @@ import { resolveShaderStops } from "@shared/lib/shader-palette";
 import {
   useEffectiveAccentColor,
   useEffectiveShaderColors,
-  useEffectiveShaderEnabled,
+  useEffectiveBackgroundMode,
 } from "@entities/appearance/use-appearance";
 
 const MIN_FRAME_INTERVAL_MS = 1000 / 30;
@@ -33,7 +33,9 @@ export function ShaderBackground() {
   const enabledRef = useRef(true);
   const accentColor = useEffectiveAccentColor();
   const shaderColors = useEffectiveShaderColors();
-  const shaderEnabled = useEffectiveShaderEnabled();
+  const backgroundMode = useEffectiveBackgroundMode();
+  const shaderEnabled = backgroundMode === "ANIMATED";
+  const isSolid = backgroundMode === "SOLID";
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -255,14 +257,15 @@ export function ShaderBackground() {
     // iOS Safari paints its bars with the page background, never the canvas: the stops' average blends in best
     const rgb = stops.map(hexToRgbNormalized);
     const average = (channel: number) => (rgb.reduce((sum, color) => sum + color[channel], 0) / rgb.length) * 255;
-    document.documentElement.style.backgroundColor = rgbToHex(average(0), average(1), average(2));
+    // a solid background is the base color alone: the canvas is hidden
+    document.documentElement.style.backgroundColor = isSolid ? stops[0] : rgbToHex(average(0), average(1), average(2));
     const uniforms = uniformsRef.current;
     if (!uniforms) return;
     stops.forEach((hex, i) =>
       uniforms.uStops.value.set(hexToRgbNormalized(hex), i * 3),
     );
     loopRef.current?.resume();
-  }, [accentColor, shaderColors]);
+  }, [accentColor, shaderColors, isSolid]);
 
   useEffect(() => {
     enabledRef.current = shaderEnabled;
@@ -273,7 +276,7 @@ export function ShaderBackground() {
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 -z-20 h-full w-full"
+      className={`pointer-events-none fixed inset-0 -z-20 h-full w-full ${isSolid ? "hidden" : ""}`}
     />
   );
 }

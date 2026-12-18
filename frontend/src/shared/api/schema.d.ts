@@ -584,6 +584,7 @@ export interface components {
         AppearanceImageKind: "logo" | "favicon" | "app_icon";
         /** AppearanceResponse */
         AppearanceResponse: {
+            background_mode: components["schemas"]["BackgroundMode"];
             /** Brand Name */
             brand_name: string | null;
             /** Custom Css */
@@ -719,6 +720,11 @@ export interface components {
             login: string;
             role: components["schemas"]["Role"];
         };
+        /**
+         * BackgroundMode
+         * @enum {string}
+         */
+        BackgroundMode: "ANIMATED" | "STATIC" | "SOLID";
         /**
          * BackupKind
          * @enum {string}
@@ -6198,7 +6204,7 @@ export interface components {
          * ThemeColor
          * @enum {string}
          */
-        ThemeColor: "foreground" | "muted-foreground" | "surface" | "popover" | "input" | "border" | "glass-border" | "tint" | "well" | "success" | "warning" | "error";
+        ThemeColor: "foreground" | "muted-foreground" | "surface" | "popover" | "border" | "glass-border" | "tint" | "well" | "success" | "warning" | "error";
         /** TimeToPayBucketResponse */
         TimeToPayBucketResponse: {
             /** Direct */
@@ -6547,14 +6553,13 @@ export interface components {
         };
         /** UpdateAppearanceRequest */
         UpdateAppearanceRequest: {
+            background_mode?: components["schemas"]["BackgroundMode"] | null;
             /** Brand Name */
             brand_name?: string | null;
             /** Primary Color */
             primary_color?: string | null;
             /** Shader Base */
             shader_base?: string | null;
-            /** Shader Enabled */
-            shader_enabled?: boolean | null;
             /** Shader Tones */
             shader_tones?: (string | null)[] | null;
             /** Snow Drifts Enabled */

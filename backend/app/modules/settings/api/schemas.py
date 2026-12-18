@@ -15,7 +15,7 @@ from app.core.constants import (
     PANEL_TAG_PATTERN,
 )
 from app.core.dto import ResponseModel
-from app.core.enums import AccessMode, CaptchaMode, CaptchaProvider, SmtpSecurity
+from app.core.enums import AccessMode, BackgroundMode, CaptchaMode, CaptchaProvider, SmtpSecurity
 from app.modules.settings.dto import ThemeColor
 
 _COMMAND_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[a-z0-9_]{1,32}$")
@@ -261,6 +261,8 @@ class AppearanceResponse(ResponseModel):
     primary_color: Optional[str] = None
     shader_base: Optional[str] = None
     shader_tones: Optional[list[Optional[str]]] = None
+    background_mode: BackgroundMode
+    # kept for the 1.2 cabinet: true only while animated
     shader_enabled: bool
     snow_enabled: bool
     snow_drifts_enabled: bool
@@ -279,7 +281,7 @@ class UpdateAppearanceRequest(BaseModel):
     shader_tones: Optional[list[Optional[Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]]]] = (
         Field(default=None, min_length=3, max_length=3)
     )
-    shader_enabled: Optional[bool] = None
+    background_mode: Optional[BackgroundMode] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
 

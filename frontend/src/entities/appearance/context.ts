@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { AppearanceSettings, ThemeColors } from "@entities/appearance/api";
+import type { AppearanceSettings, BackgroundMode, ThemeColors } from "@entities/appearance/api";
 import type { ShaderColors } from "@shared/lib/shader-palette";
 import type { AsyncState } from "@shared/lib/use-async-resource";
 
@@ -17,8 +17,8 @@ export interface AppearancePreview {
   setPreviewColor: (color: string | null) => void;
   previewShaderColors: ShaderColors | null;
   setPreviewShaderColors: (colors: ShaderColors | null) => void;
-  previewShaderEnabled: boolean | null;
-  setPreviewShaderEnabled: (enabled: boolean | null) => void;
+  previewBackgroundMode: BackgroundMode | null;
+  setPreviewBackgroundMode: (mode: BackgroundMode | null) => void;
   previewSnowEnabled: boolean | null;
   setPreviewSnowEnabled: (enabled: boolean | null) => void;
   previewSnowDriftsEnabled: boolean | null;

@@ -542,7 +542,7 @@ async def update_appearance_settings(
             primary_color=payload.primary_color,
             shader_base=payload.shader_base,
             shader_tones=payload.shader_tones,
-            shader_enabled=payload.shader_enabled,
+            background_mode=payload.background_mode,
             snow_enabled=payload.snow_enabled,
             snow_drifts_enabled=payload.snow_drifts_enabled,
         ),

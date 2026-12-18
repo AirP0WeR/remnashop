@@ -1843,6 +1843,9 @@
       },
       "AppearanceResponse": {
         "properties": {
+          "background_mode": {
+            "$ref": "#/components/schemas/BackgroundMode"
+          },
           "brand_name": {
             "anyOf": [
               {
@@ -1948,6 +1951,7 @@
           "primary_color",
           "shader_base",
           "shader_tones",
+          "background_mode",
           "shader_enabled",
           "snow_enabled",
           "snow_drifts_enabled",
@@ -2253,6 +2257,15 @@
         ],
         "title": "AuthResponse",
         "type": "object"
+      },
+      "BackgroundMode": {
+        "enum": [
+          "ANIMATED",
+          "STATIC",
+          "SOLID"
+        ],
+        "title": "BackgroundMode",
+        "type": "string"
       },
       "BackupKind": {
         "enum": [
@@ -20303,7 +20316,6 @@
           "muted-foreground",
           "surface",
           "popover",
-          "input",
           "border",
           "glass-border",
           "tint",
@@ -21499,6 +21511,16 @@
       },
       "UpdateAppearanceRequest": {
         "properties": {
+          "background_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_name": {
             "anyOf": [
               {
@@ -21535,17 +21557,6 @@
               }
             ],
             "title": "Shader Base"
-          },
-          "shader_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shader Enabled"
           },
           "shader_tones": {
             "anyOf": [

@@ -16,7 +16,7 @@ from app.core.db.models.oauth_settings import OAuthSettings
 from app.core.db.models.shop_settings import ShopSettings
 from app.core.db.partial_update import apply_partial_update
 from app.core.db.singleton import SINGLETON_ID, get_or_create_singleton
-from app.core.enums import SmtpSecurity
+from app.core.enums import BackgroundMode, SmtpSecurity
 from app.core.utils.time import datetime_now
 from app.modules.settings.dto import (
     AccessSettingsDto,
@@ -322,7 +322,7 @@ class SettingsRepository:
             primary_color=row.primary_color,
             shader_base=row.shader_base,
             shader_tones=row.shader_tones,
-            shader_enabled=row.shader_enabled,
+            background_mode=row.background_mode,
             snow_enabled=row.snow_enabled,
             snow_drifts_enabled=row.snow_drifts_enabled,
             # a color dropped from ThemeColor stays in old rows
@@ -381,7 +381,7 @@ class SettingsRepository:
         row.primary_color = None
         row.shader_base = None
         row.shader_tones = None
-        row.shader_enabled = True
+        row.background_mode = BackgroundMode.ANIMATED
         row.snow_enabled = False
         row.snow_drifts_enabled = False
 
