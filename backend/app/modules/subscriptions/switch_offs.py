@@ -103,7 +103,9 @@ class SwitchOffService:
         actor_id: Optional[int] = None,
     ) -> SubscriptionDto:
         """Committed before the caller switches the panel off, so the panel's echo finds
-        the reason and doesn't read the switch-off as its own."""
+        the reason and doesn't read the switch-off as its own. Inside a caller's open
+        transaction (the channel pause) it commits with that one: the row lock keeps the
+        echo waiting until then."""
         async with self._uow:
             await self._subscription_repository.get_by_id_for_update(subscription_id)
             return await self._subscription_repository.add_switch_off(
