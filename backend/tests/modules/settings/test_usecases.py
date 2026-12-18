@@ -48,6 +48,7 @@ from app.modules.settings.events import (
 from app.modules.settings.repository import SettingsRepository
 from app.modules.settings.usecases import (
     DeleteAppearanceImageUseCase,
+    GetAppearanceThemeUseCase,
     GetBotCommandsUseCase,
     GetBotSettingsUseCase,
     GetBotStatusUseCase,
@@ -1044,6 +1045,7 @@ async def test_theme_is_replaced_whole_and_cleared_by_empty_values(
         OWNER,
         UpdateAppearanceThemeDto(
             target=AppearanceTarget.DASHBOARD,
+            theme_enabled=True,
             theme_colors={ThemeColor.FOREGROUND: "#f4f1ea", ThemeColor.BORDER: "#e8ecfb17"},
             custom_css="h1 { letter-spacing: 0; }",
         ),
@@ -1058,6 +1060,7 @@ async def test_theme_is_replaced_whole_and_cleared_by_empty_values(
         OWNER,
         UpdateAppearanceThemeDto(
             target=AppearanceTarget.DASHBOARD,
+            theme_enabled=True,
             theme_colors={ThemeColor.ERROR: "#ff0000"},
             custom_css="",
         ),
@@ -1068,9 +1071,68 @@ async def test_theme_is_replaced_whole_and_cleared_by_empty_values(
 
     settings = await use_case(
         OWNER,
-        UpdateAppearanceThemeDto(target=AppearanceTarget.DASHBOARD, theme_colors={}, custom_css=""),
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.DASHBOARD, theme_enabled=True, theme_colors={}, custom_css=""
+        ),
     )
     assert settings.theme_colors == {}
+
+
+async def test_a_switched_on_theme_is_served(
+    settings_repository: SettingsRepository, uow: UnitOfWork
+) -> None:
+    update = UpdateAppearanceThemeUseCase(settings_repository, uow, RecordingEventPublisher())
+    await update(
+        OWNER,
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.CABINET,
+            theme_enabled=True,
+            theme_colors={ThemeColor.FOREGROUND: "#000000"},
+            custom_css="body { color: red; }",
+        ),
+    )
+
+    served = await GetPublicAppearanceUseCase(settings_repository, uow).execute(
+        AppearanceTarget.CABINET
+    )
+    assert served.theme_enabled is True
+    assert served.theme_colors == {ThemeColor.FOREGROUND: "#000000"}
+    assert served.custom_css == "body { color: red; }"
+
+
+async def test_a_switched_off_theme_stays_stored_but_is_not_served(
+    settings_repository: SettingsRepository, uow: UnitOfWork
+) -> None:
+    update = UpdateAppearanceThemeUseCase(settings_repository, uow, RecordingEventPublisher())
+    await update(
+        OWNER,
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.CABINET,
+            theme_enabled=False,
+            theme_colors={ThemeColor.FOREGROUND: "#000000"},
+            custom_css="body { color: red; }",
+        ),
+    )
+
+    served = await GetPublicAppearanceUseCase(settings_repository, uow).execute(
+        AppearanceTarget.CABINET
+    )
+    assert served.theme_colors == {}
+    assert served.custom_css is None
+
+    stored = await GetAppearanceThemeUseCase(settings_repository, uow)(
+        OWNER, AppearanceTarget.CABINET
+    )
+    assert stored.theme_enabled is False
+    assert stored.theme_colors == {ThemeColor.FOREGROUND: "#000000"}
+    assert stored.custom_css == "body { color: red; }"
+
+
+async def test_admin_cannot_view_theme_by_default(
+    settings_repository: SettingsRepository, uow: UnitOfWork
+) -> None:
+    with pytest.raises(PermissionDeniedError):
+        await GetAppearanceThemeUseCase(settings_repository, uow)(ADMIN, AppearanceTarget.CABINET)
 
 
 async def test_admin_cannot_set_theme_by_default(
@@ -1082,7 +1144,10 @@ async def test_admin_cannot_set_theme_by_default(
         await use_case(
             ADMIN,
             UpdateAppearanceThemeDto(
-                target=AppearanceTarget.DASHBOARD, theme_colors={}, custom_css="body{}"
+                target=AppearanceTarget.DASHBOARD,
+                theme_enabled=True,
+                theme_colors={},
+                custom_css="body{}",
             ),
         )
 

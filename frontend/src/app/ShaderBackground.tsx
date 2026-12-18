@@ -7,6 +7,7 @@ import { resolveShaderStops } from "@shared/lib/shader-palette";
 import {
   useEffectiveAccentColor,
   useEffectiveShaderColors,
+  useAppearance,
   useEffectiveBackgroundMode,
 } from "@entities/appearance/use-appearance";
 
@@ -30,6 +31,8 @@ export function ShaderBackground() {
   const shaderColors = useEffectiveShaderColors();
   const backgroundMode = useEffectiveBackgroundMode();
   const isSolid = backgroundMode === "SOLID";
+  // the mode isn't known before the first answer (or the stored one): a solid shop never gets a context
+  const isKnown = useAppearance().kind !== "loading";
 
   useEffect(() => {
     const stops = resolveShaderStops(accentColor, shaderColors);
@@ -40,7 +43,7 @@ export function ShaderBackground() {
   }, [accentColor, shaderColors, isSolid]);
 
   // solid: no canvas, so no WebGL context at all
-  return isSolid ? null : <ShaderCanvas animated={backgroundMode === "ANIMATED"} />;
+  return !isKnown || isSolid ? null : <ShaderCanvas animated={backgroundMode === "ANIMATED"} />;
 }
 
 function ShaderCanvas({ animated }: { animated: boolean }) {

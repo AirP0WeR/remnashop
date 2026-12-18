@@ -18,3 +18,9 @@ async def enable_password_login(config: AppConfig) -> None:
             UpdateOAuthSettingsDto(password_login_enabled=True)
         )
         await session.commit()
+
+
+async def disable_appearance_themes(config: AppConfig) -> None:
+    async with standalone_session(config) as session:
+        await SettingsRepository(session).disable_appearance_themes()
+        await session.commit()

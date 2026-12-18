@@ -5,6 +5,7 @@ from app.modules.settings.repository import SettingsRepository
 from app.modules.settings.usecases import (
     DeleteAppearanceImageUseCase,
     GetAccessSettingsUseCase,
+    GetAppearanceThemeUseCase,
     GetBotCommandsUseCase,
     GetBotLogsUseCase,
     GetBotRequirementsUseCase,
@@ -85,6 +86,7 @@ class SettingsProvider(Provider):
         GetPublicAppearanceImageUseCase,
         UpdateAppearanceSettingsUseCase,
         UpdateAppearanceThemeUseCase,
+        GetAppearanceThemeUseCase,
         ResetAppearanceSettingsUseCase,
         UploadAppearanceImageUseCase,
         DeleteAppearanceImageUseCase,

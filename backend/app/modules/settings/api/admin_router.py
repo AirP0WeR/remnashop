@@ -9,6 +9,7 @@ from app.core.actor import Actor
 from app.modules.settings.api.schemas import (
     AccessSettingsResponse,
     AppearanceResponse,
+    AppearanceThemeResponse,
     BotCommandResponse,
     BotCommandsResponse,
     BotLogsResponse,
@@ -59,6 +60,7 @@ from app.modules.settings.dto import (
 from app.modules.settings.usecases import (
     DeleteAppearanceImageUseCase,
     GetAccessSettingsUseCase,
+    GetAppearanceThemeUseCase,
     GetBotCommandsUseCase,
     GetBotLogsUseCase,
     GetBotRequirementsUseCase,
@@ -550,23 +552,35 @@ async def update_appearance_settings(
     return AppearanceResponse.model_validate(settings, from_attributes=True)
 
 
-@router.put("/appearance/{target}/theme", response_model=AppearanceResponse)
+@router.get("/appearance/{target}/theme", response_model=AppearanceThemeResponse)
+@inject
+async def get_appearance_theme(
+    target: AppearanceTarget,
+    use_case: FromDishka[GetAppearanceThemeUseCase],
+    actor: Actor = Depends(require_admin),
+) -> AppearanceThemeResponse:
+    settings = await use_case(actor, target)
+    return AppearanceThemeResponse.model_validate(settings, from_attributes=True)
+
+
+@router.put("/appearance/{target}/theme", response_model=AppearanceThemeResponse)
 @inject
 async def update_appearance_theme(
     target: AppearanceTarget,
     payload: UpdateAppearanceThemeRequest,
     use_case: FromDishka[UpdateAppearanceThemeUseCase],
     actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
+) -> AppearanceThemeResponse:
     settings = await use_case(
         actor,
         UpdateAppearanceThemeDto(
             target=target,
+            theme_enabled=payload.theme_enabled,
             theme_colors=payload.theme_colors,
             custom_css=payload.custom_css,
         ),
     )
-    return AppearanceResponse.model_validate(settings, from_attributes=True)
+    return AppearanceThemeResponse.model_validate(settings, from_attributes=True)
 
 
 @router.post("/appearance/{target}/actions/reset", response_model=AppearanceResponse)

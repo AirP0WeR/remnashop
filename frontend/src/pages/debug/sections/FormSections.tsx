@@ -53,6 +53,7 @@ export function FieldsSection() {
   const [isOn, setIsOn] = useState(true);
   const [slider, setSlider] = useState(30);
   const [color, setColor] = useState("#22d3ee");
+  const [alphaColor, setAlphaColor] = useState("#22d3ee80");
   const [chips, setChips] = useState(["user@example.com"]);
   const [date, setDate] = useState("2026-09-29");
   const [dateTime, setDateTime] = useState("2026-09-29T18:30");
@@ -152,6 +153,7 @@ export function FieldsSection() {
         <Slider max={100} value={slider} onChange={setSlider} className="w-56" />
         <Slider max={100} value={60} onChange={() => undefined} disabled className="w-56" />
         <ColorPickerField value={color} onChange={setColor} />
+        <ColorPickerField alpha value={alphaColor} onChange={setAlphaColor} />
       </Specimen>
       <Specimen name="label · EYEBROW_CLASS" usage={k("u.labels")}>
         <span className="text-sm font-medium text-foreground/80">{k("s.name")}</span>

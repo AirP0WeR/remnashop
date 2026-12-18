@@ -1,4 +1,4 @@
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 
 import type { AppearanceSettings, BackgroundMode } from "@entities/appearance/api";
 import { useShaderMuted } from "@shared/lib/shader-mute";
@@ -36,6 +36,15 @@ export function useAppearancePreview(): AppearancePreview {
     throw new Error("useAppearancePreview must be used within an AppearanceProvider");
   }
   return value;
+}
+
+/** While mounted, the saved custom CSS stays off: a broken one can't hide the page that fixes it. */
+export function useWithoutSavedCustomCss(): void {
+  const { setSavedCssHolds } = useAppearancePreview();
+  useEffect(() => {
+    setSavedCssHolds((holds) => holds + 1);
+    return () => setSavedCssHolds((holds) => holds - 1);
+  }, [setSavedCssHolds]);
 }
 
 // The live preview if any, otherwise the saved value: what anything painting the accent reads.

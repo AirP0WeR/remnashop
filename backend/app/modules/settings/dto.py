@@ -335,6 +335,7 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     background_mode: BackgroundMode = BackgroundMode.ANIMATED
     snow_enabled: bool = False
     snow_drifts_enabled: bool = False
+    theme_enabled: bool = False
     theme_colors: dict[ThemeColor, str] = Field(default_factory=dict)
     custom_css: Optional[str] = None
     has_logo: bool = False
@@ -365,6 +366,7 @@ class UpdateAppearanceSettingsDto:
 @dataclass(frozen=True, kw_only=True)
 class UpdateAppearanceThemeDto:
     target: AppearanceTarget
+    theme_enabled: bool
     theme_colors: dict[ThemeColor, str]
     # "" clears it
     custom_css: str

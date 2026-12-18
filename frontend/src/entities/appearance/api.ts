@@ -15,6 +15,11 @@ export type ThemeColors = Partial<Record<ThemeColor, string>>;
 
 export type AppearanceSettings = Omit<ApiSchema<"AppearanceResponse">, "theme_colors"> & { theme_colors: ThemeColors };
 
+// what the owner saved, served or not; the public AppearanceSettings carries it only while theme_enabled
+export type AppearanceTheme = Omit<ApiSchema<"AppearanceThemeResponse">, "theme_colors"> & {
+  theme_colors: ThemeColors;
+};
+
 export type UpdateAppearanceThemePayload = Omit<ApiSchema<"UpdateAppearanceThemeRequest">, "theme_colors"> & {
   theme_colors: ThemeColors;
 };
@@ -49,12 +54,16 @@ export function updateAppearance(
   return apiPatch<AppearanceSettings, UpdateAppearancePayload>(`/settings/appearance/${target}`, payload);
 }
 
+export function getAppearanceTheme(target: AppearanceTarget, signal?: AbortSignal): Promise<AppearanceTheme> {
+  return apiGet<AppearanceTheme>(`/settings/appearance/${target}/theme`, signal);
+}
+
 // replaces both whole: a color left out goes back to its default, "" removes the CSS
 export function updateAppearanceTheme(
   target: AppearanceTarget,
   payload: UpdateAppearanceThemePayload,
-): Promise<AppearanceSettings> {
-  return apiPut<AppearanceSettings, UpdateAppearanceThemePayload>(`/settings/appearance/${target}/theme`, payload);
+): Promise<AppearanceTheme> {
+  return apiPut<AppearanceTheme, UpdateAppearanceThemePayload>(`/settings/appearance/${target}/theme`, payload);
 }
 
 // Clears every field back to the default; updateAppearance skips undefined

@@ -1972,6 +1972,42 @@
         "title": "AppearanceTarget",
         "type": "string"
       },
+      "AppearanceThemeResponse": {
+        "properties": {
+          "custom_css": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Css"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
+          },
+          "theme_enabled": {
+            "title": "Theme Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme_enabled",
+          "theme_colors",
+          "custom_css"
+        ],
+        "title": "AppearanceThemeResponse",
+        "type": "object"
+      },
       "AttachInvitedUserPreviewResponse": {
         "properties": {
           "current_referrer": {
@@ -13249,6 +13285,7 @@
           "APPEARANCE_IMAGE_UPLOAD",
           "APPEARANCE_IMAGE_DELETE",
           "APPEARANCE_THEME_MANAGE",
+          "APPEARANCE_THEME_VIEW",
           "GATEWAYS_VIEW",
           "GATEWAYS_UPDATE",
           "GATEWAYS_ACTIVE_SET",
@@ -21625,9 +21662,14 @@
             },
             "title": "Theme Colors",
             "type": "object"
+          },
+          "theme_enabled": {
+            "title": "Theme Enabled",
+            "type": "boolean"
           }
         },
         "required": [
+          "theme_enabled",
           "theme_colors",
           "custom_css"
         ],

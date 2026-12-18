@@ -2,6 +2,7 @@ from app.modules.settings.usecases.delete_appearance_image import (
     DeleteAppearanceImageUseCase,
 )
 from app.modules.settings.usecases.get_access_settings import GetAccessSettingsUseCase
+from app.modules.settings.usecases.get_appearance_theme import GetAppearanceThemeUseCase
 from app.modules.settings.usecases.get_bot_commands import GetBotCommandsUseCase
 from app.modules.settings.usecases.get_bot_logs import GetBotLogsUseCase
 from app.modules.settings.usecases.get_bot_requirements import GetBotRequirementsUseCase
@@ -49,6 +50,7 @@ from app.modules.settings.usecases.upload_appearance_image import (
 __all__ = [
     "DeleteAppearanceImageUseCase",
     "GetAccessSettingsUseCase",
+    "GetAppearanceThemeUseCase",
     "GetBotCommandsUseCase",
     "GetBotLogsUseCase",
     "GetBotRequirementsUseCase",

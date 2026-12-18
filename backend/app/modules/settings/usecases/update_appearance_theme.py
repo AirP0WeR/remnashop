@@ -1,3 +1,5 @@
+from typing import Final
+
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.events import changed_fields
@@ -7,6 +9,8 @@ from app.core.usecase import UseCase
 from app.modules.settings.dto import AppearanceSettingsDto, UpdateAppearanceThemeDto
 from app.modules.settings.events import AppearanceSettingsChangedEvent
 from app.modules.settings.repository import SettingsRepository
+
+_THEME_FIELDS: Final[tuple[str, ...]] = ("theme_enabled", "theme_colors", "custom_css")
 
 
 class UpdateAppearanceThemeUseCase(UseCase[UpdateAppearanceThemeDto, AppearanceSettingsDto]):
@@ -31,7 +35,9 @@ class UpdateAppearanceThemeUseCase(UseCase[UpdateAppearanceThemeDto, AppearanceS
                     actor=actor,
                     action="theme_update",
                     target=data.target,
-                    changed_fields=changed_fields(before, settings, ("theme_colors", "custom_css")),
+                    changed_fields=changed_fields(
+                        before, settings, ("theme_enabled", "theme_colors", "custom_css")
+                    ),
                 )
             )
         return settings

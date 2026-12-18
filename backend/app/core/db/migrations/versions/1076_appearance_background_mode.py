@@ -19,9 +19,18 @@ def upgrade() -> None:
     )
     op.execute("UPDATE appearance_settings SET background_mode = 'STATIC' WHERE NOT shader_enabled")
     op.drop_column("appearance_settings", "shader_enabled")
+    op.add_column(
+        "appearance_settings",
+        sa.Column("theme_enabled", sa.Boolean(), server_default="false", nullable=False),
+    )
+    op.execute(
+        "UPDATE appearance_settings SET theme_enabled = true "
+        "WHERE theme_colors IS NOT NULL OR custom_css IS NOT NULL"
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("appearance_settings", "theme_enabled")
     op.add_column(
         "appearance_settings",
         sa.Column("shader_enabled", sa.Boolean(), server_default="true", nullable=False),

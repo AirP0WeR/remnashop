@@ -286,7 +286,14 @@ class UpdateAppearanceRequest(BaseModel):
     snow_drifts_enabled: Optional[bool] = None
 
 
+class AppearanceThemeResponse(ResponseModel):
+    theme_enabled: bool
+    theme_colors: dict[ThemeColor, str]
+    custom_css: Optional[str] = None
+
+
 class UpdateAppearanceThemeRequest(BaseModel):
+    theme_enabled: bool
     # 8 digits: with alpha
     theme_colors: dict[
         ThemeColor, Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")]

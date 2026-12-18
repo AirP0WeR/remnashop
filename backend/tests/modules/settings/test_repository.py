@@ -337,12 +337,31 @@ async def test_solid_background_turns_the_legacy_shader_flag_off(
     assert settings.shader_enabled is False
 
 
+async def test_disabling_themes_switches_every_target_off_and_keeps_them(
+    settings_repository: SettingsRepository,
+) -> None:
+    for target in AppearanceTarget:
+        await settings_repository.set_appearance_theme(
+            UpdateAppearanceThemeDto(
+                target=target, theme_enabled=True, theme_colors={}, custom_css="body{}"
+            )
+        )
+
+    await settings_repository.disable_appearance_themes()
+
+    for target in AppearanceTarget:
+        settings = await settings_repository.get_appearance_settings(target)
+        assert settings.theme_enabled is False
+        assert settings.custom_css == "body{}"
+
+
 async def test_a_theme_color_no_longer_offered_is_dropped_on_read(
     settings_repository: SettingsRepository, session: AsyncSession
 ) -> None:
     await settings_repository.set_appearance_theme(
         UpdateAppearanceThemeDto(
             target=AppearanceTarget.DASHBOARD,
+            theme_enabled=True,
             theme_colors={ThemeColor.ERROR: "#ff0000"},
             custom_css="",
         )

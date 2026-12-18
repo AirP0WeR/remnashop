@@ -4,15 +4,17 @@ import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 
 import {
-  type AppearanceSettings,
   type AppearanceTarget,
+  type AppearanceTheme,
+  getAppearanceTheme,
   THEME_COLOR_DEFAULTS,
   type ThemeColor,
   type ThemeColors,
   updateAppearanceTheme,
 } from "@entities/appearance/api";
 import type { ThemePreview } from "@entities/appearance/context";
-import { useAppearancePreview } from "@entities/appearance/use-appearance";
+import { useAppearance, useAppearancePreview } from "@entities/appearance/use-appearance";
+import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { EYEBROW_CLASS, GLASS_INNER_CARD_CLASS } from "@shared/ui/classes";
 import { ColorPickerField } from "@shared/ui/ColorPickerField";
 import { TextArea } from "@shared/ui/glass/Input";
@@ -23,42 +25,68 @@ const CUSTOM_CSS_MAX_LENGTH = 20_000;
 
 const THEME_COLORS = Object.keys(THEME_COLOR_DEFAULTS) as ThemeColor[];
 
-function sameTheme(a: ThemePreview, b: ThemePreview): boolean {
+const NOTHING_SERVED: ThemePreview = { colors: {}, css: "" };
+
+interface ThemeState extends ThemePreview {
+  /** off: kept for the owner, served to no one */
+  enabled: boolean;
+}
+
+function samePreview(a: ThemePreview, b: ThemePreview): boolean {
   return a.css === b.css && THEME_COLORS.every((name) => (a.colors[name] ?? null) === (b.colors[name] ?? null));
 }
 
+function sameTheme(a: ThemeState, b: ThemeState): boolean {
+  return a.enabled === b.enabled && samePreview(a, b);
+}
+
+// what the public appearance carries for this theme
+function served(theme: ThemeState): ThemePreview {
+  return theme.enabled ? { colors: theme.colors, css: theme.css } : NOTHING_SERVED;
+}
+
+function toThemeState(theme: AppearanceTheme): ThemeState {
+  return { enabled: theme.theme_enabled, colors: theme.theme_colors, css: theme.custom_css ?? "" };
+}
+
 export interface ThemeDraft {
-  shown: ThemePreview | null;
-  /** a color or CSS is saved: the advanced settings start open */
-  isSet: boolean;
+  /** null while loading, or without the right to see it */
+  shown: ThemeState | null;
   isDefault: boolean;
   dirty: boolean;
-  edit: (next: Partial<ThemePreview>) => void;
-  discard: () => void;
-  /** the target's settings after the save; null when nothing changed */
-  save: () => Promise<AppearanceSettings | null>;
+  edit: (next: Partial<ThemeState>) => void;
+  save: () => Promise<void>;
 }
 
 /** A target's theme colors and custom CSS; the dashboard's own are previewed live until saved. */
-export function useThemeDraft(target: AppearanceTarget, data: AppearanceSettings | null): ThemeDraft {
+export function useThemeDraft(target: AppearanceTarget, canView: boolean): ThemeDraft {
   const active = target === "dashboard";
+  const appearance = useAppearance();
   const { setPreviewTheme } = useAppearancePreview();
-  // null: untouched, the saved theme shows
-  const [draft, setDraft] = useState<ThemePreview | null>(null);
-
-  const saved = useMemo<ThemePreview | null>(
-    () => (data ? { colors: data.theme_colors, css: data.custom_css ?? "" } : null),
-    [data],
+  const [state, , setData] = useAsyncResource<AppearanceTheme | null>((signal) =>
+    canView ? getAppearanceTheme(target, signal) : Promise.resolve(null),
   );
+  // null: untouched, the saved theme shows
+  const [draft, setDraft] = useState<ThemeState | null>(null);
+
+  const saved = useMemo(() => (state.kind === "ready" && state.data ? toThemeState(state.data) : null), [state]);
   const shown = draft ?? saved;
 
-  // a draft stays until the saved theme catches up with it, so a save doesn't flash the old one
+  // the dashboard's preview stays until its own appearance has reloaded too, so a save doesn't flash the old theme
+  const caughtUp =
+    !active ||
+    (appearance.kind === "ready" &&
+      draft !== null &&
+      samePreview(served(draft), {
+        colors: appearance.data.theme_colors ?? {},
+        css: appearance.data.custom_css ?? "",
+      }));
   useEffect(() => {
-    if (draft && saved && sameTheme(draft, saved)) setDraft(null);
-  }, [draft, saved]);
+    if (draft && saved && sameTheme(draft, saved) && caughtUp) setDraft(null);
+  }, [draft, saved, caughtUp]);
 
   useEffect(() => {
-    if (active) setPreviewTheme(draft);
+    if (active) setPreviewTheme(draft && served(draft));
   }, [active, draft, setPreviewTheme]);
 
   // AppearanceProvider outlives the form: leaving unsaved drops the preview
@@ -67,18 +95,21 @@ export function useThemeDraft(target: AppearanceTarget, data: AppearanceSettings
     return () => setPreviewTheme(null);
   }, [active, setPreviewTheme]);
 
-  const isEmpty = (theme: ThemePreview | null) =>
-    !theme || (THEME_COLORS.every((name) => !theme.colors[name]) && theme.css === "");
-
   return {
     shown,
-    isSet: !isEmpty(saved),
-    isDefault: isEmpty(shown),
+    isDefault: !shown || (THEME_COLORS.every((name) => !shown.colors[name]) && shown.css === ""),
     dirty: draft !== null && saved !== null && !sameTheme(draft, saved),
     edit: (next) => shown && setDraft({ ...shown, ...next }),
-    discard: () => setDraft(null),
-    save: async () =>
-      draft ? updateAppearanceTheme(target, { theme_colors: draft.colors, custom_css: draft.css }) : null,
+    save: async () => {
+      if (!draft) return;
+      setData(
+        await updateAppearanceTheme(target, {
+          theme_enabled: draft.enabled,
+          theme_colors: draft.colors,
+          custom_css: draft.css,
+        }),
+      );
+    },
   };
 }
 

@@ -296,8 +296,6 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("ANIMATED");
   const [snowEnabled, setSnowEnabled] = useState(false);
   const [snowDriftsEnabled, setSnowDriftsEnabled] = useState(false);
-  // null: open while a theme is saved, so custom CSS can't be forgotten behind it
-  const [advancedOpen, setAdvancedOpen] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -328,7 +326,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
       seedColors(data);
     },
   });
-  const theme = useThemeDraft(target, state.kind === "ready" ? state.data : null);
+  const canTheme = permissions.includes("APPEARANCE_THEME_VIEW") && permissions.includes("APPEARANCE_THEME_MANAGE");
+  const theme = useThemeDraft(target, canTheme);
 
   // picker, preset or load changed the color: the hex field follows
   useEffect(() => {
@@ -418,8 +417,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     event.preventDefault();
     setIsSaving(true);
     try {
-      const themed = theme.dirty ? await theme.save() : null;
-      if (themed) setData(themed);
+      if (theme.dirty) await theme.save();
       if (!dirty) {
         reloadAppearance();
         toast.success(t("settings.appearance.saveSuccess"));
@@ -487,8 +485,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const canAppIcon =
     permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canImages = canLogo || canFavicon || canAppIcon;
-  const canTheme = permissions.includes("APPEARANCE_THEME_MANAGE");
-  const isAdvancedOpen = canTheme && (advancedOpen ?? theme.isSet);
+  // stored: off keeps the colors and CSS but serves them to no one
+  const isAdvancedOpen = theme.shown?.enabled ?? false;
 
   const dirty =
     state.kind === "ready" &&
@@ -516,7 +514,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
         description={t(isDashboard ? "settings.appearance.dashboardDescription" : "settings.appearance.cabinetDescription")}
         footer={
           state.kind === "ready" &&
-          (canManage || canTheme ? (
+          (canManage || theme.shown ? (
             <SaveFooter
               dirty={dirty || theme.dirty}
               saving={isSaving}
@@ -750,7 +748,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                 </div>
               )}
 
-              {canTheme && (
+              {theme.shown && (
                 <div className="flex flex-col gap-3 lg:col-span-2">
                   <InnerCard>
                     <div className="flex items-center gap-3">
@@ -761,10 +759,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                       </div>
                       <Switch
                         checked={isAdvancedOpen}
-                        onChange={(on) => {
-                          if (!on) theme.discard();
-                          setAdvancedOpen(on);
-                        }}
+                        onChange={(enabled) => theme.edit({ enabled })}
                       />
                     </div>
                   </InnerCard>

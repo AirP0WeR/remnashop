@@ -10,7 +10,7 @@ import { OAuthLoginButtons } from "@features/oauth-login/OAuthLoginButtons";
 import { PasskeyLoginButton } from "@features/passkey-login/PasskeyLoginButton";
 import { getAuthStatus } from "@entities/auth/api";
 import { OAUTH_PROVIDERS } from "@entities/auth/oauth";
-import { useBrandName } from "@entities/appearance/use-appearance";
+import { useBrandName, useWithoutSavedCustomCss } from "@entities/appearance/use-appearance";
 import { BrandMark } from "@entities/appearance/BrandMark";
 import { DASHBOARD_INTRO_STATE } from "@shared/lib/dashboard-intro";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
@@ -31,6 +31,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [state] = useAsyncResource(getAuthStatus);
   const brandName = useBrandName();
+  useWithoutSavedCustomCss();
   const [isWelcome, setIsWelcome] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
 

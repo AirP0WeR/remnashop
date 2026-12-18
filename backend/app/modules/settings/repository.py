@@ -326,6 +326,7 @@ class SettingsRepository:
             snow_enabled=row.snow_enabled,
             snow_drifts_enabled=row.snow_drifts_enabled,
             # a color dropped from ThemeColor stays in old rows
+            theme_enabled=row.theme_enabled,
             theme_colors={
                 ThemeColor(name): value
                 for name, value in (row.theme_colors or {}).items()
@@ -367,12 +368,16 @@ class SettingsRepository:
 
     async def set_appearance_theme(self, data: UpdateAppearanceThemeDto) -> AppearanceSettingsDto:
         row = await self._get_or_create_appearance(data.target)
+        row.theme_enabled = data.theme_enabled
         row.theme_colors = {str(name): value for name, value in data.theme_colors.items()} or None
         row.custom_css = data.custom_css or None
 
         await self.session.flush()
         await self.session.refresh(row)
         return self._to_appearance_dto(row)
+
+    async def disable_appearance_themes(self) -> None:
+        await self.session.execute(update(AppearanceSettings).values(theme_enabled=False))
 
     async def reset_appearance_settings(self, target: AppearanceTarget) -> AppearanceSettingsDto:
         row = await self._get_or_create_appearance(target)

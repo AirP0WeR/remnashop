@@ -25,6 +25,7 @@ export interface AppearancePreview {
   setPreviewSnowDriftsEnabled: (enabled: boolean | null) => void;
   previewTheme: ThemePreview | null;
   setPreviewTheme: (theme: ThemePreview | null) => void;
+  setSavedCssHolds: (update: (holds: number) => number) => void;
 }
 
 // unsaved picks from the Appearance settings form; AppearanceContext holds only saved values

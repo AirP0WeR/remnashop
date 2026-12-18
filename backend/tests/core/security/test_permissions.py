@@ -174,6 +174,7 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.APPEARANCE_IMAGE_UPLOAD,
         Permission.APPEARANCE_IMAGE_DELETE,
         Permission.APPEARANCE_THEME_MANAGE,
+        Permission.APPEARANCE_THEME_VIEW,
         Permission.GATEWAYS_VIEW,
         Permission.GATEWAYS_UPDATE,
         Permission.GATEWAYS_ACTIVE_SET,

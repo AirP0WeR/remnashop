@@ -13,7 +13,7 @@ from app.core.config import AppConfig
 from app.core.db.crypt_key import reset_encrypted_secrets
 from app.core.db.standalone import standalone_session
 from app.core.logger import setup_logger
-from app.modules.settings import enable_password_login
+from app.modules.settings import disable_appearance_themes, enable_password_login
 
 # Break-glass tool, run via `docker compose run --rm remnashop cli`.
 _MENU: Final[str] = """Remnashop Rescue CLI
@@ -24,6 +24,7 @@ _MENU: Final[str] = """Remnashop Rescue CLI
     5. Migrate data from the old version
     6. Roll back the migration
     7. Delete old-version data
+    8. Switch off custom colors and CSS (dashboard and cabinet)
     0. Exit
 """
 
@@ -35,6 +36,18 @@ async def _enable_password_login() -> None:
         await record_rescue(session, "enable_password_login")
         await session.commit()
     print("Password authentication enabled.")
+
+
+async def _disable_appearance_themes() -> None:
+    config = AppConfig.get()
+    await disable_appearance_themes(config)
+    async with standalone_session(config) as session:
+        await record_rescue(session, "disable_appearance_themes")
+        await session.commit()
+    print(
+        "Custom colors and CSS switched off; "
+        "they stay saved in the dashboard's appearance settings."
+    )
 
 
 async def _reset_owner_access() -> None:
@@ -189,6 +202,8 @@ async def _run() -> None:
         await _rollback_legacy()
     elif choice == "7":
         await _delete_legacy()
+    elif choice == "8":
+        await _disable_appearance_themes()
     elif choice == "0":
         pass
     else:

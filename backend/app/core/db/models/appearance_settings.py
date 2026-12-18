@@ -28,6 +28,8 @@ class AppearanceSettings(BaseSql, TimestampMixin):
     snow_drifts_enabled: Mapped[bool] = mapped_column(
         Boolean(), default=False, server_default="false"
     )
+    # off: the colors and the CSS stay stored but aren't served to the frontends
+    theme_enabled: Mapped[bool] = mapped_column(Boolean(), default=False, server_default="false")
     # ThemeColor value -> hex, always replaced whole
     theme_colors: Mapped[Optional[dict[str, str]]] = mapped_column(JSONB)
     custom_css: Mapped[Optional[str]] = mapped_column(Text)
