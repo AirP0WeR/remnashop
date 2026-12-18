@@ -326,7 +326,7 @@ class SubscriptionSwitchOffEvent(ActorTargetEvent):
     comment: Optional[str] = None
     notify_customer: bool = True
     lifted_by: Optional[SwitchOffLiftedBy] = None
-    # False: lifted with the panel left off (another reason, a blocked customer)
+    # False: lifted with the panel left off by another reason, or never switched off
     restored: bool = True
     # lifted with the term already over: nothing to connect to until a renewal
     expired: bool = False
