@@ -36,6 +36,12 @@ def renewal_amount_limit(
     return limit
 
 
+def _amount(value: Decimal, locale: Locale) -> str:
+    # kopecks shown in full ("134,10"), a whole sum without them ("149")
+    pattern = "#,##0" if value == value.to_integral_value() else "#,##0.00"
+    return format_decimal(value, format=pattern, locale=locale.value)
+
+
 async def build_recurring_terms(
     *,
     texts: RecurringTermsTexts,
@@ -61,11 +67,11 @@ async def build_recurring_terms(
         locale,
         channel,
         {
-            # grouped as the locale writes numbers: "16 915", "16,915"
-            "initial": format_decimal(initial, locale=locale.value),
+            # grouped as the locale writes numbers: "16 915", "134,10"
+            "initial": _amount(initial, locale),
             # a renewal switched on later charges nothing now: its line is left out
             "has_initial": "yes" if initial > 0 else "no",
-            "amount": format_decimal(amount, locale=locale.value),
+            "amount": _amount(amount, locale),
             "currency": currency.value,
             "currency_symbol": currency.symbol,
             "days": duration_days,

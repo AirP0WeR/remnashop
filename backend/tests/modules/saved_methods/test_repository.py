@@ -141,3 +141,14 @@ async def test_has_any_sees_only_the_customers_own(
     assert await repository.has_any(owner) is False
     await save_card(session, owner)
     assert await repository.has_any(owner) is True
+
+
+async def test_shop_has_any_turns_on_with_the_first_card(
+    session: AsyncSession, user_repository: UserRepository
+) -> None:
+    repository = SavedMethodRepository(session)
+    await session.execute(text("DELETE FROM saved_payment_methods"))
+    assert await repository.shop_has_any() is False
+
+    await save_card(session, await make_user(user_repository, 940_111))
+    assert await repository.shop_has_any() is True

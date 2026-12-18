@@ -16,4 +16,7 @@ class HasOwnSavedMethodsUseCase(UseCase[None, bool, UserDto]):
 
     async def _execute(self, actor: UserDto, data: None) -> bool:
         async with self._uow:
+            # cached by the bot: a shop that never saved a card skips the per-customer lookup
+            if not await self._saved_methods.shop_has_any():
+                return False
             return await self._saved_methods.has_any(actor.id)

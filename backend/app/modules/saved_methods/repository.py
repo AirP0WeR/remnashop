@@ -88,6 +88,9 @@ class SavedMethodRepository:
             )
         )
 
+    async def shop_has_any(self) -> bool:
+        return bool(await self.session.scalar(select(exists(select(SavedPaymentMethod.id)))))
+
     async def has_any(self, user_id: int) -> bool:
         return bool(
             await self.session.scalar(select(exists().where(SavedPaymentMethod.user_id == user_id)))

@@ -105,6 +105,9 @@ async def test_terms_leave_out_the_current_payment_when_nothing_is_charged_now()
 
     assert (await build("0")).startswith("- Продление: не более 100 ₽")
     assert (await build("90")).startswith("- Текущая оплата: 90 ₽\n- Продление")
+    # kopecks in full, as the customer is charged
+    assert (await build("134.1")).startswith("- Текущая оплата: 134,10 ₽\n")
+    assert (await build("16915")).startswith("- Текущая оплата: 16\xa0915 ₽\n")
 
 
 async def _card_terms(markup: Decimal):  # type: ignore[no-untyped-def]

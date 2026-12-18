@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.pricing import PricingRepository, PricingSettingsDto
 from app.modules.referrals import ReferralRepository, ReferralSettingsDto
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings import (
     AccessSettingsDto,
     BotCommandDto,
@@ -75,6 +76,15 @@ class CachedPricingRepository(PricingRepository):
         return await self._cache.get("pricing", super().get_settings)
 
 
+class CachedSavedMethodRepository(SavedMethodRepository):
+    def __init__(self, session: AsyncSession, cache: SettingsSnapshotCache) -> None:
+        super().__init__(session)
+        self._cache = cache
+
+    async def shop_has_any(self) -> bool:
+        return await self._cache.get("saved_methods", super().shop_has_any)
+
+
 class SettingsCacheProvider(Provider):
     """Registered after the module providers in the bot's container only: api
     and worker keep reading these rows fresh."""
@@ -98,3 +108,9 @@ class SettingsCacheProvider(Provider):
         self, session: AsyncSession, cache: SettingsSnapshotCache
     ) -> PricingRepository:
         return CachedPricingRepository(session, cache)
+
+    @provide(scope=Scope.REQUEST)
+    def saved_method_repository(
+        self, session: AsyncSession, cache: SettingsSnapshotCache
+    ) -> SavedMethodRepository:
+        return CachedSavedMethodRepository(session, cache)
