@@ -655,7 +655,9 @@ class SubscriptionRepository:
         )
         return bool(result.scalars().all())
 
-    async def list_due_admin_holds(self, now: datetime, limit: int) -> list[SubscriptionDto]:
+    async def list_due_admin_holds(
+        self, now: datetime, limit: int, *, exclude_ids: Optional[list[int]] = None
+    ) -> list[SubscriptionDto]:
         until = (
             select(SubscriptionSwitchOff.until)
             .where(
@@ -668,6 +670,7 @@ class SubscriptionRepository:
         return await self._list_where(
             until <= now,
             Subscription.status != SubscriptionStatus.DELETED,
+            ~in_ids(Subscription.id, exclude_ids or []),
             limit=limit,
             order=until,
         )

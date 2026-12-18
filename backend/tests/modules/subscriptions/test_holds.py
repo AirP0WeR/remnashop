@@ -49,6 +49,7 @@ from app.modules.subscriptions.usecases import (
     SweepSubscriptionHoldsUseCase,
     SyncSubscriptionStatusUseCase,
     place_subscription_hold,
+    sweep_subscription_holds,
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -1195,6 +1196,36 @@ async def test_sweep_lifts_due_and_survives_one_failure(
     lifted = await subscription_repository.get_by_id(second.id)
     assert lifted.admin_hold is None
     assert lifted.status is SubscriptionStatus.ACTIVE
+
+
+async def test_sweep_moves_past_a_full_batch_of_failing_holds(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failing = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_138)
+    behind = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_139)
+    # the failing hold ends first, so it heads every batch
+    await _due(holds, session, failing.id)
+    await _due(holds, session, behind.id)
+    monkeypatch.setattr(sweep_subscription_holds, "_BATCH", 1)
+    turned_on = remnawave_sdk.users.enable_user
+
+    async def panel_user_gone(user_id: int) -> Any:
+        if user_id == 7_138:
+            raise RuntimeError("panel user not found")
+        return await turned_on(user_id)
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", panel_user_gone)
+
+    await holds.sweep.system()
+
+    assert (await subscription_repository.get_by_id(failing.id)).admin_hold is not None
+    assert (await subscription_repository.get_by_id(behind.id)).admin_hold is None
 
 
 async def test_renew_held_adds_days_and_stays_disabled(
