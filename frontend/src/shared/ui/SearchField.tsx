@@ -35,7 +35,7 @@ export function SearchField({ id, placeholder, value, onChange }: SearchFieldPro
 
   return (
     <div className="min-w-40 flex-1">
-      <label className="group relative flex h-9 items-center gap-2.5 rounded-full border border-glass-border bg-white/[0.03] px-3 backdrop-blur-md transition-colors not-focus-within:hover:bg-white/[0.06] focus-within:border-primary">
+      <label className="group relative flex h-9 items-center gap-2.5 rounded-full border border-glass-border bg-tint/[0.03] px-3 backdrop-blur-md transition-colors not-focus-within:hover:bg-tint/[0.06] focus-within:border-primary">
         <Ripple />
         <Search className="size-3.5 shrink-0 text-muted-foreground transition-colors group-not-focus-within:group-hover:text-foreground group-focus-within:text-primary" />
         <input

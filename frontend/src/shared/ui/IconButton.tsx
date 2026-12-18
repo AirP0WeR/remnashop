@@ -18,13 +18,13 @@ const SIZE_CLASS = {
 
 const TONE_CLASS = {
   // floats on its own over a photo or a backdrop, with the glass of a card
-  panel: "glass-panel enabled:hover:bg-white/[0.06]",
-  default: "enabled:hover:bg-white/[0.06] enabled:hover:text-foreground",
+  panel: "glass-panel enabled:hover:bg-tint/[0.06]",
+  default: "enabled:hover:bg-tint/[0.06] enabled:hover:text-foreground",
   danger: "enabled:hover:bg-error/10 enabled:hover:text-error",
   // lights up with the surrounding `group` (a copyable field), not only on its own hover
-  group: "enabled:group-hover:bg-white/[0.06] enabled:group-hover:text-foreground",
+  group: "enabled:group-hover:bg-tint/[0.06] enabled:group-hover:text-foreground",
   // standalone header controls
-  glass: "border border-glass-border bg-white/[0.05] enabled:hover:bg-white/[0.06] enabled:hover:text-foreground",
+  glass: "border border-glass-border bg-tint/[0.05] enabled:hover:bg-tint/[0.06] enabled:hover:text-foreground",
 } as const;
 
 interface IconButtonProps extends Omit<HTMLMotionProps<"button">, "children"> {

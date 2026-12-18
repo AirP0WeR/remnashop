@@ -40,7 +40,7 @@ export function MarkupFields({ gatewayType, rows, value, onChange, on, onToggle,
   const perMethod = gatewayType === "YOOKASSA";
   return (
     // a switch over its fields, as a gateway's own groups are
-    <div className="flex flex-col gap-3 border-t border-white/[0.08] pt-3">
+    <div className="flex flex-col gap-3 border-t border-tint/[0.08] pt-3">
       <div className="flex items-center gap-3 pr-0.5">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-foreground">{t("settings.gateways.markup.title")}</p>

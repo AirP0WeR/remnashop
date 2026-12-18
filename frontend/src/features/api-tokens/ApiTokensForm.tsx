@@ -161,7 +161,7 @@ function ApiTokenRow({ token, catalog, onRevoke }: ApiTokenRowProps) {
       <Pressable
         as="div"
         onClick={() => setIsOpen((open) => !open)}
-        className={`grid grid-cols-[minmax(0,1fr)_36px] items-start min-h-15 gap-3 rounded-[30px] p-3.5 transition-colors hover:bg-white/[0.04] ${ROW_GRID}`}
+        className={`grid grid-cols-[minmax(0,1fr)_36px] items-start min-h-15 gap-3 rounded-[30px] p-3.5 transition-colors hover:bg-tint/[0.04] ${ROW_GRID}`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <IconCircle icon={KeyRound} tone={isExpired ? "error" : isExpiringSoon ? "warning" : "success"} />

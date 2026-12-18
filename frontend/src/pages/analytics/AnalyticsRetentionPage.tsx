@@ -398,7 +398,7 @@ function ExpiringList({ currency }: { currency: Retention["report_currency"] }) 
                   onClick={() => openUser(row.user_id)}
                   className={EXPIRING_GRID}
                 >
-                  <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.06] text-xs font-bold text-foreground">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-tint/[0.06] text-xs font-bold text-foreground">
                     {initials(row.name)}
                   </span>
                   <span className="min-w-0">

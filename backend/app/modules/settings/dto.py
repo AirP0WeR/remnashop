@@ -30,6 +30,22 @@ class AppearanceTarget(StrEnum):
     CABINET = auto()
 
 
+# a --color-<value> variable of the frontends' theme a shop may repaint
+class ThemeColor(StrEnum):
+    FOREGROUND = "foreground"
+    MUTED_FOREGROUND = "muted-foreground"
+    SURFACE = "surface"
+    POPOVER = "popover"
+    INPUT = "input"
+    BORDER = "border"
+    GLASS_BORDER = "glass-border"
+    TINT = "tint"
+    WELL = "well"
+    SUCCESS = "success"
+    WARNING = "warning"
+    ERROR = "error"
+
+
 class AppearanceImageFormat(StrEnum):
     JPG = auto()
     PNG = auto()
@@ -319,6 +335,8 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     shader_enabled: bool = True
     snow_enabled: bool = False
     snow_drifts_enabled: bool = False
+    theme_colors: dict[ThemeColor, str] = Field(default_factory=dict)
+    custom_css: Optional[str] = None
     has_logo: bool = False
     has_favicon: bool = False
     has_app_icon: bool = False
@@ -338,6 +356,14 @@ class UpdateAppearanceSettingsDto:
     shader_enabled: Optional[bool] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class UpdateAppearanceThemeDto:
+    target: AppearanceTarget
+    theme_colors: dict[ThemeColor, str]
+    # "" clears it
+    custom_css: str
 
 
 @dataclass(frozen=True, kw_only=True)

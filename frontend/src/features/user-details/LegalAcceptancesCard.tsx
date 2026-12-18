@@ -73,7 +73,7 @@ function AcceptanceRow({
       setTimeout(() => setIsCopied(false), 1500);
     });
   return (
-    <div className="relative flex items-center gap-2.5 rounded-full px-2.5 py-1.5 transition-colors hover:bg-white/[0.04]">
+    <div className="relative flex items-center gap-2.5 rounded-full px-2.5 py-1.5 transition-colors hover:bg-tint/[0.04]">
       {/* a sibling under the content, not a parent: the order link stays its own button */}
       <Pressable type="button" onClick={copy} className="absolute inset-0 rounded-full" />
       <div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2.5">

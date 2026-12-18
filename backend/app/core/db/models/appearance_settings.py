@@ -1,6 +1,6 @@
 from typing import Optional
 
-from sqlalchemy import Boolean, String
+from sqlalchemy import Boolean, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,6 +25,9 @@ class AppearanceSettings(BaseSql, TimestampMixin):
     snow_drifts_enabled: Mapped[bool] = mapped_column(
         Boolean(), default=False, server_default="false"
     )
+    # ThemeColor value -> hex, always replaced whole
+    theme_colors: Mapped[Optional[dict[str, str]]] = mapped_column(JSONB)
+    custom_css: Mapped[Optional[str]] = mapped_column(Text)
 
     logo_content_type: Mapped[Optional[str]] = mapped_column(String(32))
     logo_extension: Mapped[Optional[str]] = mapped_column(String(8))

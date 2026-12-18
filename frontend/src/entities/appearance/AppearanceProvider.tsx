@@ -1,11 +1,21 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-import { appearanceImageUrl, DEFAULT_FAVICON_HREF, getAppearance } from "@entities/appearance/api";
+import {
+  appearanceImageUrl,
+  DEFAULT_FAVICON_HREF,
+  getAppearance,
+  THEME_COLOR_DEFAULTS,
+  type ThemeColor,
+  type ThemeColors,
+} from "@entities/appearance/api";
 import { deriveTheme } from "@shared/lib/color";
 import type { ShaderColors } from "@shared/lib/shader-palette";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 
-import { AppearanceContext, AppearancePreviewContext, AppearanceReloadContext } from "./context";
+import { AppearanceContext, AppearancePreviewContext, AppearanceReloadContext, type ThemePreview } from "./context";
+
+const NO_THEME_COLORS: ThemeColors = {};
+const CUSTOM_CSS_ELEMENT_ID = "custom-css";
 
 const THEME_CSS_PROPERTIES = [
   "--color-primary",
@@ -31,6 +41,30 @@ function applyTheme(primaryColor: string | null) {
   root.setProperty("--color-accent-foreground", theme.accentForeground);
 }
 
+function applyThemeColors(colors: ThemeColors) {
+  const root = document.documentElement.style;
+  for (const name of Object.keys(THEME_COLOR_DEFAULTS) as ThemeColor[]) {
+    const value = colors[name];
+    if (value) root.setProperty(`--color-${name}`, value);
+    else root.removeProperty(`--color-${name}`);
+  }
+}
+
+// last in <head>, so it overrides every stylesheet the build ships; textContent keeps it CSS only
+function applyCustomCss(css: string) {
+  let style = document.getElementById(CUSTOM_CSS_ELEMENT_ID);
+  if (!css) {
+    style?.remove();
+    return;
+  }
+  if (!style) {
+    style = document.createElement("style");
+    style.id = CUSTOM_CSS_ELEMENT_ID;
+  }
+  style.textContent = css;
+  document.head.append(style);
+}
+
 // Fill baked into public/favicon.svg. A tab icon is its own document that
 // --color-primary can't reach, so the SVG itself is rewritten.
 const DEFAULT_FAVICON_COLOR = "#22D3EE";
@@ -52,10 +86,22 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [previewShaderEnabled, setPreviewShaderEnabled] = useState<boolean | null>(null);
   const [previewSnowEnabled, setPreviewSnowEnabled] = useState<boolean | null>(null);
   const [previewSnowDriftsEnabled, setPreviewSnowDriftsEnabled] = useState<boolean | null>(null);
+  const [previewTheme, setPreviewTheme] = useState<ThemePreview | null>(null);
+  const savedData = state.kind === "ready" ? state.data : null;
+  const themeColors = previewTheme?.colors ?? savedData?.theme_colors ?? NO_THEME_COLORS;
+  const customCss = previewTheme?.css ?? savedData?.custom_css ?? "";
 
   useEffect(() => {
     applyTheme(effectiveColor);
   }, [effectiveColor]);
+
+  useEffect(() => {
+    applyThemeColors(themeColors);
+  }, [themeColors]);
+
+  useEffect(() => {
+    applyCustomCss(customCss);
+  }, [customCss]);
 
   useEffect(() => {
     if (state.kind !== "ready") return;
@@ -94,6 +140,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
             setPreviewSnowEnabled,
             previewSnowDriftsEnabled,
             setPreviewSnowDriftsEnabled,
+            previewTheme,
+            setPreviewTheme,
           }}
         >
           {children}

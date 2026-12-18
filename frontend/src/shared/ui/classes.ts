@@ -2,14 +2,14 @@
 
 /** A dropdown's edge and shadow, under a frosted or an opaque fill. */
 export const POPOVER_EDGE_CLASS =
-  "rounded-popover border border-white/[0.14] shadow-[0_24px_48px_-20px_rgba(4,8,20,0.6),inset_0_1px_0_rgba(232,236,251,0.16)]";
+  "rounded-popover border border-tint/[0.14] shadow-[0_24px_48px_-20px_rgba(4,8,20,0.6),inset_0_1px_0_rgba(232,236,251,0.16)]";
 
 /** Glass dropdown shell; padding is the caller's (p-1.5 for menus, p-3 for pickers). */
 export const POPOVER_CLASS = `${POPOVER_EDGE_CLASS} bg-popover/60 backdrop-blur-2xl backdrop-saturate-150`;
 
 /** An external link that reads as Button variant="glass"; grows in a row of links. */
 export const GLASS_LINK_BUTTON_CLASS =
-  "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-glass-border bg-white/[0.03] px-3 text-sm font-medium text-foreground/90 transition-colors hover:bg-white/[0.06]";
+  "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-glass-border bg-tint/[0.03] px-3 text-sm font-medium text-foreground/90 transition-colors hover:bg-tint/[0.06]";
 /** Same for variant="glassSolid". */
 export const GLASS_SOLID_LINK_BUTTON_CLASS =
   "flex h-9 items-center justify-center gap-1.5 rounded-full border border-transparent bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] transition-colors hover:bg-primary-hover";
@@ -21,10 +21,10 @@ export const OVERLAY_PADDING_CLASS = "p-4 pt-[calc(1rem+var(--safe-top))] pb-[ca
 export const GLASS_STANDALONE_CARD_CLASS = "glass-panel rounded-3xl p-6 backdrop-blur-[28px] backdrop-saturate-150";
 
 /** A card inside a Section (settings), its own 16px corners; layout and padding come from the caller. */
-export const GLASS_INNER_CARD_CLASS = "rounded-2xl border border-white/[0.08] bg-white/[0.03]";
+export const GLASS_INNER_CARD_CLASS = "rounded-2xl border border-tint/[0.08] bg-tint/[0.03]";
 
 /** A plate with 12px corners: a glass dialog's card, or a block of the same look inside a card. */
-export const GLASS_PLATE_CLASS = "rounded-xl border border-white/[0.08] bg-white/[0.03]";
+export const GLASS_PLATE_CLASS = "rounded-xl border border-tint/[0.08] bg-tint/[0.03]";
 
 /** A card inside a glass dialog: 12px off its edge (p-3) with 12px corners, concentric with its 24px ones. */
 export const GLASS_DIALOG_CARD_CLASS = `flex flex-col gap-3 ${GLASS_PLATE_CLASS} p-3.5`;
@@ -88,10 +88,10 @@ export const GLASS_DIALOG_SCROLL_CLASS = "scroll-fade-y min-h-0 flex-1 overflow-
 /** A glass dialog's scrolling body of cards. */
 export const GLASS_DIALOG_BODY_CLASS = `${GLASS_DIALOG_SCROLL_CLASS} ${GLASS_DIALOG_PAD_CLASS}`;
 /** A glass dialog's footer, 16px in; alignment and shrink-0 are the caller's. */
-export const GLASS_DIALOG_FOOTER_CLASS = "flex gap-2 border-t border-white/[0.08] p-4";
+export const GLASS_DIALOG_FOOTER_CLASS = "flex gap-2 border-t border-tint/[0.08] p-4";
 
 /** The hover wash of a tab or pill, under its label; the parent is the `group`. */
-export const TAB_HOVER_CLASS = "absolute inset-0 rounded-full transition-colors group-hover:bg-white/[0.06]";
+export const TAB_HOVER_CLASS = "absolute inset-0 rounded-full transition-colors group-hover:bg-tint/[0.06]";
 
 /** A headline number: a KPI tile's value and the dashboard cards' totals; color is the caller's. */
 export const KPI_VALUE_CLASS = "text-2xl font-bold tabular-nums tracking-tight";

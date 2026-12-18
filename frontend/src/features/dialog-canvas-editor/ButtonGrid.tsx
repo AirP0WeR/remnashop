@@ -148,7 +148,7 @@ function ButtonFace({
   className: string;
 }) {
   const { label: rawLabel, isUnlabelled } = useButtonLabel(button, textByKey);
-  const styleClassName = button.style ? STYLE_CLASSNAME[button.style] : "bg-white/[0.08]";
+  const styleClassName = button.style ? STYLE_CLASSNAME[button.style] : "bg-tint/[0.08]";
   const { text: label, icon: leadingIcon } = splitButtonIcon(rawLabel);
   const icon = leadingIcon?.glyph ?? textByKey[iconTextKey(button.text_key)];
   // a premium icon keeps its plain glyph, drawn if the thumbnail fails
@@ -208,13 +208,13 @@ function CanvasButton({
       <ButtonFace
         button={button}
         textByKey={textByKey}
-        className={`w-full transition ${isEffectivelyHidden ? "opacity-45 outline-1 -outline-offset-1 outline-dashed outline-white/25 hover:opacity-70" : ""} ${
+        className={`w-full transition ${isEffectivelyHidden ? "opacity-45 outline-1 -outline-offset-1 outline-dashed outline-tint/25 hover:opacity-70" : ""} ${
           isDragging
             ? // The real button stays as the gap the overlay will drop back into.
               "opacity-25"
             : isSelected
               ? "ring-2 ring-primary"
-              : "hover:bg-white/[0.12]"
+              : "hover:bg-tint/[0.12]"
         }`}
       />
     </button>

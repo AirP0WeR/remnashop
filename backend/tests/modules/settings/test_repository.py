@@ -1,13 +1,16 @@
 from dataclasses import fields as dataclass_fields
 
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db.models.appearance_settings import AppearanceSettings
 from app.core.db.models.oauth_settings import OAuthSettings
 from app.modules.settings.dto import (
     AppearanceImageKind,
     AppearanceTarget,
+    ThemeColor,
     UpdateAppearanceSettingsDto,
+    UpdateAppearanceThemeDto,
     UpdateBotSettingsDto,
     UpdateOAuthSettingsDto,
     UpdateShopSettingsDto,
@@ -318,6 +321,26 @@ async def test_get_appearance_settings_returns_defaults_when_missing(
     assert settings.snow_drifts_enabled is False
     assert settings.has_logo is False
     assert settings.has_favicon is False
+
+
+async def test_a_theme_color_no_longer_offered_is_dropped_on_read(
+    settings_repository: SettingsRepository, session: AsyncSession
+) -> None:
+    await settings_repository.set_appearance_theme(
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.DASHBOARD,
+            theme_colors={ThemeColor.ERROR: "#ff0000"},
+            custom_css="",
+        )
+    )
+    await session.execute(
+        update(AppearanceSettings).values(theme_colors={"error": "#ff0000", "retired": "#000000"})
+    )
+    session.expire_all()
+
+    settings = await settings_repository.get_appearance_settings(AppearanceTarget.DASHBOARD)
+
+    assert settings.theme_colors == {ThemeColor.ERROR: "#ff0000"}
 
 
 async def test_update_appearance_settings_persists_partial_updates(

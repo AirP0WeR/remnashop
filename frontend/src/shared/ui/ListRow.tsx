@@ -14,7 +14,7 @@ interface ListRowProps extends Omit<HTMLMotionProps<"button">, "children" | "cla
 
 /** A table row that opens its details. Disabled (no permission to open): no hover, no ripple, default cursor. */
 export function ListRow({ className = "", selected = false, children, ...props }: ListRowProps) {
-  const fill = selected ? "bg-primary/10 ring-1 ring-inset ring-primary/35" : "enabled:hover:bg-white/[0.04]";
+  const fill = selected ? "bg-primary/10 ring-1 ring-inset ring-primary/35" : "enabled:hover:bg-tint/[0.04]";
   return (
     <Pressable
       className={`w-full text-left ${GLASS_LIST_ROW_CLASS} ${fill} disabled:cursor-default ${className}`}

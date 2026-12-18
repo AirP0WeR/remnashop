@@ -12,6 +12,7 @@ AppearanceAction: TypeAlias = Literal[
     "logo_delete",
     "logo_upload",
     "reset",
+    "theme_update",
     "update",
 ]
 

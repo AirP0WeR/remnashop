@@ -31,7 +31,7 @@ export function InspectorHeader({
 
 /** A line across the inspector card between its groups. */
 export function InspectorDivider() {
-  return <div className="-mx-4 border-t border-white/[0.08]" />;
+  return <div className="-mx-4 border-t border-tint/[0.08]" />;
 }
 
 /** A 36px line, label left and the switch at the end: the height of every other control in the inspector. */

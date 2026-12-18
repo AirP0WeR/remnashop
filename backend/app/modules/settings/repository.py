@@ -31,8 +31,10 @@ from app.modules.settings.dto import (
     GraceSettingsDto,
     OAuthSettingsDto,
     ShopSettingsDto,
+    ThemeColor,
     UpdateAccessSettingsDto,
     UpdateAppearanceSettingsDto,
+    UpdateAppearanceThemeDto,
     UpdateBotRequirementsDto,
     UpdateBotSettingsDto,
     UpdateCabinetAuthSettingsDto,
@@ -323,6 +325,13 @@ class SettingsRepository:
             shader_enabled=row.shader_enabled,
             snow_enabled=row.snow_enabled,
             snow_drifts_enabled=row.snow_drifts_enabled,
+            # a color dropped from ThemeColor stays in old rows
+            theme_colors={
+                ThemeColor(name): value
+                for name, value in (row.theme_colors or {}).items()
+                if name in ThemeColor
+            },
+            custom_css=row.custom_css,
             has_logo=row.logo_extension is not None,
             has_favicon=row.favicon_extension is not None,
             has_app_icon=row.app_icon_extension is not None,
@@ -351,6 +360,15 @@ class SettingsRepository:
             row.shader_base = None
         if row.shader_tones is not None and all(tone is None for tone in row.shader_tones):
             row.shader_tones = None
+
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_appearance_dto(row)
+
+    async def set_appearance_theme(self, data: UpdateAppearanceThemeDto) -> AppearanceSettingsDto:
+        row = await self._get_or_create_appearance(data.target)
+        row.theme_colors = {str(name): value for name, value in data.theme_colors.items()} or None
+        row.custom_css = data.custom_css or None
 
         await self.session.flush()
         await self.session.refresh(row)

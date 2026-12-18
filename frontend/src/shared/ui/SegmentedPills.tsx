@@ -36,7 +36,7 @@ export function SegmentedPills<T extends string | number>({
       className={`flex max-w-full shrink-0 rounded-full ${
         panel
           ? "glass-panel h-12 p-1.5"
-          : "border border-glass-border bg-white/[0.03] p-1 backdrop-blur-md"
+          : "border border-glass-border bg-tint/[0.03] p-1 backdrop-blur-md"
       } ${stretch ? "w-full" : ""} ${disabled ? "opacity-50" : ""}`}
     >
       {/* scrolls inside the padding, so overflowing labels clip on the inner radius */}

@@ -51,7 +51,7 @@ function renderNodes(nodes: TgNode[]): ReactNode[] {
         );
       case "spoiler":
         return (
-          <span key={index} className="rounded bg-white/25 text-transparent">
+          <span key={index} className="rounded bg-tint/25 text-transparent">
             {children}
           </span>
         );

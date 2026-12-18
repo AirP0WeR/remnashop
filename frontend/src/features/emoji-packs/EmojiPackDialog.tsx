@@ -55,7 +55,7 @@ function EmojiPackDialogBody({ pack }: Pick<EmojiPackDialogProps, "pack">) {
               key={item.custom_emoji_id}
               type="button"
               onClick={() => handleCopy(item.custom_emoji_id)}
-              className="flex aspect-square cursor-pointer items-center justify-center rounded-xl transition-colors hover:bg-white/[0.06]"
+              className="flex aspect-square cursor-pointer items-center justify-center rounded-xl transition-colors hover:bg-tint/[0.06]"
             >
               {copiedId === item.custom_emoji_id ? (
                 <span className="flex items-center gap-1 text-xs font-semibold text-primary">

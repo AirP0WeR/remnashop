@@ -115,7 +115,7 @@ function OptionGroup<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option)}
             className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${
-              isActive ? "border-primary/45 bg-primary/[0.07]" : "border-white/[0.08] bg-white/[0.03] enabled:hover:bg-white/[0.06]"
+              isActive ? "border-primary/45 bg-primary/[0.07]" : "border-tint/[0.08] bg-tint/[0.03] enabled:hover:bg-tint/[0.06]"
             }`}
           >
             <IconCircle icon={icon} />
@@ -525,7 +525,7 @@ export function ReferralSettingsPage() {
                 const reward = rewardFor(level);
                 return (
                   <div key={level} className="flex flex-col">
-                    <div className="ml-[29px] h-3.5 w-0.5 bg-white/[0.12]" />
+                    <div className="ml-[29px] h-3.5 w-0.5 bg-tint/[0.12]" />
                     <div className={`${GLASS_INNER_CARD_CLASS} flex items-center gap-3 p-3.5`}>
                       <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-accent text-sm font-semibold text-primary">
                         {level}
@@ -564,8 +564,8 @@ export function ReferralSettingsPage() {
             </div>
 
             {maxLevel < LEVELS.length && (
-              <div className="flex items-center gap-3 rounded-2xl border border-dashed border-white/[0.12] p-3.5">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-white/[0.16] text-muted-foreground">
+              <div className="flex items-center gap-3 rounded-2xl border border-dashed border-tint/[0.12] p-3.5">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-tint/[0.16] text-muted-foreground">
                   <Info className="size-4" />
                 </div>
                 <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">

@@ -99,7 +99,7 @@ export function TabsSection() {
         />
       </Specimen>
       <Specimen name="EmojiPicker · PackTab" usage={k("u.packTab")}>
-        <nav className="flex w-fit gap-1 rounded-full border border-glass-border bg-white/[0.03] p-1 backdrop-blur-md">
+        <nav className="flex w-fit gap-1 rounded-full border border-glass-border bg-tint/[0.03] p-1 backdrop-blur-md">
           {DEMO_TABS.map((tab, index) => {
             const Glyph = [Smile, Star, Users][index];
             return (

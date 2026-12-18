@@ -32,7 +32,7 @@ export function BackupKindPicker({
             className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               isActive
                 ? "border-primary/45 bg-primary/[0.07]"
-                : "border-white/[0.08] bg-white/[0.03] enabled:hover:bg-white/[0.06]"
+                : "border-tint/[0.08] bg-tint/[0.03] enabled:hover:bg-tint/[0.06]"
             }`}
           >
             <IconCircle icon={KIND_ICON[kind]} />
@@ -43,7 +43,7 @@ export function BackupKindPicker({
             {multiple && (
               <span
                 className={`ml-auto flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                  isActive ? "border-primary bg-primary text-primary-foreground" : "border-white/20"
+                  isActive ? "border-primary bg-primary text-primary-foreground" : "border-tint/20"
                 }`}
               >
                 {isActive && <Check className="size-3.5" strokeWidth={3} />}

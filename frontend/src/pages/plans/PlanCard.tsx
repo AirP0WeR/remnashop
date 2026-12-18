@@ -156,7 +156,7 @@ function DetailTile({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-white/[0.04] px-2.5 py-2">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-tint/[0.04] px-2.5 py-2">
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={`truncate text-sm ${mono ? "font-mono tracking-[0.08em]" : ""} ${className}`}>{children}</span>
     </div>

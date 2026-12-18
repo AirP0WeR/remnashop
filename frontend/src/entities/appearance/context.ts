@@ -1,11 +1,16 @@
 import { createContext } from "react";
 
-import type { AppearanceSettings } from "@entities/appearance/api";
+import type { AppearanceSettings, ThemeColors } from "@entities/appearance/api";
 import type { ShaderColors } from "@shared/lib/shader-palette";
 import type { AsyncState } from "@shared/lib/use-async-resource";
 
 export const AppearanceContext = createContext<AsyncState<AppearanceSettings> | null>(null);
 export const AppearanceReloadContext = createContext<(() => void) | null>(null);
+
+export interface ThemePreview {
+  colors: ThemeColors;
+  css: string;
+}
 
 export interface AppearancePreview {
   previewColor: string | null;
@@ -18,6 +23,8 @@ export interface AppearancePreview {
   setPreviewSnowEnabled: (enabled: boolean | null) => void;
   previewSnowDriftsEnabled: boolean | null;
   setPreviewSnowDriftsEnabled: (enabled: boolean | null) => void;
+  previewTheme: ThemePreview | null;
+  setPreviewTheme: (theme: ThemePreview | null) => void;
 }
 
 // unsaved picks from the Appearance settings form; AppearanceContext holds only saved values

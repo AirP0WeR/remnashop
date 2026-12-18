@@ -83,7 +83,7 @@ interface ShaderSwatchProps {
 
 function ShaderSwatch({ label, value, onChange, onReset, resetDisabled }: ShaderSwatchProps) {
   return (
-    <div className="flex items-center gap-2 rounded-xl bg-white/[0.03] px-2.5 py-2">
+    <div className="flex items-center gap-2 rounded-xl bg-tint/[0.03] px-2.5 py-2">
       <ColorPickerField value={value} onChange={onChange} />
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-xs font-medium text-foreground">{label}</span>
@@ -168,7 +168,7 @@ function ImageSlot({ target, kind, hasImage, label, hint, canUpload, canDelete, 
       <div className="flex flex-col gap-2">
         <div
           className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-3xl ${
-            hasImage ? "glass-well" : "border border-dashed border-white/[0.18] bg-black/[0.24]"
+            hasImage ? "glass-well" : "border border-dashed border-tint/[0.18] bg-black/[0.24]"
           }`}
         >
           {hasImage ? (
@@ -190,7 +190,7 @@ function ImageSlot({ target, kind, hasImage, label, hint, canUpload, canDelete, 
         {canUpload && (
           <motion.label
             data-disabled={isBusy || undefined}
-            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-glass-border bg-white/[0.03] text-sm font-medium text-foreground transition-colors hover:bg-white/[0.06] data-disabled:cursor-not-allowed data-disabled:opacity-60"
+            className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-glass-border bg-tint/[0.03] text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.06] data-disabled:cursor-not-allowed data-disabled:opacity-60"
           >
             <input
               type="file"
@@ -242,15 +242,15 @@ function SnowOption({
       type="button"
       onClick={onSelect}
       className={`flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors ${
-        active ? "border-primary/35 bg-primary/15" : "border-glass-border bg-white/[0.03] hover:bg-white/[0.06]"
+        active ? "border-primary/35 bg-primary/15" : "border-glass-border bg-tint/[0.03] hover:bg-tint/[0.06]"
       }`}
     >
       <span className="relative h-12 w-20 shrink-0 overflow-hidden rounded-xl bg-black/30">
         {SNOW_PREVIEW_FLAKES.map(([left, top]) => (
-          <span key={left} className="absolute size-[3px] rounded-full bg-white/80" style={{ left, top }} />
+          <span key={left} className="absolute size-[3px] rounded-full bg-tint/80" style={{ left, top }} />
         ))}
-        <span className="absolute inset-x-2.5 top-4 bottom-2 rounded-lg bg-white/10" />
-        {drifts && <span className="absolute inset-x-2.5 top-3 h-1.5 rounded-t-lg rounded-b-sm bg-white/90" />}
+        <span className="absolute inset-x-2.5 top-4 bottom-2 rounded-lg bg-tint/10" />
+        {drifts && <span className="absolute inset-x-2.5 top-3 h-1.5 rounded-t-lg rounded-b-sm bg-tint/90" />}
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="text-sm font-medium text-foreground">{title}</span>
@@ -488,7 +488,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   );
 
   const swatchClass = (active: boolean) =>
-    `size-8 rounded-full ${active ? "outline-2 outline-offset-2 outline-muted-foreground" : "ring-1 ring-white/10"}`;
+    `size-8 rounded-full ${active ? "outline-2 outline-offset-2 outline-muted-foreground" : "ring-1 ring-tint/10"}`;
 
   return (
     <form onSubmit={(event) => void handleSave(event)}>
@@ -579,7 +579,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
               {canManage && (
                 <InnerCard>
                   <Field label={t("settings.appearance.accentColorLabel")} htmlFor={`appearance-${target}-accent-hex`}>
-                    <div className="flex items-center gap-3.5 rounded-xl bg-white/[0.03] p-3">
+                    <div className="flex items-center gap-3.5 rounded-xl bg-tint/[0.03] p-3">
                       <div className="flex items-center gap-2">
                         <ColorPickerField
                           value={accentColor}
@@ -618,7 +618,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                     </div>
                   </Field>
 
-                  <div className="flex flex-col gap-2.5 border-t border-white/[0.08] pt-4">
+                  <div className="flex flex-col gap-2.5 border-t border-tint/[0.08] pt-4">
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-sm font-medium text-foreground">{t("settings.appearance.shaderEnabledLabel")}</span>
                       <Switch
@@ -636,7 +636,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         />
                       </div>
                       <div
-                        className="h-4 w-full rounded-full ring-1 ring-white/10"
+                        className="h-4 w-full rounded-full ring-1 ring-tint/10"
                         style={{ background: `linear-gradient(to right, ${shaderStops.join(", ")})` }}
                       />
                       {/* phone: a tile per line, two abreast cut the names */}

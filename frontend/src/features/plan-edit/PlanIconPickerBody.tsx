@@ -15,7 +15,7 @@ import { Pressable } from "@shared/ui/Pressable";
 import { Spinner } from "@shared/ui/Spinner";
 
 const CELL_CLASS =
-  "flex h-8 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg transition-colors hover:bg-white/[0.07]";
+  "flex h-8 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg transition-colors hover:bg-tint/[0.07]";
 
 /** Lazy: emoji artwork brings lottie, which the dashboard's main bundle shouldn't carry for a closed popover. */
 export function PlanIconPickerBody({ value, onChange }: { value: PlanIconValue; onChange: (value: PlanIconValue) => void }) {
@@ -73,7 +73,7 @@ export function PlanIconPickerBody({ value, onChange }: { value: PlanIconValue; 
         <Pressable
           type="button"
           onClick={() => onChange(NO_PLAN_ICON)}
-          className="mt-1 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-glass-border text-xs text-foreground/70 transition-colors hover:bg-white/[0.06]"
+          className="mt-1 flex h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-glass-border text-xs text-foreground/70 transition-colors hover:bg-tint/[0.06]"
         >
           <X className="size-3" />
           {t("plans.edit.iconClear")}

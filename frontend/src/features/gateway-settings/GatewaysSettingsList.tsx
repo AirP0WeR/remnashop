@@ -74,7 +74,7 @@ function SortableGateway({
         if (row) onGrab(row);
         listeners?.onPointerDown?.(event);
       }}
-      className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground active:cursor-grabbing"
+      className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground active:cursor-grabbing"
     >
       <GripVertical className="size-3.5" />
     </button>

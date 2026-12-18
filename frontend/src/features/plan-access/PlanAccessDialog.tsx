@@ -120,7 +120,7 @@ export function PlanAccessFields({
                   disabled={isDisabled}
                   onClick={() => onChange({ ...value, availability: option })}
                   className={`flex items-center gap-3 rounded-[10px] border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    isSelected ? "border-primary/35 bg-primary/15" : "border-glass-border bg-white/[0.03] hover:bg-white/[0.06]"
+                    isSelected ? "border-primary/35 bg-primary/15" : "border-glass-border bg-tint/[0.03] hover:bg-tint/[0.06]"
                   }`}
                 >
                   <span

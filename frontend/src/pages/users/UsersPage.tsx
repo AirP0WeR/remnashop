@@ -85,10 +85,10 @@ function subscriptionCounts(user: UserListItem): { status: SubscriptionStatus; c
 }
 
 function getAvatarClassName(user: UserListItem, isSelf: boolean): string {
-  if (user.deleted_at) return "bg-white/[0.04] text-muted-foreground";
+  if (user.deleted_at) return "bg-tint/[0.04] text-muted-foreground";
   if (user.is_blocked) return "bg-error/10 text-error";
   if (isSelf) return "bg-accent text-primary";
-  return "bg-white/[0.06] text-foreground";
+  return "bg-tint/[0.06] text-foreground";
 }
 
 // "" = any, otherwise the literal the backend's Optional[bool] query param takes
@@ -408,7 +408,7 @@ export function UsersPage() {
                   return (
                     <div
                       key={user.id}
-                      className={`${ROW_GRID_CLASSNAME} relative ${GLASS_LIST_ROW_CLASS} hover:bg-white/[0.04] has-[[aria-expanded=true]]:z-20`}
+                      className={`${ROW_GRID_CLASSNAME} relative ${GLASS_LIST_ROW_CLASS} hover:bg-tint/[0.04] has-[[aria-expanded=true]]:z-20`}
                     >
                       {/* whole-row hit area; sits under the action menu (z-10) */}
                       <Pressable
@@ -450,7 +450,7 @@ export function UsersPage() {
                         {channels(user).map(({ key, icon: Icon }) => (
                           <span
                             key={key}
-                            className="flex size-6 items-center justify-center rounded-full bg-white/[0.06] text-muted-foreground"
+                            className="flex size-6 items-center justify-center rounded-full bg-tint/[0.06] text-muted-foreground"
                           >
                             <Icon className="size-3.5" />
                           </span>

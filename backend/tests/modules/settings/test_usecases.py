@@ -31,7 +31,9 @@ from app.modules.settings.dto import (
     DeleteAppearanceImageDto,
     GetBotCommandsDto,
     SetBotProxyDto,
+    ThemeColor,
     UpdateAppearanceSettingsDto,
+    UpdateAppearanceThemeDto,
     UpdateBotCommandsDto,
     UpdateBotSettingsDto,
     UpdateOAuthSettingsDto,
@@ -57,6 +59,7 @@ from app.modules.settings.usecases import (
     ResetAppearanceSettingsUseCase,
     SetBotProxyUseCase,
     UpdateAppearanceSettingsUseCase,
+    UpdateAppearanceThemeUseCase,
     UpdateBotCommandsUseCase,
     UpdateBotSettingsUseCase,
     UpdateOAuthSettingsUseCase,
@@ -73,6 +76,7 @@ from tests.modules.settings.factories import SHOP_SETTINGS_FIELDS, make_bot_comm
 
 OWNER = UserDto(id=1, login="admin", name="admin", role=Role.OWNER, language=Locale.EN)
 REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
+ADMIN = UserDto(id=3, login="staff", name="staff", role=Role.ADMIN, language=Locale.EN)
 
 
 @pytest.fixture(autouse=True)
@@ -1028,6 +1032,59 @@ async def test_owner_can_update_appearance_settings(
     assert settings.shader_base == "#111111"
     assert settings.shader_tones == ["#222222", None, "#444444"]
     assert settings.shader_enabled is False
+
+
+async def test_theme_is_replaced_whole_and_cleared_by_empty_values(
+    settings_repository: SettingsRepository, uow: UnitOfWork
+) -> None:
+    publisher = RecordingEventPublisher()
+    use_case = UpdateAppearanceThemeUseCase(settings_repository, uow, publisher)
+
+    settings = await use_case(
+        OWNER,
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.DASHBOARD,
+            theme_colors={ThemeColor.FOREGROUND: "#f4f1ea", ThemeColor.BORDER: "#e8ecfb17"},
+            custom_css="h1 { letter-spacing: 0; }",
+        ),
+    )
+    assert settings.theme_colors == {
+        ThemeColor.FOREGROUND: "#f4f1ea",
+        ThemeColor.BORDER: "#e8ecfb17",
+    }
+    assert settings.custom_css == "h1 { letter-spacing: 0; }"
+
+    settings = await use_case(
+        OWNER,
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.DASHBOARD,
+            theme_colors={ThemeColor.ERROR: "#ff0000"},
+            custom_css="",
+        ),
+    )
+    assert settings.theme_colors == {ThemeColor.ERROR: "#ff0000"}
+    assert settings.custom_css is None
+    assert publisher.events[-1].changed_fields == ["custom_css", "theme_colors"]
+
+    settings = await use_case(
+        OWNER,
+        UpdateAppearanceThemeDto(target=AppearanceTarget.DASHBOARD, theme_colors={}, custom_css=""),
+    )
+    assert settings.theme_colors == {}
+
+
+async def test_admin_cannot_set_theme_by_default(
+    settings_repository: SettingsRepository, uow: UnitOfWork
+) -> None:
+    use_case = UpdateAppearanceThemeUseCase(settings_repository, uow, RecordingEventPublisher())
+
+    with pytest.raises(PermissionDeniedError):
+        await use_case(
+            ADMIN,
+            UpdateAppearanceThemeDto(
+                target=AppearanceTarget.DASHBOARD, theme_colors={}, custom_css="body{}"
+            ),
+        )
 
 
 async def test_cabinet_appearance_is_separate_from_dashboard(

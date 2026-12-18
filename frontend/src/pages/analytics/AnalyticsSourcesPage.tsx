@@ -389,7 +389,7 @@ function TopReferrers({ data }: { data: Sources }) {
             onClick={() => openUser(row.user_id)}
             className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[32px_minmax(0,1fr)_auto_auto]"
           >
-            <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.06] text-xs font-bold text-foreground">
+            <span className="flex size-8 items-center justify-center rounded-full bg-tint/[0.06] text-xs font-bold text-foreground">
               {initials(row.name)}
             </span>
             <span className="min-w-0">

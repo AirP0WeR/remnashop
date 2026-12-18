@@ -11,7 +11,7 @@ import { PortalPopover } from "@shared/ui/PortalPopover";
 import { PICKER_ICON_CLASS } from "@shared/ui/classes";
 
 const SURFACE_CLASS = {
-  glass: "border border-glass-border bg-white/[0.03] backdrop-blur-md transition-colors hover:bg-white/[0.06]",
+  glass: "border border-glass-border bg-tint/[0.03] backdrop-blur-md transition-colors hover:bg-tint/[0.06]",
   well: "glass-well ring-inset focus:ring-1 focus:ring-primary",
 } as const;
 

@@ -209,7 +209,7 @@ function PromocodeCreateDialogBody({
                       className={`flex flex-col items-start gap-2 rounded-[10px] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                         isSelected
                           ? "border-primary/35 bg-primary/15 text-primary"
-                          : "border-glass-border bg-white/[0.03] text-foreground enabled:hover:bg-white/[0.06]"
+                          : "border-glass-border bg-tint/[0.03] text-foreground enabled:hover:bg-tint/[0.06]"
                       }`}
                     >
                       <Icon className={`size-4 ${isSelected ? "" : "text-muted-foreground"}`} />

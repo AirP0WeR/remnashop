@@ -73,7 +73,7 @@ function SectionLinks() {
             key={item.key}
             as="link"
             to={item.to}
-            className={`${GLASS_PLATE_CLASS} flex items-center gap-2 px-3 py-2.5 text-sm text-foreground/90 transition-colors hover:bg-white/[0.06]`}
+            className={`${GLASS_PLATE_CLASS} flex items-center gap-2 px-3 py-2.5 text-sm text-foreground/90 transition-colors hover:bg-tint/[0.06]`}
           >
             <item.icon className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">{t(`sidebar.${item.key}`)}</span>

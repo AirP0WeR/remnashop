@@ -221,7 +221,7 @@ export function AnnouncementsCarousel({ stories, startIndex, onView, onClose }: 
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
             <div className="flex gap-1">
               {story.slides.map((_, index) => (
-                <span key={index} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25">
+                <span key={index} className="h-[3px] flex-1 overflow-hidden rounded-full bg-tint/25">
                   <span
                     className="block h-full rounded-full bg-foreground"
                     style={{

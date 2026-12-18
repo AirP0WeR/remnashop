@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, BASE_URL } from "@shared/api/http";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUpload, BASE_URL } from "@shared/api/http";
 import type { ApiSchema } from "@shared/api/schemas";
 
 export type AppearanceImageKind = ApiSchema<"AppearanceImageKind">;
@@ -7,7 +7,31 @@ export type AppearanceTarget = ApiSchema<"AppearanceTarget">;
 
 export const DEFAULT_FAVICON_HREF = "/favicon.svg";
 
-export type AppearanceSettings = ApiSchema<"AppearanceResponse">;
+export type ThemeColor = ApiSchema<"ThemeColor">;
+
+export type ThemeColors = Partial<Record<ThemeColor, string>>;
+
+export type AppearanceSettings = Omit<ApiSchema<"AppearanceResponse">, "theme_colors"> & { theme_colors: ThemeColors };
+
+export type UpdateAppearanceThemePayload = Omit<ApiSchema<"UpdateAppearanceThemeRequest">, "theme_colors"> & {
+  theme_colors: ThemeColors;
+};
+
+// the --color-* values of app/styles.css's @theme, what an unset theme color shows
+export const THEME_COLOR_DEFAULTS: Record<ThemeColor, string> = {
+  foreground: "#e8ecfb",
+  "muted-foreground": "#8b93b8",
+  surface: "#393c47",
+  popover: "#393c47",
+  input: "#121212d6",
+  border: "#e8ecfb17",
+  "glass-border": "#e8ecfb17",
+  tint: "#ffffff",
+  well: "#0000003d",
+  success: "#00c758",
+  warning: "#f99c00",
+  error: "#fb2c36",
+};
 
 // shader_base: "" goes back to following the accent
 export type UpdateAppearancePayload = ApiSchema<"UpdateAppearanceRequest">;
@@ -22,6 +46,14 @@ export function updateAppearance(
   payload: UpdateAppearancePayload,
 ): Promise<AppearanceSettings> {
   return apiPatch<AppearanceSettings, UpdateAppearancePayload>(`/settings/appearance/${target}`, payload);
+}
+
+// replaces both whole: a color left out goes back to its default, "" removes the CSS
+export function updateAppearanceTheme(
+  target: AppearanceTarget,
+  payload: UpdateAppearanceThemePayload,
+): Promise<AppearanceSettings> {
+  return apiPut<AppearanceSettings, UpdateAppearanceThemePayload>(`/settings/appearance/${target}/theme`, payload);
 }
 
 // Clears every field back to the default; updateAppearance skips undefined

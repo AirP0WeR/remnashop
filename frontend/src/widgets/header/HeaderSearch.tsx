@@ -312,14 +312,14 @@ export function HeaderSearch({
             setIsExpanded(true);
             setIsFieldShown(true);
           }}
-          className={`flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground ${mobile ? "border border-glass-border bg-white/[0.05]" : ""}`}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground ${mobile ? "border border-glass-border bg-tint/[0.05]" : ""}`}
         >
           <Search className="size-4 shrink-0" />
         </Pressable>
       )}
       {showsField && (
       <motion.label
-        className={`group relative flex h-9 w-full items-center gap-2.5 rounded-full border px-3 transition-colors ${isExpanded ? "border-glass-border bg-white/[0.03] not-focus-within:hover:bg-white/[0.06] focus-within:border-primary" : "border-transparent"}`}
+        className={`group relative flex h-9 w-full items-center gap-2.5 rounded-full border px-3 transition-colors ${isExpanded ? "border-glass-border bg-tint/[0.03] not-focus-within:hover:bg-tint/[0.06] focus-within:border-primary" : "border-transparent"}`}
       >
         <Ripple />
         <Search className="size-4 shrink-0 text-muted-foreground transition-colors group-not-focus-within:group-hover:text-foreground group-focus-within:text-primary" />

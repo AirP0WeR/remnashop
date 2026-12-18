@@ -43,7 +43,7 @@ const ROWS = [
 const GRID = "grid grid-cols-[minmax(0,1fr)_80px_80px_60px] items-center gap-3";
 // a page list panel and a block inside a glass dialog, as the pages and dialogs draw them
 const PANEL = "glass-panel rounded-3xl p-4";
-const DIALOG_BLOCK = "overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03]";
+const DIALOG_BLOCK = "overflow-hidden rounded-xl border border-tint/[0.08] bg-tint/[0.03]";
 const TABLE_BODY = "[&>tr:not(:last-child)>td]:border-b [&>tr:not(:last-child)>td]:border-border/50";
 
 export function FieldsSection() {
@@ -262,7 +262,7 @@ export function TablesSection() {
           </div>
           <div className={`${LIST_BODY_CLASS} text-sm`}>
             {ROWS.map((row) => (
-              <div key={row.days} className={`${GRID} ${GLASS_LIST_ROW_CLASS} hover:bg-white/[0.04]`}>
+              <div key={row.days} className={`${GRID} ${GLASS_LIST_ROW_CLASS} hover:bg-tint/[0.04]`}>
                 <span className="text-foreground">{days(row.days)}</span>
                 <span className="text-right tabular-nums text-foreground/90">{row.rub}</span>
                 <span className="text-right tabular-nums text-foreground/90">{row.usd}</span>

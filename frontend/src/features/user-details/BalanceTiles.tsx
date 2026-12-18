@@ -252,7 +252,7 @@ function EditableKpi({
       <Pressable
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        className="block h-full w-full rounded-xl text-left transition-colors hover:bg-white/[0.04]"
+        className="block h-full w-full rounded-xl text-left transition-colors hover:bg-tint/[0.04]"
       >
         <KpiTile glass label={label} value={value} highlighted={isOpen} />
       </Pressable>
@@ -385,7 +385,7 @@ function LastChange({
     <Pressable
       type="button"
       onClick={() => onOpen(entry)}
-      className="truncate border-t border-white/[0.08] pt-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+      className="truncate border-t border-tint/[0.08] pt-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
     >
       {t("users.details.balance.lastChange", {
         name: initiatorLabel(entry, t),
@@ -444,7 +444,7 @@ function LoyaltyEditor({ userId, onExcluded }: { userId: number; onExcluded: (di
       ) : (
         <p className="text-sm font-medium text-muted-foreground">{t("users.details.loyalty.inactive")}</p>
       )}
-      <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-2.5">
+      <div className="flex items-center justify-between gap-3 border-t border-tint/[0.08] pt-2.5">
         <span className="text-sm font-medium text-foreground">{t("users.details.loyalty.exclude")}</span>
         <Switch checked={loyalty.excluded} onChange={(value) => void toggle(value)} disabled={isSaving} />
       </div>

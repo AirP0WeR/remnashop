@@ -23,7 +23,7 @@ export function TypographySection() {
     <DebugSection id="typography">
       <Specimen name="text-*" usage={k("u.typeScale")} wide stage="stretch">
         {STEPS.map(({ key, px, token, className }) => (
-          <div key={key} className="grid grid-cols-[48px_minmax(0,1fr)_minmax(0,1fr)] items-baseline gap-4 border-b border-white/[0.06] pb-3 last:border-0 last:pb-0">
+          <div key={key} className="grid grid-cols-[48px_minmax(0,1fr)_minmax(0,1fr)] items-baseline gap-4 border-b border-tint/[0.06] pb-3 last:border-0 last:pb-0">
             <span className="font-mono text-xs text-muted-foreground">{px}px</span>
             <span className={`truncate ${className}`}>{k(`s.type.${key}.sample`)}</span>
             <span className="flex min-w-0 flex-col">

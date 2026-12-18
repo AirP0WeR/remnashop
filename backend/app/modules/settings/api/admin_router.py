@@ -25,6 +25,7 @@ from app.modules.settings.api.schemas import (
     ShopTimezoneResponse,
     UpdateAccessSettingsRequest,
     UpdateAppearanceRequest,
+    UpdateAppearanceThemeRequest,
     UpdateBotCommandsRequest,
     UpdateBotCommandsResponse,
     UpdateBotRequirementsRequest,
@@ -44,6 +45,7 @@ from app.modules.settings.dto import (
     SetBotProxyDto,
     UpdateAccessSettingsDto,
     UpdateAppearanceSettingsDto,
+    UpdateAppearanceThemeDto,
     UpdateBotCommandsDto,
     UpdateBotRequirementsDto,
     UpdateBotSettingsDto,
@@ -79,6 +81,7 @@ from app.modules.settings.usecases import (
     SetBotProxyUseCase,
     UpdateAccessSettingsUseCase,
     UpdateAppearanceSettingsUseCase,
+    UpdateAppearanceThemeUseCase,
     UpdateBotCommandsUseCase,
     UpdateBotRequirementsUseCase,
     UpdateBotSettingsUseCase,
@@ -542,6 +545,25 @@ async def update_appearance_settings(
             shader_enabled=payload.shader_enabled,
             snow_enabled=payload.snow_enabled,
             snow_drifts_enabled=payload.snow_drifts_enabled,
+        ),
+    )
+    return AppearanceResponse.model_validate(settings, from_attributes=True)
+
+
+@router.put("/appearance/{target}/theme", response_model=AppearanceResponse)
+@inject
+async def update_appearance_theme(
+    target: AppearanceTarget,
+    payload: UpdateAppearanceThemeRequest,
+    use_case: FromDishka[UpdateAppearanceThemeUseCase],
+    actor: Actor = Depends(require_admin),
+) -> AppearanceResponse:
+    settings = await use_case(
+        actor,
+        UpdateAppearanceThemeDto(
+            target=target,
+            theme_colors=payload.theme_colors,
+            custom_css=payload.custom_css,
         ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)
