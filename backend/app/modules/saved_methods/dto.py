@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Optional
 
 from pydantic import Field
@@ -18,6 +19,12 @@ class SavedMethodDto(BaseDto):
     expiry_month: Optional[int]
     expiry_year: Optional[int]
     one_tap: bool
+
+    def expired(self, now: datetime) -> bool:
+        # valid through the last day of its month; no date, nothing to tell by
+        if self.expiry_year is None or self.expiry_month is None:
+            return False
+        return (self.expiry_year, self.expiry_month) < (now.year, now.month)
 
 
 @dataclass(frozen=True, kw_only=True)

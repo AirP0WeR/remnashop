@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import event, update
 
 from app.core.db.models import Transaction
 from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.core.exceptions import ValidationError
+from app.core.utils.time import datetime_now
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings.repository import SettingsRepository
@@ -102,6 +105,30 @@ async def test_a_card_without_the_consent_is_hidden(
     await save_card(session, buyer, one_tap=False)
 
     assert await offers.available(buyer, in_telegram=True) == []
+
+
+async def test_an_expired_card_is_hidden(offers, buyer, gateway_repository, session) -> None:
+    await _configure(gateway_repository)
+    last_month = datetime_now().replace(day=1) - timedelta(days=1)
+    await save_card(
+        session,
+        buyer,
+        one_tap=True,
+        expiry_month=last_month.month,
+        expiry_year=last_month.year,
+    )
+    this_month = await save_card(
+        session,
+        buyer,
+        one_tap=True,
+        last4="1111",
+        expiry_month=datetime_now().month,
+        expiry_year=datetime_now().year,
+    )
+
+    assert [o.saved_method_id for o in await offers.available(buyer, in_telegram=True)] == [
+        this_month.id
+    ]
 
 
 async def test_another_customers_card_is_refused(

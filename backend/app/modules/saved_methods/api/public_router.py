@@ -31,7 +31,7 @@ async def list_own_saved_methods(
 @router.delete(
     "/me/{method_id:int}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=error_responses(404),
+    responses=error_responses(404, 409),
 )
 @inject
 async def remove_own_saved_method(

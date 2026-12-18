@@ -579,6 +579,7 @@ btn-saved-method =
 ntf-saved-method =
     .removed = ✅ Card unlinked.
     .gone = ⚠️ This card has already been unlinked.
+    .charging = ⏳ A payment with this card is still being processed. You can unlink the card once it has a result.
 msg-saved-methods =
     <b>💳 Saved payment methods</b>
 

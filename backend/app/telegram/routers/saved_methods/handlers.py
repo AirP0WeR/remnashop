@@ -9,7 +9,7 @@ from fluentogram import TranslatorHub
 
 from app.core.constants import USER_KEY
 from app.core.enums import PurchaseChannel
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.saved_methods import RemoveOwnSavedMethodUseCase, RemoveSavedMethodDto
 from app.modules.users import UserDto
 from app.telegram.i18n import get_translator
@@ -47,5 +47,7 @@ async def on_remove(
     except NotFoundError:
         # a second tap, or removed in the cabinet
         key = "ntf-saved-method.gone"
+    except ConflictError:
+        key = "ntf-saved-method.charging"
     await answer_notice(callback, get_translator(i18n, user).get(key))
     await dialog_manager.switch_to(SavedMethods.LIST)

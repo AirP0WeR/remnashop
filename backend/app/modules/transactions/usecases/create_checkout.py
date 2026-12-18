@@ -41,6 +41,7 @@ from app.modules.gateways import (
 )
 from app.modules.legal import ACCEPTED_BY_PAYING, LegalAcceptanceRecorder
 from app.modules.plans import PlanDto
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings import GetAccessSettingsUseCase, SettingsRepository, bot_username
 from app.modules.subscriptions import (
     PlanSnapshot,
@@ -133,9 +134,11 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         recurring_checkout: RecurringCheckout,
         trial_captcha: TrialCaptcha,
         saved_method_offers: SavedMethodOffers,
+        saved_method_repository: SavedMethodRepository,
         saved_method_charge: SavedMethodCharge,
     ) -> None:
         self._saved_method_offers = saved_method_offers
+        self._saved_methods = saved_method_repository
         self._saved_method_charge = saved_method_charge
         self._recurring_checkout = recurring_checkout
         self._trial_captcha = trial_captcha
@@ -261,9 +264,9 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             )
         if data.expected_price is None:
             # no payment page follows to show the amount
-            raise ConflictError(
+            raise ValidationError(
                 "A saved card is charged only for a price the customer saw",
-                code=ErrorCode.PRICE_CHANGED,
+                code=ErrorCode.SAVED_METHOD_PRICE_REQUIRED,
             )
         return replace(data, gateway_type=offer.gateway_type, payment_method=offer.payment_method)
 
@@ -277,6 +280,20 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             and await self._transaction_repository.has_open_saved_charge(user_id)
         ):
             raise _charge_in_progress(user_id)
+
+    async def _hold_saved_method(
+        self, user_id: int, data: CreateCheckoutDto, *, is_free: bool
+    ) -> None:
+        """After the mandate: removal and fulfillment lock the two in this order."""
+        if (
+            data.saved_method_id is not None
+            and not is_free
+            and not await self._saved_methods.hold(data.saved_method_id, user_id)
+        ):
+            raise ValidationError(
+                f"Saved card '{data.saved_method_id}' was removed",
+                code=ErrorCode.SAVED_METHOD_NOT_AVAILABLE,
+            )
 
     async def _charge_saved_method(self, order_id: int) -> CheckoutResultDto:
         outcome = await self._saved_method_charge.run(order_id, first_attempt=True)
@@ -360,6 +377,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             consent_id = await self._recurring_checkout.record_consent(
                 actor, data, plan, quote, terms.gateway_settings
             )
+            await self._hold_saved_method(actor.id, data, is_free=is_free)
             order = await self._create_order(
                 actor.id, data, terms, plan, previous_plan, recurring_consent_id=consent_id
             )

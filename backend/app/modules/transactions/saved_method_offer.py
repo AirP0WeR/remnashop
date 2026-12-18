@@ -4,6 +4,7 @@ from typing import Final
 from app.core.enums import PaymentGatewayType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
+from app.core.utils.time import datetime_now
 from app.modules.gateways import (
     GatewayRepository,
     yookassa_payment_methods,
@@ -79,6 +80,7 @@ class SavedMethodOffers:
         shop_id = YooKassaGateway.account_for(settings, in_telegram=in_telegram)
         sold = yookassa_payment_methods(settings)
         shop_settings = await self._settings.get_shop_settings()
+        now = datetime_now()
         return [
             (
                 card,
@@ -102,6 +104,7 @@ class SavedMethodOffers:
             for card in await self._saved_methods.list_by_user(user_id)
             if card.one_tap
             and card.shop_id == shop_id
+            and not card.expired(now)
             # None is the full payment page, which takes any kind
             and (not sold or card.kind in sold or None in sold)
         ]

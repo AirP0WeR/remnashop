@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.filters import in_ids
 from app.core.db.models.saved_payment_method import SavedPaymentMethod
+from app.core.db.models.transaction import Transaction
+from app.core.enums import TransactionStatus
 from app.modules.saved_methods.dto import CardLabelDto, CreateSavedMethodDto, SavedMethodDto
 
 
@@ -61,6 +63,30 @@ class SavedMethodRepository:
         if for_update:
             stmt = stmt.with_for_update()
         return [self._to_dto(row) for row in await self.session.scalars(stmt)]
+
+    async def hold(self, method_id: int, user_id: int) -> bool:
+        """Keeps the card from being removed until this transaction ends; False when it's gone."""
+        return (
+            await self.session.scalar(
+                select(SavedPaymentMethod.id)
+                .where(SavedPaymentMethod.id == method_id, SavedPaymentMethod.user_id == user_id)
+                .with_for_update(key_share=True)
+            )
+            is not None
+        )
+
+    async def has_open_charge(self, ids: list[int]) -> bool:
+        return bool(
+            await self.session.scalar(
+                select(
+                    exists().where(
+                        in_ids(Transaction.saved_method_id, ids),
+                        Transaction.status == TransactionStatus.PENDING,
+                        Transaction.saved_charge_at.is_not(None),
+                    )
+                )
+            )
+        )
 
     async def has_any(self, user_id: int) -> bool:
         return bool(

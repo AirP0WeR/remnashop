@@ -8,14 +8,20 @@ import httpx
 import pytest
 from dishka import AsyncContainer
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
 from app.core.constants import API_V1
-from app.core.db.models import EventOutboxEntry, RecurringConsent
+from app.core.db.models import EventOutboxEntry, RecurringConsent, Transaction
 from app.core.db.uow import UnitOfWork
-from app.core.enums import PaymentMethodKind, PurchaseChannel, Role, SessionAudience
+from app.core.enums import (
+    PaymentMethodKind,
+    PurchaseChannel,
+    Role,
+    SessionAudience,
+    TransactionStatus,
+)
 from app.core.security import create_access_token, hash_refresh_token
 from app.core.utils.time import datetime_now
 from app.modules.auth.dto import CreateSessionDto
@@ -26,6 +32,7 @@ from app.modules.saved_methods.usecases import RemoveOwnSavedMethodUseCase
 from app.modules.users import UserDto, UserRepository
 from app.modules.users.dto import CreateUserDto
 from tests.fakes.container import make_test_container
+from tests.modules.loyalty.factories import paid_order
 from tests.modules.saved_methods.factories import add_mandate, save_card
 
 
@@ -208,6 +215,30 @@ async def test_a_failed_removal_changes_nothing(api, monkeypatch) -> None:
                 ),
             )
 
+    mandate = await api.recurring.get(subscription_id)
+    assert mandate is not None and mandate.enabled and mandate.consent_id is not None
+
+
+async def test_a_card_with_a_charge_in_flight_stays(api) -> None:
+    async with UnitOfWork(api.session):
+        card = await save_card(api.session, api.buyer.id)
+        subscription_id = await add_mandate(api.session, api.buyer.id, card.id)
+        order_id = await paid_order(api.session, api.buyer.id, "100")
+        await api.session.execute(
+            update(Transaction)
+            .where(Transaction.id == order_id)
+            .values(
+                status=TransactionStatus.PENDING,
+                saved_method_id=card.id,
+                saved_charge_at=datetime_now(),
+            )
+        )
+
+    response = await api.remove(card.id)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "SAVED_METHOD_CHARGING"
+    assert [item["id"] for item in await api.listed()] == [card.id]
     mandate = await api.recurring.get(subscription_id)
     assert mandate is not None and mandate.enabled and mandate.consent_id is not None
 

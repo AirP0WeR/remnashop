@@ -2,7 +2,7 @@ from loguru import logger
 
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
@@ -42,6 +42,14 @@ class RemoveOwnSavedMethodUseCase(UseCase[RemoveSavedMethodDto, None, UserDto]):
             renewed = await self._usage.auto_renewed_subscriptions(copies)
             # before the cards themselves: fulfillment locks the two in this order
             await self._usage.release(copies, channel=data.channel, ip_address=data.client_ip)
+            # waits out a checkout holding the card, then sees its order
+            await self._saved_methods.list_by_user(actor.id, for_update=True)
+            if await self._saved_methods.has_open_charge(copies):
+                # its resend needs the card
+                raise ConflictError(
+                    f"Saved card '{card.id}' has a charge without an outcome yet",
+                    code=ErrorCode.SAVED_METHOD_CHARGING,
+                )
             await self._saved_methods.delete(copies)
             await self._event_publisher.publish(
                 SavedMethodRemovedEvent(

@@ -271,11 +271,14 @@ async def test_a_plan_change_is_paid_with_the_card(shop) -> None:
     assert shop.dispatch.messages[0]["purchase_type"] == "CHANGE"
 
 
-@pytest.mark.parametrize("shown", [None, Decimal("499.00")])
-async def test_missing_or_stale_price_is_refused(shop, shown) -> None:
+@pytest.mark.parametrize(
+    ("shown", "code"),
+    [(None, ErrorCode.SAVED_METHOD_PRICE_REQUIRED), (Decimal("499.00"), ErrorCode.PRICE_CHANGED)],
+)
+async def test_missing_or_stale_price_is_refused(shop, shown, code) -> None:
     error = await _refused(shop, shop.data(expected_price=shown))
 
-    assert error.code is ErrorCode.PRICE_CHANGED
+    assert error.code is code
     assert shop.provider.requests == [] and await shop.orders() == 0
 
 
@@ -295,6 +298,21 @@ async def test_client_cannot_pick_the_markup_row(shop) -> None:
     order = await shop.order(result.order_id)
     assert order.final_price == Decimal("550.00")
     assert order.payment_method is PaymentMethodKind.BANK_CARD
+
+
+async def test_a_card_removed_while_the_order_is_made_charges_nothing(shop, monkeypatch) -> None:
+    replaced = CreateCheckoutUseCase._cancel_replaced
+
+    async def removed_meanwhile(self: CreateCheckoutUseCase, *args: Any) -> Optional[int]:
+        await shop.cards.delete([shop.card_id])
+        return await replaced(self, *args)
+
+    monkeypatch.setattr(CreateCheckoutUseCase, "_cancel_replaced", removed_meanwhile)
+
+    error = await _refused(shop)
+
+    assert error.code is ErrorCode.SAVED_METHOD_NOT_AVAILABLE
+    assert shop.provider.requests == [] and await shop.orders() == 0
 
 
 async def test_another_customers_card_charges_nothing(shop) -> None:

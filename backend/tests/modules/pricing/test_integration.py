@@ -193,6 +193,7 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
         AsyncMock(),
         AsyncMock(),
         AsyncMock(),
+        AsyncMock(),
     )
     result = await create_checkout(
         user,

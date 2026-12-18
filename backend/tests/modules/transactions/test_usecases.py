@@ -227,6 +227,7 @@ def create_checkout_use_case(
         TrialCaptcha(redis),
         AsyncMock(),
         AsyncMock(),
+        AsyncMock(),
     )
 
 
@@ -514,6 +515,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
             LegalAcceptanceRecorder(LegalRepository(session), TranslationRepository(session)),
             FixedPaymentTexts(),
             make_recurring_checkout(session),
+            AsyncMock(),
             AsyncMock(),
             AsyncMock(),
             AsyncMock(),
