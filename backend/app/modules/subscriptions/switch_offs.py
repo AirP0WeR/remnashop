@@ -126,13 +126,12 @@ class SwitchOffService:
         source: SwitchOffSource,
         lifted_by: SwitchOffLiftedBy,
         *,
-        keep_panel_off: bool = False,
         expected: Optional[SwitchOffDto] = None,
         on_lifted: Optional[OnLifted] = None,
     ) -> SubscriptionDto:
         """`expected`: lift only that reason, still unchanged under the lock."""
         return await self._release(
-            subscription_id, {source}, lifted_by, keep_panel_off, expected, on_lifted
+            subscription_id, {source}, lifted_by, expected, on_lifted
         )
 
     async def release_all(
@@ -140,20 +139,16 @@ class SwitchOffService:
         subscription_id: int,
         lifted_by: SwitchOffLiftedBy,
         *,
-        keep_panel_off: bool = False,
         on_lifted: Optional[OnLifted] = None,
     ) -> SubscriptionDto:
         """Also turns on a DISABLED row left without a reason."""
-        return await self._release(
-            subscription_id, None, lifted_by, keep_panel_off, None, on_lifted
-        )
+        return await self._release(subscription_id, None, lifted_by, None, on_lifted)
 
     async def _release(
         self,
         subscription_id: int,
         sources: Optional[set[SwitchOffSource]],
         lifted_by: SwitchOffLiftedBy,
-        keep_panel_off: bool,
         expected: Optional[SwitchOffDto],
         on_lifted: Optional[OnLifted],
     ) -> SubscriptionDto:
@@ -166,14 +161,13 @@ class SwitchOffService:
                 and (expected is None or off == expected)
             ]
             bare = sources is None and current.status is SubscriptionStatus.DISABLED
-            if not seen and (not bare or keep_panel_off):
+            if not seen and not bare:
                 return current
             if (
-                keep_panel_off
-                or len(seen) < len(current.switch_offs)
+                len(seen) < len(current.switch_offs)
                 or current.status is not SubscriptionStatus.DISABLED
             ):
-                # nothing to turn on: another reason or the caller keeps it off, or it never was
+                # nothing to turn on: another reason keeps it off, or it never was
                 lifted = await self._lift(subscription_id, seen, lifted_by)
                 if on_lifted is not None:
                     await on_lifted(lifted)

@@ -860,29 +860,46 @@ async def test_timer_leaves_a_hold_extended_before_the_lock(
     assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
 
 
-async def test_lift_for_blocked_customer_keeps_disabled(
+async def test_lift_for_blocked_customer_turns_on_without_a_blacklist_reason(
     holds: _Holds,
     session: AsyncSession,
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
-    remnawave_sdk: RemnawaveSDK,
     remnawave_store: FakeUserStore,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # a block alone never switches access off; the blacklist does, through its own reason
     target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_115)
     await holds.place(OWNER, _hold(target.id))
     await user_repository.set_blocked(target.user_id, True)
-    panel = _Panel(remnawave_sdk, monkeypatch)
 
     lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
 
-    assert panel.calls == []
-    assert remnawave_store[7_115]["status"] == "DISABLED"
-    assert lifted.status is SubscriptionStatus.DISABLED
-    assert lifted.admin_hold is None
+    assert remnawave_store[7_115]["status"] == "ACTIVE"
+    assert lifted.status is SubscriptionStatus.ACTIVE
+    assert lifted.switch_offs == []
     events = await _hold_events(session, target.id)
     assert [e["action"] for e in events] == ["add", "lift"]
-    assert events[1]["restored"] is False
+    assert events[1]["restored"] is True
+
+
+async def test_lift_for_blacklisted_customer_keeps_the_blacklist_reason(
+    holds: _Holds,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_135)
+    await holds.place(OWNER, _hold(target.id))
+    await subscription_repository.add_switch_off(
+        target.id, SwitchOffSource.BLACKLIST, now=datetime_now()
+    )
+    await user_repository.set_blocked(target.user_id, True)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert remnawave_store[7_135]["status"] == "DISABLED"
+    assert lifted.status is SubscriptionStatus.DISABLED
+    assert _sources(lifted) == [SwitchOffSource.BLACKLIST]
 
 
 async def test_lift_hold_keeps_panel_off_while_expiry_remains(
@@ -946,20 +963,15 @@ async def test_enable_lifts_every_reason(
     assert enabled.expiry_disable_handled_at is not None
 
 
-@pytest.mark.parametrize("blocked", [False, True])
 async def test_enable_tells_the_customer_their_pause_ended(
-    blocked: bool,
     holds: _Holds,
     session: AsyncSession,
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     remnawave_store: FakeUserStore,
 ) -> None:
-    panel_id = 7_134 if blocked else 7_133
-    target = await _on_panel(subscription_repository, user_repository, remnawave_store, panel_id)
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_133)
     await holds.place(OWNER, _hold(target.id))
-    if blocked:
-        await user_repository.set_blocked(target.user_id, True)
 
     await holds.set_enabled(
         OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
@@ -974,7 +986,7 @@ async def test_enable_tells_the_customer_their_pause_ended(
         "TORRENT",
         True,
     )
-    assert lift["restored"] is not blocked
+    assert lift["restored"] is True
 
 
 async def test_enable_turns_on_a_disabled_row_without_reasons(
@@ -1000,26 +1012,22 @@ async def test_enable_turns_on_a_disabled_row_without_reasons(
     assert enabled.expiry_disable_handled_at is None
 
 
-async def test_enable_for_blocked_customer_keeps_disabled(
+async def test_enable_for_blocked_customer_turns_on(
     holds: _Holds,
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
-    remnawave_sdk: RemnawaveSDK,
     remnawave_store: FakeUserStore,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_127)
     await holds.place(OWNER, _hold(target.id))
     await user_repository.set_blocked(target.user_id, True)
-    panel = _Panel(remnawave_sdk, monkeypatch)
 
     enabled = await holds.set_enabled(
         OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
     )
 
-    assert panel.calls == []
-    assert remnawave_store[7_127]["status"] == "DISABLED"
-    assert enabled.status is SubscriptionStatus.DISABLED
+    assert remnawave_store[7_127]["status"] == "ACTIVE"
+    assert enabled.status is SubscriptionStatus.ACTIVE
     assert enabled.switch_offs == []
 
 

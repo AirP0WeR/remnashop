@@ -127,7 +127,7 @@ class ApplyChannelMembershipUseCase(
         resumed: list[bool] = []
 
         async def record(lifted: SubscriptionDto) -> None:
-            # another reason or a block keeps it off: nothing came back
+            # another reason keeps it off: nothing came back
             if lifted.status is SubscriptionStatus.DISABLED:
                 return
             await self._publish(actor, user, subscription_id, "enable")
@@ -137,7 +137,6 @@ class ApplyChannelMembershipUseCase(
             subscription_id,
             SwitchOffSource.CHANNEL,
             SwitchOffLiftedBy.CHANNEL,
-            keep_panel_off=user.is_blocked,
             on_lifted=record,
         )
         return bool(resumed)

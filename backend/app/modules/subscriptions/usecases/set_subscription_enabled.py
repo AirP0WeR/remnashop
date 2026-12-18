@@ -105,12 +105,8 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
                 )
             )
 
-        # a blocked customer stays off: the reasons go, their access doesn't come back
         await self._switch_offs.release_all(
-            subscription.id,
-            SwitchOffLiftedBy.ADMIN,
-            keep_panel_off=owner.is_blocked,
-            on_lifted=record,
+            subscription.id, SwitchOffLiftedBy.ADMIN, on_lifted=record
         )
         async with self._uow:
             updated = await lock_live_subscription(self._subscription_repository, subscription.id)

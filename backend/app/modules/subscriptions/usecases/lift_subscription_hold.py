@@ -78,13 +78,11 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
             )
             published.append(True)
 
-        # only the hold that was read: one changed or lifted meanwhile is left alone;
-        # a blocked customer stays off: the hold ends, their access doesn't come back
+        # only the hold that was read: one changed or lifted meanwhile is left alone
         lifted = await self._switch_offs.release(
             subscription.id,
             SwitchOffSource.ADMIN,
             lifted_by,
-            keep_panel_off=owner.is_blocked,
             expected=hold,
             on_lifted=record,
         )
