@@ -130,9 +130,7 @@ class SwitchOffService:
         on_lifted: Optional[OnLifted] = None,
     ) -> SubscriptionDto:
         """`expected`: lift only that reason, still unchanged under the lock."""
-        return await self._release(
-            subscription_id, {source}, lifted_by, expected, on_lifted
-        )
+        return await self._release(subscription_id, {source}, lifted_by, expected, on_lifted)
 
     async def release_all(
         self,
@@ -180,6 +178,18 @@ class SwitchOffService:
         async with self._uow:
             locked = await self._subscription_repository.get_by_id_for_update(subscription_id)
             if locked.status is SubscriptionStatus.DELETED:
+                # a plan change meanwhile handed the panel user to a new row, which may
+                # carry the reasons on
+                successor = (
+                    await self._subscription_repository.find_by_remnawave_user_id_for_update(
+                        current.remnawave_user_id
+                    )
+                )
+                if successor is None or not successor.is_switched_off:
+                    return locked
+                # under the new row's lock: its switch-on webhook waits and finds the reasons
+                await self._remnawave_sdk.users.disable_user(current.remnawave_user_id)
+                await drop_connections(self._remnawave_sdk, current.remnawave_user_id)
                 return locked
             # a reason put again meanwhile (new terms, new claim) is a new one: it stays
             unchanged = [off for off in locked.switch_offs if off in seen]

@@ -26,6 +26,7 @@ from app.modules.pricing.repository import PricingRepository
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dto import (
+    CreateSubscriptionDto,
     HoldReason,
     LiftSubscriptionHoldDto,
     PlaceSubscriptionHoldDto,
@@ -38,6 +39,7 @@ from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import carry_switch_offs
 from app.modules.subscriptions.usecases import (
     EndGraceUseCase,
     EnterGraceUseCase,
@@ -58,6 +60,7 @@ from tests.modules.subscriptions.factories import (
     create_subscription,
     make_eligibility,
     make_lift_hold,
+    make_plan_snapshot,
     make_place_hold,
     make_set_enabled,
     snapshot_from_plan,
@@ -862,6 +865,48 @@ async def test_lift_records_itself_when_its_own_echo_lifted_first(
         )
     )
     assert lifted_by.all() == ["ADMIN"]
+
+
+async def test_lift_switches_back_off_a_row_that_replaced_it_with_the_hold(
+    holds: _Holds,
+    uow: UnitOfWork,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_137)
+    held = await holds.place(OWNER, _hold(target.id))
+    enable_user = remnawave_sdk.users.enable_user
+    successors: list[SubscriptionDto] = []
+
+    async def changed_meanwhile(*args: Any) -> Any:
+        # a plan change between the lift's two transactions carries the hold onto a new row
+        async with uow:
+            await subscription_repository.mark_deleted(target.id)
+            successor = await subscription_repository.create(
+                CreateSubscriptionDto(
+                    user_id=target.user_id,
+                    remnawave_user_id=7_137,
+                    status=SubscriptionStatus.DISABLED,
+                    traffic_limit=100,
+                    device_limit=3,
+                    expire_at=target.expire_at,
+                    url=target.url,
+                    plan_snapshot=make_plan_snapshot(),
+                )
+            )
+            successors.append(await carry_switch_offs(subscription_repository, held, successor))
+        return await enable_user(*args)
+
+    monkeypatch.setattr(remnawave_sdk.users, "enable_user", changed_meanwhile)
+
+    await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert remnawave_store[7_137]["status"] == "DISABLED"
+    [successor] = successors
+    assert (await subscription_repository.get_by_id(successor.id)).admin_hold is not None
 
 
 async def test_timer_leaves_a_hold_extended_before_the_lock(
