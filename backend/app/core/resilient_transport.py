@@ -1,6 +1,7 @@
 import asyncio
 import random
 import time
+from contextvars import ContextVar
 from typing import Final, Optional
 
 import httpx
@@ -17,6 +18,17 @@ _MAX_RETRY_ATTEMPTS: Final[int] = 3
 _RETRY_BACKOFF_BASE_S: Final[float] = 0.2
 _RETRY_JITTER_S: Final[float] = 0.1
 _RETRYABLE_METHODS: Final[frozenset[str]] = frozenset({"GET"})
+# a customer waits on the answer: three tries of the full timeout would hold them for
+# most of a minute; a write keeps the full timeout, cut short it would leave the
+# outcome unknown
+_CUSTOMER_READ_TIMEOUT: Final[httpx.Timeout] = httpx.Timeout(5.0)
+_customer_facing: ContextVar[bool] = ContextVar("panel_customer_facing", default=False)
+
+
+def mark_customer_facing() -> None:
+    """Panel reads in the rest of this task get one short try. Call it at the top of
+    a task that answers a customer (a bot update, a cabinet request)."""
+    _customer_facing.set(True)
 
 
 class ResilientTransport(httpx.AsyncBaseTransport):
@@ -39,6 +51,9 @@ class ResilientTransport(httpx.AsyncBaseTransport):
                 raise RemnawavePanelUnavailableError("Remnawave panel circuit breaker is open")
 
         attempts = _MAX_RETRY_ATTEMPTS if request.method in _RETRYABLE_METHODS else 1
+        if attempts > 1 and _customer_facing.get():
+            attempts = 1
+            request.extensions["timeout"] = _CUSTOMER_READ_TIMEOUT.as_dict()
         last_error: Optional[httpx.HTTPError] = None
 
         for attempt in range(attempts):

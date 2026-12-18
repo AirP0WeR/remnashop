@@ -35,9 +35,14 @@ class QuoteCheckoutUseCase(UseCase[QuoteCheckoutDto, PriceQuote, UserDto]):
         self._change_credit_calculator = change_credit_calculator
 
     async def _execute(self, actor: UserDto, data: QuoteCheckoutDto) -> PriceQuote:
+        known_squads = await self._pricer.known_squads()
         async with self._uow:
             plan, user = await self._pricer.load_purchasable_plan(
-                actor.id, data.plan_id, data.plan_code, data.renew_subscription_id
+                actor.id,
+                data.plan_id,
+                data.plan_code,
+                data.renew_subscription_id,
+                known_squads=known_squads,
             )
             target = (
                 await get_owned_target(

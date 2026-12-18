@@ -1,6 +1,6 @@
 from decimal import Decimal
 from typing import Optional
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, PlanAvailability, PlanType
@@ -57,10 +57,14 @@ async def _create_trial_plan(
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 
 
-def _use_case(plan_repository: PlanRepository, uow: UnitOfWork) -> GetAvailableTrialUseCase:
+def _use_case(
+    plan_repository: PlanRepository,
+    uow: UnitOfWork,
+    panel_squads: Optional[frozenset[UUID]] = None,
+) -> GetAvailableTrialUseCase:
     session = plan_repository.session
     return GetAvailableTrialUseCase(
-        plan_repository, PricingRepository(session), make_eligibility(session), uow
+        plan_repository, PricingRepository(session), make_eligibility(session, panel_squads), uow
     )
 
 
@@ -81,6 +85,18 @@ async def test_returns_the_trial_plan_when_available(
     assert result.plan is not None
     assert result.plan.public_code == "trial-plan"
     assert result.is_free is True
+
+
+async def test_the_trial_button_does_not_wait_for_the_panels_squads(
+    plan_repository: PlanRepository, user_repository: UserRepository, uow: UnitOfWork
+) -> None:
+    await _create_trial_plan(plan_repository)
+    actor = await user_repository.create(CreateUserDto(name="trial-squads-unchecked"))
+
+    # the panel lacks the plan's squad: the purchase refuses it, the menu doesn't ask
+    result = await _use_case(plan_repository, uow, panel_squads=frozenset())(actor)
+
+    assert result.plan is not None
 
 
 async def test_returns_no_plan_once_the_flag_is_spent(
@@ -111,9 +127,9 @@ async def test_a_used_up_trial_plan_leaves_the_catalog_too(
     actor = await user_repository.create(CreateUserDto(name="trial-catalog"))
     eligibility = make_eligibility(plan_repository.session)
 
-    assert await eligibility.is_purchasable(trial, actor) is True
+    assert await eligibility.is_purchasable(trial, actor, known_squads=None) is True
     await user_repository.update_fields(actor.id, UpdateUserDto(is_trial_available=False))
-    assert await eligibility.is_purchasable(trial, actor) is False
+    assert await eligibility.is_purchasable(trial, actor, known_squads=None) is False
 
 
 async def test_a_paid_trial_is_offered_with_its_anchor_price(

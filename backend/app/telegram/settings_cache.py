@@ -1,20 +1,25 @@
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any, Final, TypeVar, cast
+from typing import Any, Final, Optional, TypeVar, cast
 
 from dishka import Provider, Scope, provide
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.pricing import PricingRepository, PricingSettingsDto
+from app.core.enums import Locale
+from app.modules.legal import LegalDocumentDto, LegalRepository
+from app.modules.plans import PlanDto, PlanRepository
+from app.modules.pricing import CurrencyRateTable, PricingRepository, PricingSettingsDto
 from app.modules.referrals import ReferralRepository, ReferralSettingsDto
 from app.modules.saved_methods import SavedMethodRepository
 from app.modules.settings import (
     AccessSettingsDto,
     BotCommandDto,
     BotRequirementsDto,
+    CabinetAuthSettingsDto,
     SettingsRepository,
     ShopSettingsDto,
 )
+from app.modules.translations import TranslationRepository
 
 T = TypeVar("T")
 # how late a dashboard change to these settings may reach the bot
@@ -22,9 +27,9 @@ _TTL_S: Final[float] = 10.0
 
 
 class SettingsSnapshotCache:
-    """Settings rows every update reads (access mode, requirements, commands,
-    shop and referral settings) were most of a /start's database round trips;
-    the bot keeps each for a few seconds per process."""
+    """Rows every update or menu reads and the dashboard rarely changes (settings,
+    rates, locales, legal documents, plans) were most of a /start's database round
+    trips; the bot keeps each for a few seconds per process."""
 
     def __init__(self) -> None:
         self._entries: dict[str, tuple[float, Any]] = {}
@@ -57,6 +62,9 @@ class CachedSettingsRepository(SettingsRepository):
         # a copy: the caller may reorder the list it gets
         return list(await self._cache.get("bot_commands", super().list_bot_commands))
 
+    async def get_cabinet_auth_settings(self) -> CabinetAuthSettingsDto:
+        return await self._cache.get("cabinet_auth", super().get_cabinet_auth_settings)
+
 
 class CachedReferralRepository(ReferralRepository):
     def __init__(self, session: AsyncSession, cache: SettingsSnapshotCache) -> None:
@@ -74,6 +82,51 @@ class CachedPricingRepository(PricingRepository):
 
     async def get_settings(self) -> PricingSettingsDto:
         return await self._cache.get("pricing", super().get_settings)
+
+    async def get_rate_table(self) -> CurrencyRateTable:
+        return await self._cache.get("rate_table", super().get_rate_table)
+
+
+class CachedTranslationRepository(TranslationRepository):
+    def __init__(self, session: AsyncSession, cache: SettingsSnapshotCache) -> None:
+        super().__init__(session)
+        self._cache = cache
+
+    async def list_active_locales(self) -> list[Locale]:
+        return list(await self._cache.get("active_locales", super().list_active_locales))
+
+    async def find_default_locale(self) -> Optional[Locale]:
+        return await self._cache.get("default_locale", super().find_default_locale)
+
+
+class CachedLegalRepository(LegalRepository):
+    def __init__(self, session: AsyncSession, cache: SettingsSnapshotCache) -> None:
+        super().__init__(session)
+        self._cache = cache
+
+    async def documents_version(self) -> str:
+        return await self._cache.get("legal_version", super().documents_version)
+
+    async def list_documents(self) -> list[LegalDocumentDto]:
+        return list(await self._cache.get("legal_documents", super().list_documents))
+
+
+class CachedPlanRepository(PlanRepository):
+    """The plan lists only; a single plan (checkout, renewal) is read fresh."""
+
+    def __init__(self, session: AsyncSession, cache: SettingsSnapshotCache) -> None:
+        super().__init__(session)
+        self._cache = cache
+
+    async def list_all(self) -> list[PlanDto]:
+        return list(await self._cache.get("plans", super().list_all))
+
+    async def list_active(self) -> list[PlanDto]:
+        return [plan for plan in await self.list_all() if plan.is_active]
+
+    async def list_by_ids(self, plan_ids: list[int]) -> list[PlanDto]:
+        wanted = set(plan_ids)
+        return [plan for plan in await self.list_all() if plan.id in wanted]
 
 
 class CachedSavedMethodRepository(SavedMethodRepository):
@@ -108,6 +161,24 @@ class SettingsCacheProvider(Provider):
         self, session: AsyncSession, cache: SettingsSnapshotCache
     ) -> PricingRepository:
         return CachedPricingRepository(session, cache)
+
+    @provide(scope=Scope.REQUEST)
+    def translation_repository(
+        self, session: AsyncSession, cache: SettingsSnapshotCache
+    ) -> TranslationRepository:
+        return CachedTranslationRepository(session, cache)
+
+    @provide(scope=Scope.REQUEST)
+    def legal_repository(
+        self, session: AsyncSession, cache: SettingsSnapshotCache
+    ) -> LegalRepository:
+        return CachedLegalRepository(session, cache)
+
+    @provide(scope=Scope.REQUEST)
+    def plan_repository(
+        self, session: AsyncSession, cache: SettingsSnapshotCache
+    ) -> PlanRepository:
+        return CachedPlanRepository(session, cache)
 
     @provide(scope=Scope.REQUEST)
     def saved_method_repository(

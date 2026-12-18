@@ -16,9 +16,9 @@ from app.modules.saved_methods import HasOwnSavedMethodsUseCase
 from app.modules.settings import GetCabinetAuthSettingsUseCase, GetShopSettingsUseCase
 from app.modules.subscriptions import (
     GetAvailableTrialUseCase,
-    ListOwnActiveSubscriptionsUseCase,
     ListOwnSubscriptionsUseCase,
     SubscriptionDto,
+    owned_active,
 )
 from app.modules.translations import strip_serializer_escapes
 from app.modules.users import UserDto
@@ -136,7 +136,6 @@ async def menu_getter(
     dialog_manager: DialogManager,
     config: FromDishka[AppConfig],
     get_banner: FromDishka[GetBannerForDisplayUseCase],
-    list_own_active_subscriptions: FromDishka[ListOwnActiveSubscriptionsUseCase],
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     get_available_trial: FromDishka[GetAvailableTrialUseCase],
     get_cabinet_auth_settings: FromDishka[GetCabinetAuthSettingsUseCase],
@@ -158,9 +157,9 @@ async def menu_getter(
         else None
     )
 
-    active = await list_own_active_subscriptions(user)
     # an expired subscription still opens from "My subscriptions" to be renewed, and holds its slot
     owned = await list_own_subscriptions(user)
+    active = owned_active(owned)
     can_purchase, referral_enabled, single_subscription = await menu_flags(
         owned, get_shop_settings, get_referral_settings
     )

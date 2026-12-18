@@ -30,3 +30,18 @@ async def test_remove_active_locale(translation_repository: TranslationRepositor
     await translation_repository.remove_active_locale(Locale.RU)
 
     assert await translation_repository.list_active_locales() == [Locale.EN]
+
+
+async def test_list_active_locales_puts_default_first(
+    translation_repository: TranslationRepository,
+) -> None:
+    await translation_repository.add_active_locale(Locale.EN)
+    await translation_repository.add_active_locale(Locale.RU)
+    await translation_repository.set_default_locale(Locale.EN)
+    await translation_repository.set_default_locale(Locale.RU)
+
+    assert await translation_repository.list_active_locales() == [Locale.RU, Locale.EN]
+
+    await translation_repository.set_default_locale(Locale.EN)
+
+    assert await translation_repository.list_active_locales() == [Locale.EN, Locale.RU]

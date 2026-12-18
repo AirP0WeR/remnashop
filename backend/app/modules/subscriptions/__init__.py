@@ -1,6 +1,7 @@
 from app.modules.subscriptions.change_credit import ChangeCreditCalculator
 from app.modules.subscriptions.di import get_subscriptions_providers
 from app.modules.subscriptions.dispatch import GrantAddOnDispatch, PurchaseSubscriptionDispatch
+from app.modules.subscriptions.domain import owned_active
 from app.modules.subscriptions.dto import (
     ActivateTrialDto,
     CatalogDurationDto,
@@ -176,6 +177,7 @@ __all__ = [
     "is_unlimited_expiry",
     "missing_squads",
     "next_traffic_reset",
+    "owned_active",
     "read_panel_sync_status",
     "traffic_spent_for_good",
     "with_current_plan_labels",

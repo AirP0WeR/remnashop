@@ -81,16 +81,17 @@ class PanelSquadCatalog:
         """Cached uuids; None when the panel can't be read, so nobody is blocked by an outage."""
         cached = await self._redis.get(_CACHE_KEY)
         if cached is not None:
-            return frozenset(UUID(squad) for squad in json.loads(cached))
+            squads = json.loads(cached)
+            return None if squads is None else frozenset(UUID(squad) for squad in squads)
+        uuids: Optional[frozenset[UUID]]
         try:
-            squads = await self.fetch()
+            uuids = frozenset(squad.uuid for squad in await self.fetch())
         except Exception as error:
             logger.warning(f"Panel squads unreadable, not checked: {error}")
-            return None
-        uuids = frozenset(squad.uuid for squad in squads)
-        await self._redis.set(
-            _CACHE_KEY, json.dumps([str(squad) for squad in uuids]), ex=_CACHE_TTL_S
-        )
+            uuids = None
+        # an outage is cached too: every caller would otherwise wait out the panel's timeout
+        cached_value = None if uuids is None else [str(squad) for squad in uuids]
+        await self._redis.set(_CACHE_KEY, json.dumps(cached_value), ex=_CACHE_TTL_S)
         return uuids
 
     async def missing(self, internal: Sequence[UUID], external: Optional[UUID]) -> list[UUID]:

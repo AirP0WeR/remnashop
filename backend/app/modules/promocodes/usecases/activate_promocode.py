@@ -121,6 +121,7 @@ class ActivatePromocodeUseCase(UseCase[ActivatePromocodeDto, PromocodeDto, UserD
                 actor,
                 self._plan_repository,
                 self._eligibility,
+                await self._eligibility.known_squads(),
             )
 
         async with self._uow:

@@ -40,7 +40,10 @@ _FTL = {
 
 
 class _Renderers:
+    builds = 0
+
     async def build(self) -> NotificationRenderer:
+        _Renderers.builds += 1
         return NotificationRenderer(_FTL, default_locale=Locale.EN)
 
 
@@ -151,6 +154,16 @@ async def test_feed_is_own_only(
     await client.post(f"{API_V1}/notifications/me/actions/mark-read", headers=my_headers)
     theirs = (await client.get(f"{API_V1}/notifications/me", headers=other_headers)).json()
     assert theirs["unread_count"] == 1
+
+
+async def test_an_empty_feed_renders_nothing(client: httpx.AsyncClient, make_user) -> None:
+    _, headers = await make_user("quiet", 910_004)
+    builds = _Renderers.builds
+
+    feed = (await client.get(f"{API_V1}/notifications/me", headers=headers)).json()
+
+    assert feed == {"items": [], "unread_count": 0}
+    assert _Renderers.builds == builds  # the poll skipped the translations
 
 
 async def test_clear_empties_only_my_feed(

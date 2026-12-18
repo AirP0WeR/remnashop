@@ -323,12 +323,14 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             actor.id, data.replaces_order_id, data.channel
         )
 
+        known_squads = await self._eligibility.known_squads()
         async with self._uow:
             plan, user = await self._pricer.load_purchasable_plan(
                 actor.id,
                 data.plan_id,
                 data.plan_code,
                 data.target_subscription_id if data.purchase_type is PurchaseType.RENEW else None,
+                known_squads=known_squads,
             )
 
         if data.purchase_type is PurchaseType.RENEW and any(
@@ -356,7 +358,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             )
             if data.purchase_type is not PurchaseType.RENEW and (
                 not await self._eligibility.is_purchasable(
-                    plan, user, has_open_order=open_orders > 0
+                    plan, user, known_squads=known_squads, has_open_order=open_orders > 0
                 )
                 or not link_code_matches(plan, data.plan_code)
             ):
