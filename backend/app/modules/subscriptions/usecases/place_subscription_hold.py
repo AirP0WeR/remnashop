@@ -20,11 +20,7 @@ from app.modules.subscriptions.eligibility import (
     lock_live_subscription,
     subscription_owner,
 )
-from app.modules.subscriptions.events import (
-    SubscriptionSwitchOffEvent,
-    SwitchOffLiftedBy,
-    SwitchOffSource,
-)
+from app.modules.subscriptions.events import SubscriptionSwitchOffEvent, SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import drop_connections
 from app.modules.subscriptions.repository import SubscriptionRepository
@@ -80,35 +76,19 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                 notify_customer=data.notify_customer,
                 actor_id=actor_user_id(actor),
             )
-            await self._publish(actor, owner, subscription, data)
             if subscription.status is SubscriptionStatus.DISABLED:
                 # already off in the panel, for this hold or another reason
+                await self._publish(actor, owner, subscription, data)
                 logger.info(f"{actor.log} Placed hold on subscription '{subscription.id}'")
                 return updated
 
         try:
             disabled = await self._remnawave_sdk.users.disable_user(subscription.remnawave_user_id)
         except Exception:
+            # the panel never went off: no pause was placed, nothing to record or tell
             if subscription.admin_hold is None:
                 with suppress(Exception):
-                    async with self._uow:
-                        await self._switch_offs.abandon(subscription.id, SwitchOffSource.ADMIN)
-                        # the panel never went off: nothing to tell the customer came back
-                        await self._event_publisher.publish(
-                            SubscriptionSwitchOffEvent(
-                                actor=actor,
-                                target=owner,
-                                action="lift",
-                                source=SwitchOffSource.ADMIN,
-                                subscription_id=subscription.id,
-                                until=data.until.isoformat() if data.until is not None else None,
-                                reason=data.reason,
-                                comment=data.comment,
-                                notify_customer=data.notify_customer,
-                                lifted_by=SwitchOffLiftedBy.SUPERSEDED,
-                                restored=False,
-                            )
-                        )
+                    await self._switch_offs.abandon(subscription.id, SwitchOffSource.ADMIN)
             raise
         await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
 
@@ -117,6 +97,8 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
             updated = await self._lifecycle_service.sync_status(
                 subscription.id, SubscriptionStatus(disabled.status)
             )
+            # only now: the customer hears of a pause the panel has put in place
+            await self._publish(actor, owner, subscription, data)
 
         logger.info(f"{actor.log} Placed hold on subscription '{subscription.id}'")
         return updated

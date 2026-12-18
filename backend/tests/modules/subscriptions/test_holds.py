@@ -500,9 +500,8 @@ async def test_place_hold_panel_refusal_abandons_claim(
         )
     )
     assert lifted_by.all() == ["SUPERSEDED"]
-    events = await _hold_events(session, target.id)
-    assert [e["action"] for e in events] == ["add", "lift"]
-    assert (events[1]["lifted_by"], events[1]["restored"]) == ("SUPERSEDED", False)
+    # the customer is never told of a pause the panel refused
+    assert await _hold_events(session, target.id) == []
 
 
 async def test_place_hold_failure_leaves_panel_off_for_a_row_deleted_meanwhile(
