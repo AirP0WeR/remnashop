@@ -225,6 +225,10 @@ msg-referrals =
     <b>👥 Invite friends</b>
 
     { $referral_link_note }
+    <blockquote>
+    • <b>Telegram</b>: <code>{ $referral_url }</code>
+    • <b>Browser</b>: <code>{ $cabinet_referral_url }</code>
+    </blockquote>
 
     <b>📊 Statistics</b>:
     <blockquote>
