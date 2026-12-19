@@ -4454,7 +4454,7 @@
     "groups": {
       "soon": "Expiring within 7 days",
       "active": "Active",
-      "inactive": "Expired and disabled"
+      "inactive": "Expired and stopped"
     },
     "grant": {
       "open": "Grant subscription",
