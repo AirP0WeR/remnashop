@@ -10,6 +10,7 @@ from app.modules.users.usecases.find_telegram_user import FindTelegramUserUseCas
 from app.modules.users.usecases.get_admin import GetAdminUseCase
 from app.modules.users.usecases.get_current_user import GetCurrentUserUseCase
 from app.modules.users.usecases.get_user import GetUserUseCase
+from app.modules.users.usecases.get_user_bulk_job import GetUserBulkJobUseCase
 from app.modules.users.usecases.get_user_list_stats import GetUserListStatsUseCase
 from app.modules.users.usecases.get_user_registration import GetUserRegistrationUseCase
 from app.modules.users.usecases.list_admins import ListAdminsUseCase
@@ -19,12 +20,18 @@ from app.modules.users.usecases.promote_to_admin import PromoteToAdminUseCase
 from app.modules.users.usecases.register_cabinet_user import RegisterCabinetUserUseCase
 from app.modules.users.usecases.register_telegram_user import RegisterTelegramUserUseCase
 from app.modules.users.usecases.reset_bot_menu import ResetBotMenuUseCase
+from app.modules.users.usecases.run_user_bulk_lane import RunUserBulkLaneUseCase
 from app.modules.users.usecases.set_bot_blocked import SetBotBlockedUseCase
 from app.modules.users.usecases.set_marketing_opt_out import SetMarketingOptOutUseCase
 from app.modules.users.usecases.set_user_discount import SetUserDiscountUseCase
 from app.modules.users.usecases.set_user_markup import SetUserMarkupUseCase
 from app.modules.users.usecases.set_user_trial_availability import (
     SetUserTrialAvailabilityUseCase,
+)
+from app.modules.users.usecases.start_user_bulk_job import (
+    StartUsersBulkBlockUseCase,
+    StartUsersBulkDeleteUseCase,
+    StartUsersBulkUnblockUseCase,
 )
 from app.modules.users.usecases.unbind_telegram_id import UnbindTelegramIdUseCase
 from app.modules.users.usecases.unblock_blacklist_matches import UnblockBlacklistMatchesUseCase
@@ -47,6 +54,7 @@ __all__ = [
     "FindTelegramUserUseCase",
     "GetAdminUseCase",
     "GetCurrentUserUseCase",
+    "GetUserBulkJobUseCase",
     "GetUserListStatsUseCase",
     "GetUserRegistrationUseCase",
     "GetUserUseCase",
@@ -57,12 +65,16 @@ __all__ = [
     "RegisterCabinetUserUseCase",
     "RegisterTelegramUserUseCase",
     "ResetBotMenuUseCase",
+    "RunUserBulkLaneUseCase",
     "SetBotBlockedUseCase",
     "SetMarketingOptOutUseCase",
     "SetUserDiscountDto",
     "SetUserDiscountUseCase",
     "SetUserMarkupUseCase",
     "SetUserTrialAvailabilityUseCase",
+    "StartUsersBulkBlockUseCase",
+    "StartUsersBulkDeleteUseCase",
+    "StartUsersBulkUnblockUseCase",
     "UnbindTelegramIdUseCase",
     "UnblockBlacklistMatchesUseCase",
     "UnblockUserUseCase",

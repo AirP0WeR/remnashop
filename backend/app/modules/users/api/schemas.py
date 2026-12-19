@@ -3,13 +3,16 @@ from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.constants import LOGIN_PATTERN, MAX_MARKUP_PERCENT
+from app.core.bulk_jobs import BulkJobStatus
+from app.core.constants import LOGIN_PATTERN, MAX_MARKUP_PERCENT, SEARCH_MAX_LENGTH
 from app.core.dto import ResponseModel
 from app.core.enums import Locale, RegistrationSource
+from app.core.error_codes import ErrorCode
 from app.core.security import PASSWORD_MIN_LENGTH, PASSWORD_PATTERN
 from app.core.security.permissions import Permission
 from app.core.utils.http import validate_ip_allowlist
 from app.modules.blacklist import BlacklistKind
+from app.modules.users.dto import BlacklistMatchOrigin, UserBulkAction
 from app.modules.users.schemas import UserListItemResponse, UserResponse
 
 
@@ -200,3 +203,46 @@ class AdminListResponse(ResponseModel):
     items: list[AdminResponse]
     total: int
     customer_sign_in_ids: list[int]
+
+
+class UserBulkFilterRequest(BaseModel):
+    search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
+    is_blocked: Optional[bool] = None
+    created_from: Optional[datetime] = None
+    created_to: Optional[datetime] = None
+    has_discount: Optional[bool] = None
+    has_subscription: Optional[bool] = None
+    is_trial_available: Optional[bool] = None
+    blocked_by: Optional[BlacklistMatchOrigin] = None
+
+
+class UserBulkRequest(BaseModel):
+    ids: Optional[list[int]] = Field(default=None, min_length=1, max_length=500)
+    filter: Optional[UserBulkFilterRequest] = None
+    dry_run: bool = False
+
+    @field_validator("ids")
+    @classmethod
+    def _unique_ids(cls, ids: Optional[list[int]]) -> Optional[list[int]]:
+        if ids is not None and len(set(ids)) != len(ids):
+            raise ValueError("ids must be unique")
+        return ids
+
+
+class UserBulkJobFailureResponse(ResponseModel):
+    id: int
+    code: ErrorCode
+
+
+class UserBulkJobResponse(ResponseModel):
+    job_id: Optional[str]
+    scope: str
+    action: UserBulkAction
+    status: BulkJobStatus
+    total: int
+    done: int
+    skipped: int
+    failed: int
+    failures: list[UserBulkJobFailureResponse]
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]

@@ -872,6 +872,7 @@
       "SavedChargeUnknownEvent": "Saved card charge unconfirmed",
       "SavedMethodRemovedEvent": "Saved card unlinked",
       "SubscriptionBulkJobEvent": "Bulk subscription action",
+      "UserBulkJobEvent": "Bulk user action",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",

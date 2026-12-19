@@ -44,6 +44,7 @@ _COMPANIONS = frozenset(
         "ExtendSubscriptionUseCase",
         # a bulk job's progress, readable with the list it was selected from
         "GetSubscriptionBulkJobUseCase",
+        "GetUserBulkJobUseCase",
     }
 )
 

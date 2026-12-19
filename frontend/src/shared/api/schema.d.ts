@@ -7152,6 +7152,69 @@ export interface components {
         UserAdAttributionResponse: {
             attribution: components["schemas"]["AdAttributionResponse"] | null;
         };
+        /**
+         * UserBulkAction
+         * @enum {string}
+         */
+        UserBulkAction: "delete" | "block" | "unblock";
+        /** UserBulkFilterRequest */
+        UserBulkFilterRequest: {
+            blocked_by?: components["schemas"]["BlacklistMatchOrigin"] | null;
+            /** Created From */
+            created_from?: string | null;
+            /** Created To */
+            created_to?: string | null;
+            /** Has Discount */
+            has_discount?: boolean | null;
+            /** Has Subscription */
+            has_subscription?: boolean | null;
+            /** Is Blocked */
+            is_blocked?: boolean | null;
+            /** Is Trial Available */
+            is_trial_available?: boolean | null;
+            /** Search */
+            search?: string | null;
+        };
+        /** UserBulkJobFailureResponse */
+        UserBulkJobFailureResponse: {
+            code: components["schemas"]["ErrorCode"];
+            /** Id */
+            id: number;
+        };
+        /** UserBulkJobResponse */
+        UserBulkJobResponse: {
+            action: components["schemas"]["UserBulkAction"];
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Failures */
+            failures: components["schemas"]["UserBulkJobFailureResponse"][];
+            /** Finished At */
+            finished_at: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Scope */
+            scope: string;
+            /** Skipped */
+            skipped: number;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["BulkJobStatus"];
+            /** Total */
+            total: number;
+        };
+        /** UserBulkRequest */
+        UserBulkRequest: {
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run?: boolean;
+            filter?: components["schemas"]["UserBulkFilterRequest"] | null;
+            /** Ids */
+            ids?: number[] | null;
+        };
         /** UserListItemResponse */
         UserListItemResponse: {
             /** Active Subscriptions */

@@ -948,6 +948,7 @@
       "SavedChargeUnknownEvent": "Списание с карты не подтверждено",
       "SavedMethodRemovedEvent": "Сохранённая карта отвязана",
       "SubscriptionBulkJobEvent": "Массовое действие с подписками",
+      "UserBulkJobEvent": "Массовое действие с пользователями",
       "PanelSyncStartedEvent": "Синхронизация с панелью запущена",
       "PanelSyncCompletedEvent": "Синхронизация с панелью завершена",
       "SubscriptionConfigSyncedEvent": "Настройки подписки обновлены из панели",
