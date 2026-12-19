@@ -90,6 +90,20 @@ def _with_paused_time(
     return extended, seen
 
 
+def _unchanged(
+    locked: SubscriptionDto,
+    seen: list[SwitchOffDto],
+    asked: list[SwitchOffDto],
+    hold: Optional[SwitchOffDto],
+) -> list[SwitchOffDto]:
+    # a reason put again meanwhile (new terms, new claim) is a new one: it stays
+    unchanged = [off for off in locked.switch_offs if off in seen]
+    if hold in unchanged:
+        return unchanged
+    # the expiry's reason goes only with the time given back
+    return [off for off in unchanged if off in asked]
+
+
 class SwitchOffService:
     """Puts and lifts the reasons a subscription is switched off; the panel comes back on
     only once the last one is gone."""
@@ -189,6 +203,7 @@ class SwitchOffService:
             ]
             now = datetime_now()
             hold = next((off for off in seen if off.source is SwitchOffSource.ADMIN), None)
+            asked = seen
             extended, seen = _with_paused_time(current, hold, seen, now)
             bare = sources is None and current.status is SubscriptionStatus.DISABLED
             if not seen and not bare:
@@ -218,8 +233,7 @@ class SwitchOffService:
             if locked.status is SubscriptionStatus.DELETED:
                 await self._switch_successor_back_off(current)
                 return locked
-            # a reason put again meanwhile (new terms, new claim) is a new one: it stays
-            unchanged = [off for off in locked.switch_offs if off in seen]
+            unchanged = _unchanged(locked, seen, asked, hold)
             if seen and not unchanged:
                 if not locked.is_switched_off:
                     return await self._lifted_meanwhile(

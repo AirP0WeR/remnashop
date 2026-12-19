@@ -1646,3 +1646,39 @@ async def test_switched_on_in_the_panel_gives_the_paused_time_back(
     assert after.admin_hold is None
     assert _near(after.expire_at, target.expire_at + timedelta(days=4))
     assert after.panel_restore_due_at is not None
+
+
+async def test_lift_keeps_the_expiry_reason_when_the_pause_changed_meanwhile(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_149)
+    ran_out = datetime_now() - timedelta(days=1)
+    await _paused_days_ago(holds, session, target.id, 3, expire_at=ran_out)
+    await subscription_repository.add_switch_off(
+        target.id, SwitchOffSource.EXPIRY, now=datetime_now()
+    )
+    turned_on = remnawave_sdk.users.update_user
+    changed = _hold(target.id, until=timedelta(days=1))
+
+    async def changed_meanwhile(*args: Any) -> Any:
+        answer = await turned_on(*args)
+        monkeypatch.setattr(remnawave_sdk.users, "update_user", turned_on)
+        await holds.place(OWNER, changed)
+        return answer
+
+    monkeypatch.setattr(remnawave_sdk.users, "update_user", changed_meanwhile)
+
+    result = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert truncate_to_ms(result.expire_at) == truncate_to_ms(ran_out)
+    assert {off.source for off in result.switch_offs} == {
+        SwitchOffSource.ADMIN,
+        SwitchOffSource.EXPIRY,
+    }
+    assert result.status is SubscriptionStatus.DISABLED
