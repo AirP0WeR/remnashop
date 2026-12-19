@@ -1,5 +1,5 @@
 from functools import partial
-from typing import ClassVar, cast
+from typing import ClassVar, Optional, cast
 
 from loguru import logger
 from redis.asyncio import Redis
@@ -34,6 +34,8 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
     item_permission: ClassVar[Permission]
     # an empty filter would select every customer
     needs_filter: ClassVar[bool]
+    # a filter selects only customers not yet in the action's end state
+    selects_blocked: ClassVar[Optional[bool]] = None
 
     def __init__(
         self,
@@ -52,6 +54,11 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
         self._user_bulk_lane_dispatch = user_bulk_lane_dispatch
 
     async def _select(self, data: UserBulkFilterDto) -> list[int]:
+        is_blocked = True if data.blocked_by is not None else data.is_blocked
+        if self.selects_blocked is not None:
+            if is_blocked is not None and is_blocked is not self.selects_blocked:
+                return []
+            is_blocked = self.selects_blocked
         async with self._uow:
             identities = None
             if data.blocked_by is not None:
@@ -61,7 +68,7 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
                 # customers only: staff are reached by id, where each record's reach applies
                 roles=[Role.USER],
                 search=data.search,
-                is_blocked=True if data.blocked_by is not None else data.is_blocked,
+                is_blocked=is_blocked,
                 created_from=data.created_from,
                 created_to=data.created_to,
                 has_discount=data.has_discount,
@@ -133,6 +140,7 @@ class StartUsersBulkBlockUseCase(_StartUserBulkJob):
     action = UserBulkAction.BLOCK
     item_permission = Permission.USERS_BLOCK
     needs_filter = True
+    selects_blocked = False
 
 
 class StartUsersBulkUnblockUseCase(_StartUserBulkJob):
@@ -141,3 +149,4 @@ class StartUsersBulkUnblockUseCase(_StartUserBulkJob):
     item_permission = Permission.USERS_UNBLOCK
     # unblocking every blocked customer is harmless to undo
     needs_filter = False
+    selects_blocked = True

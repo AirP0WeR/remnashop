@@ -32,6 +32,7 @@ from app.modules.subscriptions.dto import CreateSubscriptionDto
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.users.dto import (
+    BlacklistMatchOrigin,
     CreateUserDto,
     RunUserBulkLaneDto,
     StartUserBulkJobDto,
@@ -303,7 +304,7 @@ async def test_empty_filter_is_refused_for_delete_and_block(env: _Env, action: s
     assert error.value.code is ErrorCode.BULK_FILTER_REQUIRED
 
 
-async def test_empty_filter_is_allowed_for_unblock(env: _Env) -> None:
+async def test_unblock_by_an_empty_filter_selects_only_blocked_customers(env: _Env) -> None:
     owner = await env.user("Owner", Role.OWNER)
     await env.user("Blocked", is_blocked=True)
     await env.user("Active")
@@ -312,7 +313,45 @@ async def test_empty_filter_is_allowed_for_unblock(env: _Env) -> None:
         owner, StartUserBulkJobDto(filter=UserBulkFilterDto(), dry_run=True, client_ip=_IP)
     )
 
-    assert (preview.status, preview.total) == (BulkJobStatus.DRY_RUN, 2)
+    assert (preview.status, preview.total) == (BulkJobStatus.DRY_RUN, 1)
+
+
+async def test_block_by_filter_selects_only_unblocked_customers(env: _Env) -> None:
+    owner = await env.user("Owner", Role.OWNER)
+    await env.user("Blocked Bulkfilter", is_blocked=True)
+    await env.user("Active Bulkfilter")
+
+    preview = await env.block(
+        owner,
+        StartUserBulkJobDto(
+            filter=UserBulkFilterDto(search="Bulkfilter"), dry_run=True, client_ip=_IP
+        ),
+    )
+
+    assert preview.total == 1
+
+
+@pytest.mark.parametrize(
+    ("action", "filter_"),
+    [
+        ("unblock", UserBulkFilterDto(is_blocked=False)),
+        ("block", UserBulkFilterDto(is_blocked=True)),
+        ("block", UserBulkFilterDto(blocked_by=BlacklistMatchOrigin.MANUAL)),
+    ],
+)
+async def test_a_filter_contradicting_the_action_selects_nobody(
+    env: _Env, action: str, filter_: UserBulkFilterDto
+) -> None:
+    owner = await env.user("Owner", Role.OWNER)
+    await env.user("Blocked", telegram_id=98_501, is_blocked=True)
+    await env.blacklist.add_entry(BlacklistKind.TELEGRAM_ID, "98501")
+    await env.user("Active")
+    await env.session.commit()
+    start = env.unblock if action == "unblock" else env.block
+
+    preview = await start(owner, StartUserBulkJobDto(filter=filter_, dry_run=True, client_ip=_IP))
+
+    assert preview.total == 0
 
 
 async def test_ids_and_filter_together_are_refused(env: _Env) -> None:
