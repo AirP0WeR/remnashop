@@ -82,9 +82,9 @@ frg-subscription-card-grace = • <b>Льготный период</b>{ $grace_u
         [none] {""}
        *[other] {" "}до { $grace_until }
     }
-frg-subscription-card-hold = • <b>Подписка приостановлена</b> { $has_until ->
+frg-subscription-card-hold = • <b>Пауза</b>: { $has_until ->
         [yes] до { $until }
-       *[no] до снятия
+       *[no] без срока
     }
     • <b>Причина</b>: { $reason ->
         [TORRENT] торренты

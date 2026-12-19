@@ -4533,13 +4533,15 @@
       "hold": "Pause",
       "changeHold": "Change pause",
       "held": "Subscription paused.",
-      "liftedStillOff": "Pause lifted. The subscription stays stopped: {{reasons}}.",
-      "resumeConfirmReasons": "Removes every reason it is stopped ({{reasons}}) and resumes the subscription.",
-      "resumeConfirm": "Removes every reason it is stopped and resumes the subscription."
+      "holdChanged": "Pause updated.",
+      "liftedStillOff": "Pause lifted, but the subscription is still stopped: {{reasons}}.",
+      "resumeConfirmTitle": "Resume the subscription?",
+      "resumeConfirmReasons": "Every reason it is stopped will be removed: {{reasons}}.",
+      "resumeConfirm": "Every reason it is stopped will be removed."
     },
     "hold": {
       "title": "Pause the subscription",
-      "until": "Pause for",
+      "until": "Duration",
       "untilLifted": "Until lifted",
       "custom": "Custom date",
       "m30": "30 min",
@@ -4548,7 +4550,7 @@
       "d7": "7 days",
       "reason": "Reason",
       "comment": "Comment",
-      "commentPlaceholder": "Shown to the customer",
+      "commentPlaceholder": "Shown to the customer in the notice",
       "submit": "Pause",
       "error": "Failed to pause the subscription.",
       "torrents_one": "Torrent reports in 7 days: {{count}}",
@@ -4649,15 +4651,16 @@
       "neverConnectedHint": "{{percent}} of paid"
     },
     "switchOff": {
-      "title": "Stopped",
+      "title": "Stop reasons",
       "pause": "Pause",
-      "until": "until {{date}}",
-      "untilLifted": "until lifted",
-      "placedAt": "Placed",
+      "pauseEnds": "Pause ends",
+      "noEnd": "No end date",
+      "reason": "Pause reason",
+      "placedAt": "Paused at",
       "EXPIRY": "Expired",
       "CHANNEL": "Left the channel",
       "BLACKLIST": "Blacklisted",
-      "PANEL": "Off in the panel"
+      "PANEL": "Disabled in the panel"
     }
   },
   "donate": {

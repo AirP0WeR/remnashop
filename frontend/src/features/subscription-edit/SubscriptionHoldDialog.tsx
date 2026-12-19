@@ -100,7 +100,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
         comment: comment.trim() || null,
         notify_customer: !isSilent,
       });
-      toast.success(t("subscriptions.actions.held"));
+      toast.success(t(isHeld ? "subscriptions.actions.holdChanged" : "subscriptions.actions.held"));
       onChanged(updated);
       close();
     } catch (err) {

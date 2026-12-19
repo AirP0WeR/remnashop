@@ -21,7 +21,7 @@ export function useSubscriptionActions(
   subscription: SubscriptionListItem,
   apply: (updated: SubscriptionListItem) => void,
 ) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const permissions = useAccountPermissions(subscription.user_id);
   const [isConfirmingReissue, setIsConfirmingReissue] = useState(false);
   const [isSyncingWithPanel, setIsSyncingWithPanel] = useState(false);
@@ -40,7 +40,8 @@ export function useSubscriptionActions(
   const reasonList = (target: SubscriptionListItem) =>
     target.switch_offs
       .map((off) => t(off.source === "ADMIN" ? "subscriptions.switchOff.pause" : `subscriptions.switchOff.${off.source}`))
-      .join(", ");
+      .join(", ")
+      .toLocaleLowerCase(i18n.language);
 
   const liftPause = async () => {
     try {
@@ -120,7 +121,7 @@ export function useSubscriptionActions(
 
   const resumeConfirm = isConfirmingResume ? (
     <ConfirmDialog
-      title={t("subscriptions.actions.resume")}
+      title={t("subscriptions.actions.resumeConfirmTitle")}
       message={
         subscription.switch_offs.length > 0
           ? t("subscriptions.actions.resumeConfirmReasons", { reasons: reasonList(subscription) })

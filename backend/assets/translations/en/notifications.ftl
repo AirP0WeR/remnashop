@@ -727,10 +727,10 @@ ntf-customer-subscription-switch-off = { $action ->
         }
        *[other] Your subscription is paused { $has_until ->
             [yes] until { $until }
-           *[no] until the pause is lifted
+           *[no] with no end date
         }. Reason: { $reason ->
             [TORRENT] torrent traffic
-            [SHARING] passing the subscription to others
+            [SHARING] sharing the subscription
             [ABUSE] a rule violation
             [PAYMENT_REVIEW] a payment review
            *[other] other

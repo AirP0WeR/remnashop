@@ -20,16 +20,13 @@ export function SwitchOffCard({ subscription }: { subscription: SubscriptionList
           <Fragment key={off.source}>
             <SubscriptionField
               icon={Pause}
-              label={t("subscriptions.switchOff.pause")}
-              value={
-                off.until
-                  ? t("subscriptions.switchOff.until", { date: formatDateTime(off.until, i18n.language) })
-                  : t("subscriptions.switchOff.untilLifted")
-              }
+              label={t("subscriptions.switchOff.pauseEnds")}
+              value={off.until ? formatDateTime(off.until, i18n.language) : t("subscriptions.switchOff.noEnd")}
+              mono={off.until !== null}
             />
             <SubscriptionField
               icon={CircleAlert}
-              label={t("subscriptions.hold.reason")}
+              label={t("subscriptions.switchOff.reason")}
               value={off.reason && t(`subscriptions.hold.reasons.${off.reason}`)}
             />
             <SubscriptionField
