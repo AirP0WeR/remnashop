@@ -83,8 +83,8 @@ def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
         + render_window_text(
             runner,
             "frg-subscription-card-hold",
-            until=format_datetime(hold.until),
-            has_until="yes" if hold.until else "no",
+            # no end: the line drops
+            until=format_datetime(hold.until) if hold.until else "",
             reason=hold.reason.value if hold.reason else "",
             comment=hold.comment or "",
         )

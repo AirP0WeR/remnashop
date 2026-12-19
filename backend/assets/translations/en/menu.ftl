@@ -82,10 +82,7 @@ frg-subscription-card-grace = • <b>Grace period</b>{ $grace_until ->
         [none] {""}
        *[other] {" "}until { $grace_until }
     }
-frg-subscription-card-hold = • <b>Frozen</b>{ $has_until ->
-        [yes] {" "}until { $until }
-       *[no] {""}
-    }
+frg-subscription-card-hold = • <b>Disabled until</b>: { $until }
     • <b>Reason</b>: { $reason ->
         [TORRENT] torrent traffic
         [SHARING] sharing the subscription

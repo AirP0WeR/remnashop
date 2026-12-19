@@ -722,10 +722,10 @@ recurring-terms-text =
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
 ntf-customer-subscription-switch-off = { $action ->
         [lift] { $expired ->
-            [yes] Your subscription has been unfrozen, but its term has ended: renew it to connect again.
-           *[no] Your subscription has been unfrozen and works again.
+            [yes] Your subscription is on again, but its term has ended: renew it to connect.
+           *[no] Your subscription is on again and works.
         }
-       *[other] Your subscription is frozen{ $has_until ->
+       *[other] Your subscription is disabled{ $has_until ->
             [yes] {" "}until { $until }
            *[no] {""}
         }. Reason: { $reason ->
@@ -739,5 +739,5 @@ ntf-customer-subscription-switch-off = { $action ->
            *[no] {""}
         }
     }
-    .title = Subscription freeze
-    .emoji = ❄️
+    .title = Subscription status
+    .emoji = 🔌
