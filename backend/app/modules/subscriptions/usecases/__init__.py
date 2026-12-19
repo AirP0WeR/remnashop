@@ -27,6 +27,7 @@ from app.modules.subscriptions.usecases.disable_expired_subscription import (
 )
 from app.modules.subscriptions.usecases.end_grace import EndGraceUseCase
 from app.modules.subscriptions.usecases.enter_grace import EnterGraceUseCase
+from app.modules.subscriptions.usecases.extend_subscription import ExtendSubscriptionUseCase
 from app.modules.subscriptions.usecases.fulfill_purchase import FulfillPurchaseUseCase
 from app.modules.subscriptions.usecases.get_available_trial import GetAvailableTrialUseCase
 from app.modules.subscriptions.usecases.get_panel_sync_status import GetPanelSyncStatusUseCase
@@ -118,6 +119,7 @@ __all__ = [
     "DisableExpiredSubscriptionUseCase",
     "EndGraceUseCase",
     "EnterGraceUseCase",
+    "ExtendSubscriptionUseCase",
     "FulfillPurchaseUseCase",
     "GetAvailableTrialUseCase",
     "GetPanelSyncStatusUseCase",

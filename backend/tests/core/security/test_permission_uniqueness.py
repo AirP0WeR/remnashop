@@ -40,6 +40,8 @@ _COMPANIONS = frozenset(
         "PreviewBroadcastAudienceUseCase",
         "PreviewBroadcastEmailUseCase",
         "PreviewPricingChangeUseCase",
+        # a narrower form of the expiry edit
+        "ExtendSubscriptionUseCase",
     }
 )
 

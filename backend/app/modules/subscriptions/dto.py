@@ -380,6 +380,12 @@ class UpdateSubscriptionDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExtendSubscriptionDto:
+    subscription_id: int
+    days: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateSubscriptionSquadsDto:
     subscription_id: int
     internal_squads: list[UUID]
