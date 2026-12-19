@@ -6,7 +6,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, computed_field, field_validator
 from remnapy.enums import TrafficLimitStrategy
 
-from app.core.constants import PANEL_TAG_MAX_LENGTH, PANEL_TAG_PATTERN
+from app.core.bulk_jobs import BulkJobStatus
+from app.core.constants import PANEL_TAG_MAX_LENGTH, PANEL_TAG_PATTERN, SEARCH_MAX_LENGTH
 from app.core.dto import ResponseModel
 from app.core.enums import (
     AddOnType,
@@ -417,3 +418,45 @@ class PanelCandidateResponse(ResponseModel):
 class UserPanelCandidatesResponse(ResponseModel):
     subscriptions: list[UserPanelSubscriptionResponse]
     candidates: list[PanelCandidateResponse]
+
+
+class SubscriptionBulkFilterRequest(BaseModel):
+    status: Optional[SubscriptionStatus] = None
+    search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
+    user_id: Optional[int] = None
+
+
+class SubscriptionBulkRequest(BaseModel):
+    ids: Optional[list[int]] = Field(default=None, min_length=1, max_length=500)
+    filter: Optional[SubscriptionBulkFilterRequest] = None
+    dry_run: bool = False
+
+    @field_validator("ids")
+    @classmethod
+    def _unique_ids(cls, ids: Optional[list[int]]) -> Optional[list[int]]:
+        if ids is not None and len(set(ids)) != len(ids):
+            raise ValueError("ids must be unique")
+        return ids
+
+
+class SubscriptionBulkExtendRequest(SubscriptionBulkRequest):
+    days: int = Field(ge=1, le=9999)
+
+
+class SubscriptionBulkJobFailureResponse(ResponseModel):
+    id: int
+    code: str
+
+
+class SubscriptionBulkJobResponse(ResponseModel):
+    job_id: Optional[str]
+    scope: str
+    action: str
+    status: BulkJobStatus
+    total: int
+    done: int
+    skipped: int
+    failed: int
+    failures: list[SubscriptionBulkJobFailureResponse]
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]

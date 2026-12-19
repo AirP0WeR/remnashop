@@ -27,6 +27,10 @@ from app.modules.subscriptions.api.schemas import (
     PanelSyncPushRequest,
     PanelSyncStatusResponse,
     PushToPanelRequest,
+    SubscriptionBulkExtendRequest,
+    SubscriptionBulkFilterRequest,
+    SubscriptionBulkJobResponse,
+    SubscriptionBulkRequest,
     SubscriptionDetailResponse,
     SubscriptionListItemResponse,
     SubscriptionListStatsResponse,
@@ -45,6 +49,8 @@ from app.modules.subscriptions.dto import (
     LookupPanelUserDto,
     PushSubscriptionToPanelDto,
     SetSubscriptionEnabledDto,
+    StartSubscriptionBulkJobDto,
+    SubscriptionBulkFilterDto,
     SubscriptionSort,
     SubscriptionSquadsDto,
     SyncFromPanelOptionsDto,
@@ -60,6 +66,7 @@ from app.modules.subscriptions.usecases import (
     DeleteSubscriptionUseCase,
     DeleteUserSubscriptionsUseCase,
     GetPanelSyncStatusUseCase,
+    GetSubscriptionBulkJobUseCase,
     GetSubscriptionListStatsUseCase,
     GetSubscriptionPanelDiffUseCase,
     GetSubscriptionUseCase,
@@ -74,6 +81,8 @@ from app.modules.subscriptions.usecases import (
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
     SetSubscriptionEnabledUseCase,
+    StartBulkDeleteSubscriptionsUseCase,
+    StartBulkExtendSubscriptionsUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
     UpdateSubscriptionUseCase,
@@ -155,6 +164,77 @@ async def list_missing_panel_squads(
     return MissingSquadListResponse(
         items=[MissingSquadResponse.model_validate(i, from_attributes=True) for i in items],
         total=len(items),
+    )
+
+
+def _bulk_filter(
+    value: Optional[SubscriptionBulkFilterRequest],
+) -> Optional[SubscriptionBulkFilterDto]:
+    if value is None:
+        return None
+    return SubscriptionBulkFilterDto(
+        status=value.status, search=value.search, user_id=value.user_id
+    )
+
+
+@router.post(
+    "/bulk/delete",
+    response_model=SubscriptionBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_delete_subscriptions(
+    payload: SubscriptionBulkRequest,
+    use_case: FromDishka[StartBulkDeleteSubscriptionsUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionBulkJobResponse:
+    job = await use_case(
+        actor,
+        StartSubscriptionBulkJobDto(
+            ids=payload.ids, filter=_bulk_filter(payload.filter), dry_run=payload.dry_run
+        ),
+    )
+    return SubscriptionBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.post(
+    "/bulk/extend",
+    response_model=SubscriptionBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_extend_subscriptions(
+    payload: SubscriptionBulkExtendRequest,
+    use_case: FromDishka[StartBulkExtendSubscriptionsUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionBulkJobResponse:
+    job = await use_case(
+        actor,
+        StartSubscriptionBulkJobDto(
+            ids=payload.ids,
+            filter=_bulk_filter(payload.filter),
+            dry_run=payload.dry_run,
+            days=payload.days,
+        ),
+    )
+    return SubscriptionBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.get(
+    "/bulk/jobs/{job_id}",
+    response_model=SubscriptionBulkJobResponse,
+    responses=error_responses(404),
+)
+@inject
+async def get_subscription_bulk_job(
+    job_id: str,
+    use_case: FromDishka[GetSubscriptionBulkJobUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionBulkJobResponse:
+    return SubscriptionBulkJobResponse.model_validate(
+        await use_case(actor, job_id), from_attributes=True
     )
 
 

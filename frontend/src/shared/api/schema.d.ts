@@ -1389,6 +1389,11 @@ export interface components {
             reachable_customers: number;
         };
         /**
+         * BulkJobStatus
+         * @enum {string}
+         */
+        BulkJobStatus: "QUEUED" | "RUNNING" | "DONE" | "FAILED" | "DRY_RUN";
+        /**
          * ButtonLinkType
          * @enum {string}
          */
@@ -5988,6 +5993,69 @@ export interface components {
              */
             endpoint: string;
             keys: components["schemas"]["PushSubscriptionKeysRequest"];
+        };
+        /** SubscriptionBulkExtendRequest */
+        SubscriptionBulkExtendRequest: {
+            /** Days */
+            days: number;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run?: boolean;
+            filter?: components["schemas"]["SubscriptionBulkFilterRequest"] | null;
+            /** Ids */
+            ids?: number[] | null;
+        };
+        /** SubscriptionBulkFilterRequest */
+        SubscriptionBulkFilterRequest: {
+            /** Search */
+            search?: string | null;
+            status?: components["schemas"]["SubscriptionStatus"] | null;
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** SubscriptionBulkJobFailureResponse */
+        SubscriptionBulkJobFailureResponse: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+        };
+        /** SubscriptionBulkJobResponse */
+        SubscriptionBulkJobResponse: {
+            /** Action */
+            action: string;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Failures */
+            failures: components["schemas"]["SubscriptionBulkJobFailureResponse"][];
+            /** Finished At */
+            finished_at: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Scope */
+            scope: string;
+            /** Skipped */
+            skipped: number;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["BulkJobStatus"];
+            /** Total */
+            total: number;
+        };
+        /** SubscriptionBulkRequest */
+        SubscriptionBulkRequest: {
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run?: boolean;
+            filter?: components["schemas"]["SubscriptionBulkFilterRequest"] | null;
+            /** Ids */
+            ids?: number[] | null;
         };
         /** SubscriptionDetailResponse */
         SubscriptionDetailResponse: {
