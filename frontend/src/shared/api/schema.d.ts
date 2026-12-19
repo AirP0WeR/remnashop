@@ -4138,6 +4138,11 @@ export interface components {
              */
             notify_customer?: boolean;
             reason: components["schemas"]["HoldReason"];
+            /**
+             * Return Days
+             * @default false
+             */
+            return_days?: boolean;
             /** Until */
             until?: string | null;
         };
@@ -6188,6 +6193,8 @@ export interface components {
             /** Notify Customer */
             notify_customer: boolean;
             reason: components["schemas"]["HoldReason"] | null;
+            /** Return Days */
+            return_days: boolean;
             source: components["schemas"]["SwitchOffSource"];
             /** Until */
             until: string | null;

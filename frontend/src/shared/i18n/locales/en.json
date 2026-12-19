@@ -4571,7 +4571,9 @@
       },
       "pickDate": "Pick a date",
       "notify": "Notify the customer",
-      "commentInNotice": "The comment goes into the notice"
+      "commentInNotice": "The comment goes into the notice",
+      "returnDays": "Give the days back when lifted",
+      "returnDaysHint": "The term is extended by the time paused"
     },
     "panelSync": {
       "menuItem": "Sync with panel",
@@ -4667,7 +4669,8 @@
       "BLACKLIST": "Blacklisted",
       "PANEL": "Disabled in the panel",
       "until": "Until {{date}}",
-      "alsoHolding": "Also held by"
+      "alsoHolding": "Also held by",
+      "returnDays": "days given back when lifted"
     }
   },
   "donate": {

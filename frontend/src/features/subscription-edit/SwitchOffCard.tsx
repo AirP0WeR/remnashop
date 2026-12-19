@@ -47,9 +47,14 @@ export function SwitchOffCard({ subscription }: { subscription: SubscriptionList
             {placedAt(pause)}
           </div>
           <p className="text-sm text-muted-foreground">
-            {pause.until
-              ? `${t("subscriptions.switchOff.until", { date: formatDateTime(pause.until, i18n.language) })} · ${formatRelative(pause.until, i18n.language)}`
-              : t("subscriptions.switchOff.noEnd")}
+            {[
+              pause.until
+                ? `${t("subscriptions.switchOff.until", { date: formatDateTime(pause.until, i18n.language) })} · ${formatRelative(pause.until, i18n.language)}`
+                : t("subscriptions.switchOff.noEnd"),
+              pause.return_days && t("subscriptions.switchOff.returnDays"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           {pause.comment && (
             <p className="mt-1.5 whitespace-pre-wrap break-words rounded-r-lg border-l-2 border-violet-400/40 bg-white/[0.03] px-2.5 py-1.5 text-sm">

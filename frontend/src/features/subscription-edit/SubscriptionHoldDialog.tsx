@@ -68,6 +68,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
   const [reason, setReason] = useState<HoldReason>(hold?.reason ?? "TORRENT");
   const [comment, setComment] = useState(hold?.comment ?? "");
   const [notify, setNotify] = useState(hold?.notify_customer ?? false);
+  const [returnDays, setReturnDays] = useState(hold?.return_days ?? false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const canSeeReports = permissions.includes("EVENT_LOG_VIEW");
@@ -99,6 +100,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
         reason,
         comment: comment.trim() || null,
         notify_customer: notify,
+        return_days: returnDays,
       });
       toast.success(t(isHeld ? "subscriptions.actions.holdChanged" : "subscriptions.actions.held"));
       onChanged(updated);
@@ -165,6 +167,13 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
                     )}
                   </span>
                   <Switch checked={notify} onChange={setNotify} />
+                </div>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex flex-col">
+                    {t("subscriptions.hold.returnDays")}
+                    <span className="text-xs text-muted-foreground">{t("subscriptions.hold.returnDaysHint")}</span>
+                  </span>
+                  <Switch checked={returnDays} onChange={setReturnDays} />
                 </div>
               </div>
             </div>
