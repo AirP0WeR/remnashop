@@ -1,9 +1,9 @@
-from typing import Optional
+from typing import Any, Optional, Union
 
-from sqlalchemy import any_, func, or_, select, union_all
+from sqlalchemy import any_, func, not_, or_, select, union_all, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import undefer
+from sqlalchemy.orm import InstrumentedAttribute, undefer
 
 from app.core.db.errors import constraint_name
 from app.core.db.models.blacklist import Blacklist
@@ -77,37 +77,34 @@ class BlacklistRepository:
         normalized = normalize_identity(kind, value)
         if normalized is None:
             return False
-        row = await self._get_or_create_row()
-        if kind is BlacklistKind.TELEGRAM_ID:
-            as_int = int(normalized)
-            if as_int in row.blocked_telegram_ids:
-                return False
-            row.blocked_telegram_ids = [*row.blocked_telegram_ids, as_int]
-        else:
-            if normalized in row.blocked_emails:
-                return False
-            row.blocked_emails = [*row.blocked_emails, normalized]
-        await self.session.flush()
-        return True
+        await self._get_or_create_row()
+        column, item = self._entry_column(kind, normalized)
+        # one statement: parallel writers each see the other's committed entry
+        result = await self.session.execute(
+            update(Blacklist)
+            .where(Blacklist.id == SINGLETON_ID, not_(any_(column) == item))
+            .values({column: func.array_append(column, item)})
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
 
     async def remove_entry(self, kind: BlacklistKind, value: str) -> bool:
         normalized = removal_key(kind, value)
         if normalized is None:
             return False
-        row = await self.session.get(Blacklist, SINGLETON_ID)
-        if row is None:
-            return False
+        column, item = self._entry_column(kind, normalized)
+        result = await self.session.execute(
+            update(Blacklist)
+            .where(Blacklist.id == SINGLETON_ID, any_(column) == item)
+            .values({column: func.array_remove(column, item)})
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    def _entry_column(
+        self, kind: BlacklistKind, normalized: str
+    ) -> tuple[InstrumentedAttribute[Any], Union[int, str]]:
         if kind is BlacklistKind.TELEGRAM_ID:
-            as_int = int(normalized)
-            if as_int not in row.blocked_telegram_ids:
-                return False
-            row.blocked_telegram_ids = [x for x in row.blocked_telegram_ids if x != as_int]
-        else:
-            if normalized not in row.blocked_emails:
-                return False
-            row.blocked_emails = [x for x in row.blocked_emails if x != normalized]
-        await self.session.flush()
-        return True
+            return Blacklist.blocked_telegram_ids, int(normalized)
+        return Blacklist.blocked_emails, normalized
 
     async def list_sources(self) -> list[BlacklistSourceDto]:
         rows = (
