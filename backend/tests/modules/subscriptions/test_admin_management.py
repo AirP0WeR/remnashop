@@ -2129,3 +2129,32 @@ async def test_trial_revocation_events_share_terminal_state(
     assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.DELETED
     assert trial.remnawave_user_id not in remnawave_store
     assert (await _event_types(session)).count("SubscriptionEditedEvent") == 1
+
+
+async def test_change_to_a_paid_plan_switches_on_a_trial_paused_for_a_channel_leave(
+    grant_use_case: GrantSubscriptionUseCase,
+    change_plan_use_case: ChangeSubscriptionPlanUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    session: AsyncSession,
+    uow: UnitOfWork,
+) -> None:
+    trial = await _channel_guarded_trial(
+        grant_use_case, user_repository, plan_repository, session, uow, 9702
+    )
+    use_case = _membership_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)
+    await use_case.system(ChannelMembershipDto(telegram_id=9702, chat_id=-100, joined=False))
+    paid = await _plan(plan_repository, "channel-paid")
+
+    changed = await change_plan_use_case(
+        OWNER,
+        ChangeSubscriptionPlanDto(subscription_id=trial.id, plan_id=paid.id, duration_days=30),
+    )
+
+    assert changed.status is SubscriptionStatus.ACTIVE
+    assert changed.switch_offs == []
+    assert remnawave_store[trial.remnawave_user_id]["status"] == "ACTIVE"
