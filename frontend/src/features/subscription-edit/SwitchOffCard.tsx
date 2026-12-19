@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import type { SubscriptionListItem } from "@entities/subscriptions/api";
 import { formatDateTime, formatRelative } from "@shared/lib/relative-time";
-import { EYEBROW_CLASS } from "@shared/ui/classes";
 
 type SwitchOff = SubscriptionListItem["switch_offs"][number];
 type SystemSource = Exclude<SwitchOff["source"], "ADMIN">;
@@ -31,7 +30,7 @@ export function SwitchOffCard({ subscription }: { subscription: SubscriptionList
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-xl border p-3.5 ${
+      className={`flex flex-col gap-3 overflow-hidden rounded-xl border p-3.5 ${
         pause ? "border-violet-400/20 bg-violet-400/[0.06]" : "border-white/[0.08] bg-white/[0.03]"
       }`}
     >
@@ -64,8 +63,10 @@ export function SwitchOffCard({ subscription }: { subscription: SubscriptionList
         </div>
       )}
       {others.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {pause && <span className={EYEBROW_CLASS}>{t("subscriptions.switchOff.alsoHolding")}</span>}
+        <div
+          className={`flex flex-col gap-2 ${pause ? "-mx-3.5 -mb-3.5 border-t border-white/[0.06] bg-black/15 px-3.5 pb-3 pt-2.5" : ""}`}
+        >
+          {pause && <span className="text-xs text-muted-foreground">{t("subscriptions.switchOff.afterLift")}</span>}
           {others.map((off) => (
             <div key={off.source} className="flex items-center gap-2">
               <span className={`size-2 shrink-0 rounded-full ${SOURCE_DOT_CLASS[off.source]}`} />

@@ -4669,8 +4669,8 @@
       "BLACKLIST": "Blacklisted",
       "PANEL": "Disabled in the panel",
       "until": "Until {{date}}",
-      "alsoHolding": "Also held by",
-      "returnDays": "days given back when lifted"
+      "returnDays": "days given back when lifted",
+      "afterLift": "Still off after the pause is lifted"
     }
   },
   "donate": {
