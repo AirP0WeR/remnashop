@@ -228,10 +228,42 @@ class SwitchOffService:
         # a refusal here leaves every reason in place
         panel_status = await turn_on(self._remnawave_sdk, current, grace, expire_at=extended)
 
+        settled = await self._settle_lift(
+            subscription_id,
+            current,
+            seen,
+            asked,
+            hold,
+            extended,
+            now,
+            panel_status,
+            lifted_by,
+            on_lifted,
+        )
+        if settled.status is SubscriptionStatus.DELETED:
+            # out of the old row's lock: the successor is locked first, as the restore
+            # cron and a change's rollback do
+            async with self._uow:
+                await self._switch_successor_back_off(current)
+        return settled
+
+    async def _settle_lift(
+        self,
+        subscription_id: int,
+        current: SubscriptionDto,
+        seen: list[SwitchOffDto],
+        asked: list[SwitchOffDto],
+        hold: Optional[SwitchOffDto],
+        extended: Optional[datetime],
+        now: datetime,
+        panel_status: SubscriptionStatus,
+        lifted_by: SwitchOffLiftedBy,
+        on_lifted: Optional[OnLifted],
+    ) -> SubscriptionDto:
         async with self._uow:
             locked = await self._subscription_repository.get_by_id_for_update(subscription_id)
             if locked.status is SubscriptionStatus.DELETED:
-                await self._switch_successor_back_off(current)
+                # a plan change meanwhile handed the panel user to a new row
                 return locked
             unchanged = _unchanged(locked, seen, asked, hold)
             if seen and not unchanged:
