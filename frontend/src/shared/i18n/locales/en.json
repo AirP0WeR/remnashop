@@ -4535,6 +4535,7 @@
       "lift": "Resume",
       "held": "Subscription paused.",
       "lifted": "Subscription resumed.",
+      "enableConfirmReasons": "Removes every reason it is switched off ({{reasons}}) and enables the subscription.",
       "enableConfirm": "Removes every reason it is switched off and enables the subscription."
     },
     "hold": {

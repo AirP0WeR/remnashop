@@ -50,7 +50,11 @@ export function useSubscriptionActions(
     if (permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
       items.push({ label: t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
     }
-    if ((subscription.status === "DISABLED" || subscription.switch_offs.length > 0) && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
+    // the pause is lifted on its own; enabling is for what the shop switched off
+    const isOffByShop =
+      subscription.switch_offs.some((off) => off.source !== "ADMIN") ||
+      (subscription.status === "DISABLED" && subscription.switch_offs.length === 0);
+    if (isOffByShop && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
       items.push({ label: t("subscriptions.actions.enable"), icon: CirclePlay, onClick: () => setIsConfirmingEnable(true) });
     }
     if (permissions.includes("SUBSCRIPTIONS_TRAFFIC_RESET")) {
@@ -99,7 +103,15 @@ export function useSubscriptionActions(
   const enableConfirm = isConfirmingEnable ? (
     <ConfirmDialog
       title={t("subscriptions.actions.enable")}
-      message={t("subscriptions.actions.enableConfirm")}
+      message={
+        subscription.switch_offs.length > 0
+          ? t("subscriptions.actions.enableConfirmReasons", {
+              reasons: subscription.switch_offs
+                .map((off) => t(off.source === "ADMIN" ? "subscriptions.switchOff.pause" : `subscriptions.switchOff.${off.source}`))
+                .join(", "),
+            })
+          : t("subscriptions.actions.enableConfirm")
+      }
       confirmLabel={t("subscriptions.actions.enable")}
       cancelLabel={t("common.cancel")}
       onConfirm={() => {
