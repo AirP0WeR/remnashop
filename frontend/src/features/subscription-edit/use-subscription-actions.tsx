@@ -26,7 +26,7 @@ export function useSubscriptionActions(
   const [isConfirmingReissue, setIsConfirmingReissue] = useState(false);
   const [isSyncingWithPanel, setIsSyncingWithPanel] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
-  const [isConfirmingEnable, setIsConfirmingEnable] = useState(false);
+  const [isConfirmingResume, setIsConfirmingResume] = useState(false);
 
   const run = async (action: () => Promise<SubscriptionListItem>, done: string) => {
     try {
@@ -37,25 +37,43 @@ export function useSubscriptionActions(
     }
   };
 
+  const reasonList = (target: SubscriptionListItem) =>
+    target.switch_offs
+      .map((off) => t(off.source === "ADMIN" ? "subscriptions.switchOff.pause" : `subscriptions.switchOff.${off.source}`))
+      .join(", ");
+
+  const liftPause = async () => {
+    try {
+      const updated = await liftSubscriptionHold(subscription.id);
+      apply(updated);
+      if (updated.switch_offs.length > 0) {
+        toast.success(t("subscriptions.actions.liftedStillOff", { reasons: reasonList(updated) }));
+      } else {
+        toast.success(t("subscriptions.actions.resumed"));
+      }
+    } catch (err) {
+      toast.error(getErrorMessage(err, t("subscriptions.actions.error")));
+    }
+  };
+
   const items: ActionMenuItem[] = [];
   if (subscription.status !== "DELETED") {
     const isHeld = subscription.switch_offs.some((off) => off.source === "ADMIN");
-    if (isHeld && permissions.includes("SUBSCRIPTIONS_HOLD_LIFT")) {
-      items.push({
-        label: t("subscriptions.actions.lift"),
-        icon: CirclePlay,
-        onClick: () => void run(() => liftSubscriptionHold(subscription.id), t("subscriptions.actions.lifted")),
-      });
-    }
-    if (permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
-      items.push({ label: t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
-    }
-    // the pause is lifted on its own; enabling is for what the shop switched off
     const isOffByShop =
       subscription.switch_offs.some((off) => off.source !== "ADMIN") ||
       (subscription.status === "DISABLED" && subscription.switch_offs.length === 0);
-    if (isOffByShop && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
-      items.push({ label: t("subscriptions.actions.enable"), icon: CirclePlay, onClick: () => setIsConfirmingEnable(true) });
+    const canLift = isHeld && permissions.includes("SUBSCRIPTIONS_HOLD_LIFT");
+    const canForce = isOffByShop && permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE");
+    if (permissions.includes("SUBSCRIPTIONS_HOLD_PLACE")) {
+      items.push({ label: t(isHeld ? "subscriptions.actions.changeHold" : "subscriptions.actions.hold"), icon: Pause, onClick: () => setIsHolding(true) });
+    }
+    if (canLift || canForce) {
+      items.push({
+        label: t("subscriptions.actions.resume"),
+        icon: CirclePlay,
+        // the shop's own reasons go only with a confirmation; without the right to force, only the pause is lifted
+        onClick: canForce ? () => setIsConfirmingResume(true) : () => void liftPause(),
+      });
     }
     if (permissions.includes("SUBSCRIPTIONS_TRAFFIC_RESET")) {
       items.push({
@@ -100,25 +118,21 @@ export function useSubscriptionActions(
     />
   ) : null;
 
-  const enableConfirm = isConfirmingEnable ? (
+  const resumeConfirm = isConfirmingResume ? (
     <ConfirmDialog
-      title={t("subscriptions.actions.enable")}
+      title={t("subscriptions.actions.resume")}
       message={
         subscription.switch_offs.length > 0
-          ? t("subscriptions.actions.enableConfirmReasons", {
-              reasons: subscription.switch_offs
-                .map((off) => t(off.source === "ADMIN" ? "subscriptions.switchOff.pause" : `subscriptions.switchOff.${off.source}`))
-                .join(", "),
-            })
-          : t("subscriptions.actions.enableConfirm")
+          ? t("subscriptions.actions.resumeConfirmReasons", { reasons: reasonList(subscription) })
+          : t("subscriptions.actions.resumeConfirm")
       }
-      confirmLabel={t("subscriptions.actions.enable")}
+      confirmLabel={t("subscriptions.actions.resume")}
       cancelLabel={t("common.cancel")}
       onConfirm={() => {
-        setIsConfirmingEnable(false);
-        void run(() => enableSubscription(subscription.id), t("subscriptions.actions.enabled"));
+        setIsConfirmingResume(false);
+        void run(() => enableSubscription(subscription.id), t("subscriptions.actions.resumed"));
       }}
-      onCancel={() => setIsConfirmingEnable(false)}
+      onCancel={() => setIsConfirmingResume(false)}
     />
   ) : null;
 
@@ -139,7 +153,7 @@ export function useSubscriptionActions(
     confirm: (
       <>
         {confirm}
-        {enableConfirm}
+        {resumeConfirm}
         {panelSync}
         {hold}
       </>

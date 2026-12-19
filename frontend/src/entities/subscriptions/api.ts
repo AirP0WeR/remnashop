@@ -33,7 +33,12 @@ export const SUBSCRIPTION_STATUS_BADGE_TONE: Record<SubscriptionStatus, BadgeTon
 
 /** an admin pause shows as "Paused", not as plainly disabled */
 export function isPaused(subscription: Pick<SubscriptionListItem, "status" | "switch_offs">): boolean {
-  return subscription.status === "DISABLED" && subscription.switch_offs.some((off) => off.source === "ADMIN");
+  // with another reason as well, resuming takes more than lifting the pause: shown as stopped
+  return (
+    subscription.status === "DISABLED" &&
+    subscription.switch_offs.length > 0 &&
+    subscription.switch_offs.every((off) => off.source === "ADMIN")
+  );
 }
 
 export const EXPIRING_SOON_DAYS = 7;

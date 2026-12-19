@@ -966,7 +966,7 @@
       "ReferralSettingsChangedEvent": "Настройки рефералов изменены",
       "SubscriptionEditedEvent": "Подписка изменена администратором",
       "SubscriptionGrantedEvent": "Подписка выдана",
-      "SubscriptionSwitchOffEvent": "Подписка выключена",
+      "SubscriptionSwitchOffEvent": "Подписка остановлена",
       "SubscriptionExpiringEvent": "Подписка скоро истечёт",
       "SubscriptionExpiredEvent": "Подписка истекла",
       "SubscriptionGraceStartedEvent": "Начался грейс-период",
@@ -1204,7 +1204,7 @@
       },
       "SubscriptionEditedEvent": {
         "update": "Подписка изменена администратором",
-        "enable": "Подписка включена",
+        "enable": "Подписка возобновлена",
         "disable": "Подписка выключена",
         "delete": "Подписка удалена",
         "reissue": "Ссылка подписки перевыпущена",
@@ -1218,9 +1218,9 @@
         "refund_rollback": "Подписка откачена после возврата"
       },
       "SubscriptionSwitchOffEvent": {
-        "add": "Подписка выключена",
-        "update": "Выключение подписки изменено",
-        "lift": "Выключение подписки снято"
+        "add": "Подписка остановлена",
+        "update": "Остановка подписки изменена",
+        "lift": "Остановка подписки снята"
       },
       "TranslationChangedEvent": {
         "update": "Переводы изменены",
@@ -2773,7 +2773,7 @@
     "SUBSCRIPTIONS_DELETE_ALL": "Удаление всех подписок пользователя",
     "SUBSCRIPTIONS_GRANT": "Выдача подписок",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Смена плана подписок",
-    "SUBSCRIPTIONS_STATUS_MANAGE": "Принудительное включение и отключение подписок",
+    "SUBSCRIPTIONS_STATUS_MANAGE": "Принудительное возобновление и отключение подписок",
     "SUBSCRIPTIONS_HOLD_PLACE": "Пауза подписок",
     "SUBSCRIPTIONS_HOLD_LIFT": "Снятие паузы с подписок",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Сброс трафика подписок",
@@ -4504,7 +4504,7 @@
       "ACTIVE": "Активна",
       "LIMITED": "Ограничена",
       "EXPIRED": "Истекла",
-      "DISABLED": "Отключена",
+      "DISABLED": "Остановлена",
       "DELETED": "Удалена",
       "PAUSED": "Пауза"
     },
@@ -4647,8 +4647,8 @@
       "error": "Не удалось удалить устройство."
     },
     "actions": {
-      "enable": "Включить",
-      "enabled": "Подписка включена.",
+      "resume": "Возобновить",
+      "resumed": "Подписка возобновлена.",
       "resetTraffic": "Сбросить трафик",
       "trafficReset": "Трафик сброшен.",
       "reissue": "Перевыпустить ссылку",
@@ -4656,13 +4656,12 @@
       "reissueConfirm": "Текущая ссылка перестанет работать у клиента.",
       "reissued": "Ссылка перевыпущена.",
       "error": "Не удалось выполнить действие.",
-      "hold": "Приостановить",
+      "hold": "Поставить на паузу",
       "changeHold": "Изменить паузу",
-      "lift": "Снять паузу",
-      "held": "Подписка приостановлена.",
-      "lifted": "Пауза снята.",
-      "enableConfirmReasons": "Снимет все причины выключения ({{reasons}}) и включит подписку.",
-      "enableConfirm": "Снимет все причины выключения и включит подписку."
+      "held": "Подписка поставлена на паузу.",
+      "liftedStillOff": "Пауза снята. Подписка остаётся остановленной: {{reasons}}.",
+      "resumeConfirmReasons": "Снимет все причины остановки ({{reasons}}) и возобновит подписку.",
+      "resumeConfirm": "Снимет все причины остановки и возобновит подписку."
     },
     "hold": {
       "title": "Приостановить подписку",
@@ -4779,12 +4778,12 @@
       "expiring": "Истекают скоро",
       "expiringHint": "За 7 дней, из них {{count}} за сутки",
       "limited": "Ограничены",
-      "disabledHint": "Отключено: {{count}}",
+      "disabledHint": "Остановлено: {{count}}",
       "neverConnected": "Не подключались",
       "neverConnectedHint": "{{percent}} от платных"
     },
     "switchOff": {
-      "title": "Выключение",
+      "title": "Остановлена",
       "pause": "Пауза",
       "until": "до {{date}}",
       "untilLifted": "до снятия",

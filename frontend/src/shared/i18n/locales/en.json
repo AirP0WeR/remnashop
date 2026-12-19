@@ -890,7 +890,7 @@
       "ReferralSettingsChangedEvent": "Referral settings changed",
       "SubscriptionEditedEvent": "Subscription edited by admin",
       "SubscriptionGrantedEvent": "Subscription granted",
-      "SubscriptionSwitchOffEvent": "Subscription switched off",
+      "SubscriptionSwitchOffEvent": "Subscription stopped",
       "SubscriptionExpiringEvent": "Subscription expiring",
       "SubscriptionExpiredEvent": "Subscription expired",
       "SubscriptionGraceStartedEvent": "Grace period started",
@@ -1126,7 +1126,7 @@
       },
       "SubscriptionEditedEvent": {
         "update": "Subscription edited by admin",
-        "enable": "Subscription enabled",
+        "enable": "Subscription resumed",
         "disable": "Subscription disabled",
         "delete": "Subscription deleted",
         "reissue": "Subscription link reissued",
@@ -1140,9 +1140,9 @@
         "refund_rollback": "Subscription rolled back after refund"
       },
       "SubscriptionSwitchOffEvent": {
-        "add": "Subscription switched off",
-        "update": "Subscription switch-off changed",
-        "lift": "Subscription switch-off lifted"
+        "add": "Subscription stopped",
+        "update": "Subscription stop changed",
+        "lift": "Subscription stop lifted"
       },
       "TranslationChangedEvent": {
         "update": "Translations changed",
@@ -2681,7 +2681,7 @@
     "SUBSCRIPTIONS_DELETE_ALL": "Delete all subscriptions of a user",
     "SUBSCRIPTIONS_GRANT": "Grant subscriptions",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Change subscription plans",
-    "SUBSCRIPTIONS_STATUS_MANAGE": "Force-enable and disable subscriptions",
+    "SUBSCRIPTIONS_STATUS_MANAGE": "Force-resume and disable subscriptions",
     "SUBSCRIPTIONS_HOLD_PLACE": "Pause subscriptions",
     "SUBSCRIPTIONS_HOLD_LIFT": "Lift subscription pauses",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Reset subscription traffic",
@@ -4380,7 +4380,7 @@
       "ACTIVE": "Active",
       "LIMITED": "Limited",
       "EXPIRED": "Expired",
-      "DISABLED": "Disabled",
+      "DISABLED": "Stopped",
       "DELETED": "Deleted",
       "PAUSED": "Paused"
     },
@@ -4521,8 +4521,8 @@
       "error": "Failed to delete the device."
     },
     "actions": {
-      "enable": "Enable",
-      "enabled": "Subscription enabled.",
+      "resume": "Resume",
+      "resumed": "Subscription resumed.",
       "resetTraffic": "Reset traffic",
       "trafficReset": "Traffic reset.",
       "reissue": "Reissue link",
@@ -4532,11 +4532,10 @@
       "error": "Failed to apply the action.",
       "hold": "Pause",
       "changeHold": "Change pause",
-      "lift": "Resume",
       "held": "Subscription paused.",
-      "lifted": "Subscription resumed.",
-      "enableConfirmReasons": "Removes every reason it is switched off ({{reasons}}) and enables the subscription.",
-      "enableConfirm": "Removes every reason it is switched off and enables the subscription."
+      "liftedStillOff": "Pause lifted. The subscription stays stopped: {{reasons}}.",
+      "resumeConfirmReasons": "Removes every reason it is stopped ({{reasons}}) and resumes the subscription.",
+      "resumeConfirm": "Removes every reason it is stopped and resumes the subscription."
     },
     "hold": {
       "title": "Pause the subscription",
@@ -4645,12 +4644,12 @@
       "expiring": "Expiring soon",
       "expiringHint": "Within 7 days, {{count}} in 24 hours",
       "limited": "Limited",
-      "disabledHint": "Disabled: {{count}}",
+      "disabledHint": "Stopped: {{count}}",
       "neverConnected": "Never connected",
       "neverConnectedHint": "{{percent}} of paid"
     },
     "switchOff": {
-      "title": "Switched off",
+      "title": "Stopped",
       "pause": "Pause",
       "until": "until {{date}}",
       "untilLifted": "until lifted",
