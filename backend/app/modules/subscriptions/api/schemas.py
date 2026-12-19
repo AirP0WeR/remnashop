@@ -18,6 +18,7 @@ from app.core.enums import (
     PlanType,
     SubscriptionStatus,
 )
+from app.core.error_codes import ErrorCode
 from app.core.security.connect_signature import sign_subscription_url
 from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
 from app.modules.subscriptions.dto import (
@@ -27,7 +28,7 @@ from app.modules.subscriptions.dto import (
     PlanSnapshot,
     SubscriptionDto,
 )
-from app.modules.subscriptions.events import PanelSyncDirection
+from app.modules.subscriptions.events import PanelSyncDirection, SubscriptionBulkAction
 from app.modules.subscriptions.plan_snapshot_response import PlanSnapshotResponse
 
 
@@ -445,13 +446,13 @@ class SubscriptionBulkExtendRequest(SubscriptionBulkRequest):
 
 class SubscriptionBulkJobFailureResponse(ResponseModel):
     id: int
-    code: str
+    code: ErrorCode
 
 
 class SubscriptionBulkJobResponse(ResponseModel):
     job_id: Optional[str]
     scope: str
-    action: str
+    action: SubscriptionBulkAction
     status: BulkJobStatus
     total: int
     done: int

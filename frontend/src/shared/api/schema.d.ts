@@ -5994,6 +5994,11 @@ export interface components {
             endpoint: string;
             keys: components["schemas"]["PushSubscriptionKeysRequest"];
         };
+        /**
+         * SubscriptionBulkAction
+         * @enum {string}
+         */
+        SubscriptionBulkAction: "delete" | "extend";
         /** SubscriptionBulkExtendRequest */
         SubscriptionBulkExtendRequest: {
             /** Days */
@@ -6017,15 +6022,13 @@ export interface components {
         };
         /** SubscriptionBulkJobFailureResponse */
         SubscriptionBulkJobFailureResponse: {
-            /** Code */
-            code: string;
+            code: components["schemas"]["ErrorCode"];
             /** Id */
             id: number;
         };
         /** SubscriptionBulkJobResponse */
         SubscriptionBulkJobResponse: {
-            /** Action */
-            action: string;
+            action: components["schemas"]["SubscriptionBulkAction"];
             /** Done */
             done: number;
             /** Failed */

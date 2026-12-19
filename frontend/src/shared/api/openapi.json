@@ -19579,6 +19579,14 @@
         "title": "SubscribePushRequest",
         "type": "object"
       },
+      "SubscriptionBulkAction": {
+        "enum": [
+          "delete",
+          "extend"
+        ],
+        "title": "SubscriptionBulkAction",
+        "type": "string"
+      },
       "SubscriptionBulkExtendRequest": {
         "properties": {
           "days": {
@@ -19667,8 +19675,7 @@
       "SubscriptionBulkJobFailureResponse": {
         "properties": {
           "code": {
-            "title": "Code",
-            "type": "string"
+            "$ref": "#/components/schemas/ErrorCode"
           },
           "id": {
             "title": "Id",
@@ -19685,8 +19692,7 @@
       "SubscriptionBulkJobResponse": {
         "properties": {
           "action": {
-            "title": "Action",
-            "type": "string"
+            "$ref": "#/components/schemas/SubscriptionBulkAction"
           },
           "done": {
             "title": "Done",

@@ -38,7 +38,7 @@ class _PanelExtendOutcomeUnknownError(Exception):
 
 
 def _skipped(code: ErrorCode) -> BulkOutcomeResult:
-    return BulkOutcomeResult(outcome=BulkOutcome.SKIPPED, code=code.value)
+    return BulkOutcomeResult(outcome=BulkOutcome.SKIPPED, code=code)
 
 
 async def _lock_manageable(

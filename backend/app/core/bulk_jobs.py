@@ -98,7 +98,7 @@ class BulkOutcome(UpperStrEnum):
 
 class BulkJobFailureDto(BaseModel):
     id: int
-    code: str
+    code: ErrorCode
 
 
 class BulkJobDto(BaseModel):
@@ -118,7 +118,7 @@ class BulkJobDto(BaseModel):
 @dataclass(frozen=True, kw_only=True)
 class BulkOutcomeResult:
     outcome: BulkOutcome
-    code: Optional[str] = None
+    code: Optional[ErrorCode] = None
 
 
 ItemHandler = Callable[[SyntheticActor, int, dict[str, object]], Awaitable[BulkOutcomeResult]]
@@ -151,8 +151,8 @@ def classify_bulk_error(error: Exception) -> BulkOutcomeResult:
     if isinstance(error, RemnawavePanelUnavailableError) or not isinstance(error, AppError):
         raise error
     if isinstance(error, (NotFoundError, ConflictError, ValidationError, PermissionDeniedError)):
-        return BulkOutcomeResult(outcome=BulkOutcome.SKIPPED, code=error.code.value)
-    return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=error.code.value)
+        return BulkOutcomeResult(outcome=BulkOutcome.SKIPPED, code=error.code)
+    return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=error.code)
 
 
 def dry_run_job(scope: str, action: str, total: int) -> BulkJobDto:
@@ -276,7 +276,7 @@ async def _handle_one(
         return classify_bulk_error(error)
     except Exception:
         logger.exception(f"Bulk item '{item_id}' failed")
-        return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR.value)
+        return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR)
 
 
 async def _process(
@@ -356,7 +356,9 @@ async def run_bulk_lane(
         for item_id, result in results.items():
             counts[result.outcome] += 1
             if result.outcome is not BulkOutcome.DONE:
-                failure = BulkJobFailureDto(id=item_id, code=result.code or result.outcome.value)
+                failure = BulkJobFailureDto(
+                    id=item_id, code=result.code or ErrorCode.INTERNAL_ERROR
+                )
                 pipe.rpush(_failures_key(job_id), failure.model_dump_json())
         pipe.ltrim(_failures_key(job_id), 0, _FAILURES_KEPT - 1)
         pipe.expire(_failures_key(job_id), TTL_7D)

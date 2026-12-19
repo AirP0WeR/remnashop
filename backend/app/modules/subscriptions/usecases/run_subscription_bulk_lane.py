@@ -152,14 +152,14 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunBulkLaneDto, None]):
                 results[subscription_id] = await self._extend_one(actor, subscription_id, params)
             except RemnawavePanelUnavailableError as error:
                 results[subscription_id] = BulkOutcomeResult(
-                    outcome=BulkOutcome.FAILED, code=error.code.value
+                    outcome=BulkOutcome.FAILED, code=error.code
                 )
             except AppError as error:
                 results[subscription_id] = classify_bulk_error(error)
             except Exception:
                 logger.exception(f"Bulk extend of subscription '{subscription_id}' failed")
                 results[subscription_id] = BulkOutcomeResult(
-                    outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR.value
+                    outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR
                 )
         return results
 
