@@ -77,9 +77,14 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                 return_days=data.return_days,
                 actor_id=actor_user_id(actor),
             )
+            # new terms of a pause already in place stay even if the panel call below
+            # fails, so they are recorded with the write
+            if subscription.admin_hold is not None:
+                await self._publish(actor, owner, subscription, data)
             if subscription.status is SubscriptionStatus.DISABLED:
                 # already off in the panel, for this hold or another reason
-                await self._publish(actor, owner, subscription, data)
+                if subscription.admin_hold is None:
+                    await self._publish(actor, owner, subscription, data)
                 logger.info(f"{actor.log} Placed hold on subscription '{subscription.id}'")
                 return updated
 
@@ -98,8 +103,9 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
             updated = await self._lifecycle_service.sync_status(
                 subscription.id, SubscriptionStatus(disabled.status)
             )
-            # only now: the customer hears of a pause the panel has put in place
-            await self._publish(actor, owner, subscription, data)
+            if subscription.admin_hold is None:
+                # only now: the customer hears of a pause the panel has put in place
+                await self._publish(actor, owner, subscription, data)
 
         logger.info(f"{actor.log} Placed hold on subscription '{subscription.id}'")
         return updated

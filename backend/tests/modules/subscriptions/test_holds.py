@@ -1685,3 +1685,34 @@ async def test_lift_keeps_the_expiry_reason_when_the_pause_changed_meanwhile(
         SwitchOffSource.EXPIRY,
     }
     assert result.status is SubscriptionStatus.DISABLED
+
+
+async def test_new_terms_of_a_pause_are_recorded_when_the_panel_call_fails(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_150)
+    await holds.place(OWNER, _hold(target.id))
+    # an echo of a switch-on still in flight left the row live
+    await session.execute(
+        update(Subscription)
+        .where(Subscription.id == target.id)
+        .values(status=SubscriptionStatus.ACTIVE)
+    )
+
+    async def broken(*args: Any) -> Any:
+        raise RuntimeError("panel down")
+
+    monkeypatch.setattr(remnawave_sdk.users, "disable_user", broken)
+
+    with pytest.raises(RuntimeError):
+        await holds.place(OWNER, _hold(target.id, until=timedelta(days=2)))
+
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.admin_hold is not None and after.admin_hold.until is not None
+    assert [e["action"] for e in await _hold_events(session, target.id)] == ["add", "update"]
