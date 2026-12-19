@@ -722,7 +722,7 @@ recurring-terms-text =
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
 ntf-customer-subscription-switch-off = { $action ->
         [lift] { $expired ->
-            [yes] Your subscription is on again, but its term has ended: renew it to connect.
+            [yes] Your subscription is on again, but its term has ended: renew it to get access back.
            *[no] Your subscription is on again and works.
         }
        *[other] Your subscription is disabled{ $has_until ->
