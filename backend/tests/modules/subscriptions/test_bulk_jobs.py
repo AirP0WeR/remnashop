@@ -17,7 +17,11 @@ from app.core.db.models import EventOutboxEntry, User
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import PermissionDeniedError, ValidationError
+from app.core.exceptions import (
+    PermissionDeniedError,
+    RemnawavePanelUnavailableError,
+    ValidationError,
+)
 from app.core.outbox_event_publisher import OutboxEventPublisher
 from app.core.utils.time import datetime_now, truncate_to_ms
 from app.modules.settings import SettingsRepository
@@ -28,6 +32,7 @@ from app.modules.subscriptions.dto import (
     StartSubscriptionBulkJobDto,
     SubscriptionBulkFilterDto,
     SubscriptionDto,
+    UpdateSubscriptionDto,
 )
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
@@ -294,6 +299,67 @@ async def test_bulk_extend_adds_days_with_one_panel_call(env: _Env) -> None:
     assert [(e.payload["action"], e.payload["changed_fields"]) for e in edits] == [
         ("extend", ["expire_at"])
     ] * 3
+
+
+async def test_a_failing_extend_batch_after_the_panel_adds_the_days_once(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await env.actor(Role.OWNER)
+    targets = [await env.subscription(97_101 + i, _future()) for i in range(2)]
+    real_update = env.subscriptions.update
+    failed: list[bool] = []
+
+    async def failing_once(data: UpdateSubscriptionDto) -> SubscriptionDto:
+        # the panel already took the bulk extend; the database write fails
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("database hiccup")
+        return await real_update(data)
+
+    monkeypatch.setattr(env.subscriptions, "update", failing_once)
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets], days=5)
+    )
+    await env.drain()
+
+    assert (await env.job(started.job_id)).done == 2
+    assert env.calls[_BULK_EXTEND] == 1
+    # the fallback pushes each row's absolute expiry once
+    assert env.calls["PATCH /api/users"] == 2
+    for target in targets:
+        stored = await env.subscriptions.get_by_id(target.id)
+        assert stored.expire_at == target.expire_at + timedelta(days=5)
+        assert env.panel_expire_at(target.remnawave_user_id) == stored.expire_at
+
+
+async def test_an_unanswered_bulk_extend_is_not_retried(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bulk_jobs, "_PANEL_RETRY_DELAY_S", 0.0)
+    owner = await env.actor(Role.OWNER)
+    targets = [await env.subscription(97_111 + i, _future()) for i in range(2)]
+    real_bulk_extend = env.sdk.users_bulk_actions.bulk_extend_expiration_date
+
+    async def applied_then_timed_out(body: Any) -> None:
+        await real_bulk_extend(body)
+        raise RemnawavePanelUnavailableError("read timeout")
+
+    monkeypatch.setattr(
+        env.sdk.users_bulk_actions, "bulk_extend_expiration_date", applied_then_timed_out
+    )
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets], days=5)
+    )
+    await env.drain()
+
+    assert (await env.job(started.job_id)).done == 2
+    assert env.calls[_BULK_EXTEND] == 1
+    for target in targets:
+        stored = await env.subscriptions.get_by_id(target.id)
+        assert stored.expire_at == target.expire_at + timedelta(days=5)
+        assert env.panel_expire_at(target.remnawave_user_id) == stored.expire_at
 
 
 async def test_bulk_extend_routes_grace_rows_through_the_single_usecase(
