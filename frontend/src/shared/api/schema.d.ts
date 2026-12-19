@@ -6039,8 +6039,6 @@ export interface components {
             finished_at: string | null;
             /** Job Id */
             job_id: string | null;
-            /** Scope */
-            scope: string;
             /** Skipped */
             skipped: number;
             /** Started At */
@@ -7194,8 +7192,6 @@ export interface components {
             finished_at: string | null;
             /** Job Id */
             job_id: string | null;
-            /** Scope */
-            scope: string;
             /** Skipped */
             skipped: number;
             /** Started At */

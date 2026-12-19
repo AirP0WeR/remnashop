@@ -1,10 +1,10 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.bulk_jobs import BulkJobStatus
-from app.core.constants import LOGIN_PATTERN, MAX_MARKUP_PERCENT, SEARCH_MAX_LENGTH
+from app.core.constants import INT32_MAX, LOGIN_PATTERN, MAX_MARKUP_PERCENT, SEARCH_MAX_LENGTH
 from app.core.dto import ResponseModel
 from app.core.enums import Locale, RegistrationSource
 from app.core.error_codes import ErrorCode
@@ -217,7 +217,9 @@ class UserBulkFilterRequest(BaseModel):
 
 
 class UserBulkRequest(BaseModel):
-    ids: Optional[list[int]] = Field(default=None, min_length=1, max_length=500)
+    ids: Optional[list[Annotated[int, Field(ge=1, le=INT32_MAX)]]] = Field(
+        default=None, min_length=1, max_length=500
+    )
     filter: Optional[UserBulkFilterRequest] = None
     dry_run: bool = False
 
@@ -236,7 +238,6 @@ class UserBulkJobFailureResponse(ResponseModel):
 
 class UserBulkJobResponse(ResponseModel):
     job_id: Optional[str]
-    scope: str
     action: UserBulkAction
     status: BulkJobStatus
     total: int

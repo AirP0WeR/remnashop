@@ -19614,6 +19614,8 @@
             "anyOf": [
               {
                 "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
                   "type": "integer"
                 },
                 "maxItems": 500,
@@ -19660,6 +19662,8 @@
           "user_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -19732,10 +19736,6 @@
             ],
             "title": "Job Id"
           },
-          "scope": {
-            "title": "Scope",
-            "type": "string"
-          },
           "skipped": {
             "title": "Skipped",
             "type": "integer"
@@ -19762,7 +19762,6 @@
         },
         "required": [
           "job_id",
-          "scope",
           "action",
           "status",
           "total",
@@ -19797,6 +19796,8 @@
             "anyOf": [
               {
                 "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
                   "type": "integer"
                 },
                 "maxItems": 500,
@@ -24545,10 +24546,6 @@
             ],
             "title": "Job Id"
           },
-          "scope": {
-            "title": "Scope",
-            "type": "string"
-          },
           "skipped": {
             "title": "Skipped",
             "type": "integer"
@@ -24575,7 +24572,6 @@
         },
         "required": [
           "job_id",
-          "scope",
           "action",
           "status",
           "total",
@@ -24610,6 +24606,8 @@
             "anyOf": [
               {
                 "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
                   "type": "integer"
                 },
                 "maxItems": 500,

@@ -122,3 +122,16 @@ async def test_duplicate_ids_are_422(
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("user_id", [0, 2_147_483_648])
+async def test_out_of_range_ids_are_422(
+    client: httpx.AsyncClient, session: AsyncSession, uow: UnitOfWork, user_id: int
+) -> None:
+    headers = await _token(session, uow, ["*"])
+
+    response = await client.post(
+        f"{API_V1}/users/bulk/block", headers=headers, json={"ids": [user_id]}
+    )
+
+    assert response.status_code == 422

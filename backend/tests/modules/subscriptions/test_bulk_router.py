@@ -124,3 +124,23 @@ async def test_token_without_single_permission_gets_403(
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"ids": [0]},
+        {"ids": [2_147_483_648]},
+        {"filter": {"status": "ACTIVE", "user_id": 2_147_483_648}},
+    ],
+)
+async def test_out_of_range_ids_are_422(
+    client: httpx.AsyncClient, session: AsyncSession, uow: UnitOfWork, payload: dict[str, object]
+) -> None:
+    headers = await _token(session, uow, ["*"])
+
+    response = await client.post(
+        f"{API_V1}/subscriptions/bulk/delete", headers=headers, json=payload
+    )
+
+    assert response.status_code == 422
