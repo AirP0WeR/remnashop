@@ -37,18 +37,18 @@ export function useSubscriptionActions(
     }
   };
 
-  const reasonList = (target: SubscriptionListItem) =>
-    target.switch_offs
-      .map((off) => t(off.source === "ADMIN" ? "subscriptions.switchOff.pause" : `subscriptions.switchOff.${off.source}`))
-      .join(", ")
-      .toLocaleLowerCase(i18n.language);
+  // "on expiry and by the blacklist": what stops it besides the pause
+  const stopsBesidesPause = (target: SubscriptionListItem) =>
+    new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
+      target.switch_offs.flatMap((off) => (off.source === "ADMIN" ? [] : [t(`subscriptions.actions.stopBy.${off.source}`)])),
+    );
 
   const liftPause = async () => {
     try {
       const updated = await liftSubscriptionHold(subscription.id);
       apply(updated);
       if (updated.switch_offs.length > 0) {
-        toast.success(t("subscriptions.actions.liftedStillOff", { reasons: reasonList(updated) }));
+        toast.success(t("subscriptions.actions.liftedStillOff", { reasons: stopsBesidesPause(updated) }));
       } else {
         toast.success(t("subscriptions.actions.resumed"));
       }
@@ -122,11 +122,20 @@ export function useSubscriptionActions(
   const resumeConfirm = isConfirmingResume ? (
     <ConfirmDialog
       title={t("subscriptions.actions.resumeConfirmTitle")}
-      message={
-        subscription.switch_offs.length > 0
-          ? t("subscriptions.actions.resumeConfirmReasons", { reasons: reasonList(subscription) })
-          : t("subscriptions.actions.resumeConfirm")
-      }
+      message={[
+        subscription.switch_offs.length === 0
+          ? t("subscriptions.actions.resumeConfirm")
+          : t(
+              subscription.switch_offs.some((off) => off.source === "ADMIN")
+                ? "subscriptions.actions.resumeConfirmWithPause"
+                : "subscriptions.actions.resumeConfirmReasons",
+              { reasons: stopsBesidesPause(subscription) },
+            ),
+        // the panel turns it on with its expiry still past: expired, or the grace config
+        new Date(subscription.expire_at) <= new Date() && t("subscriptions.actions.resumeExpired"),
+      ]
+        .filter(Boolean)
+        .join(" ")}
       confirmLabel={t("subscriptions.actions.resume")}
       cancelLabel={t("common.cancel")}
       onConfirm={() => {

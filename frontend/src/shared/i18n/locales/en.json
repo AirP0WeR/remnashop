@@ -4534,10 +4534,18 @@
       "changeHold": "Change pause",
       "held": "Subscription paused.",
       "holdChanged": "Pause updated.",
-      "liftedStillOff": "Pause lifted, but the subscription is still stopped: {{reasons}}.",
+      "liftedStillOff": "Pause lifted, but the subscription is still stopped {{reasons}}.",
       "resumeConfirmTitle": "Resume the subscription?",
-      "resumeConfirmReasons": "Every reason it is stopped will be removed: {{reasons}}.",
-      "resumeConfirm": "Every reason it is stopped will be removed."
+      "resumeConfirmReasons": "The stop {{reasons}} is lifted.",
+      "resumeConfirm": "The subscription will work again.",
+      "resumeConfirmWithPause": "Along with the pause, the stop {{reasons}} is lifted.",
+      "resumeExpired": "Its term has expired: it fully works again only after a renewal.",
+      "stopBy": {
+        "EXPIRY": "on expiry",
+        "BLACKLIST": "by the blacklist",
+        "CHANNEL": "for leaving the channel",
+        "PANEL": "in the panel"
+      }
     },
     "hold": {
       "title": "Pause the subscription",

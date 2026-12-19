@@ -4660,10 +4660,18 @@
       "changeHold": "Изменить паузу",
       "held": "Подписка поставлена на паузу.",
       "holdChanged": "Пауза изменена.",
-      "liftedStillOff": "Пауза снята, но подписку ещё держит: {{reasons}}.",
+      "liftedStillOff": "Пауза снята, но подписка ещё остановлена {{reasons}}.",
       "resumeConfirmTitle": "Возобновить подписку?",
-      "resumeConfirmReasons": "Снимутся все причины остановки: {{reasons}}.",
-      "resumeConfirm": "Снимутся все причины остановки."
+      "resumeConfirmReasons": "Снимется остановка {{reasons}}.",
+      "resumeConfirm": "Подписка снова заработает.",
+      "resumeConfirmWithPause": "Вместе с паузой снимется остановка {{reasons}}.",
+      "resumeExpired": "Срок подписки истёк: полностью она заработает только после продления.",
+      "stopBy": {
+        "EXPIRY": "по истечении срока",
+        "BLACKLIST": "по чёрному списку",
+        "CHANNEL": "за выход из канала",
+        "PANEL": "в панели"
+      }
     },
     "hold": {
       "title": "Поставить на паузу",
