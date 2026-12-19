@@ -1260,8 +1260,8 @@ wheels = [
 
 [[package]]
 name = "remnapy"
-version = "3.4.8"
-source = { url = "https://github.com/remnashop/remnapy/releases/download/v3.4.8/remnapy-3.4.8-py3-none-any.whl" }
+version = "3.4.11"
+source = { url = "https://github.com/remnashop/remnapy/releases/download/v3.4.11/remnapy-3.4.11-py3-none-any.whl" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
@@ -1271,7 +1271,7 @@ dependencies = [
     { name = "rapid-api-client" },
 ]
 wheels = [
-    { url = "https://github.com/remnashop/remnapy/releases/download/v3.4.8/remnapy-3.4.8-py3-none-any.whl", hash = "sha256:727c0bfd43ca07a58ab33c97709b95e9a502c25a999b7d50475e41823de9481d" },
+    { url = "https://github.com/remnashop/remnapy/releases/download/v3.4.11/remnapy-3.4.11-py3-none-any.whl", hash = "sha256:6798f2731f04d72e399028063ade2df68f3350c41dc8471d73c3bb2fe306d3c2" },
 ]
 
 [package.metadata]
@@ -1377,7 +1377,7 @@ requires-dist = [
     { name = "pywebpush", specifier = ">=2.3.0" },
     { name = "qrcode", extras = ["pil"], specifier = ">=8.2" },
     { name = "redis", specifier = "~=7.0.0" },
-    { name = "remnapy", url = "https://github.com/remnashop/remnapy/releases/download/v3.4.8/remnapy-3.4.8-py3-none-any.whl" },
+    { name = "remnapy", url = "https://github.com/remnashop/remnapy/releases/download/v3.4.11/remnapy-3.4.11-py3-none-any.whl" },
     { name = "resvg-py", specifier = ">=0.5.0" },
     { name = "segno", marker = "extra == 'telegram'", specifier = "~=1.6" },
     { name = "sqlalchemy", specifier = ">=2.0.0" },
