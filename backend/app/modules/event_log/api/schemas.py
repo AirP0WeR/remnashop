@@ -15,6 +15,7 @@ class EventLogEntryResponse(ResponseModel):
     actor_name: Optional[str]
     ip_address: Optional[str]
     payload: dict[str, Any]
+    bulk_job_id: Optional[str]
 
 
 class EventLogPageResponse(ResponseModel):

@@ -218,7 +218,38 @@ async def test_publish_kicks_the_worker_only_once_the_transaction_commits(sessio
         assert dispatch.messages == []
 
     row = (await session.scalars(select(EventOutboxEntry))).one()
-    assert dispatch.messages == [{"outbox_id": row.id}]
+    assert dispatch.messages == [{"outbox_ids": [row.id]}]
+
+
+async def test_one_dispatch_per_transaction(session) -> None:
+    uow = UnitOfWork(session)
+    dispatch = RecordingDispatch()
+    publisher = OutboxEventPublisher(uow, dispatch)
+
+    async with uow:
+        for _ in range(3):
+            await publisher.publish(LoginSucceededEvent(user=OWNER))
+
+    ids = (await session.scalars(select(EventOutboxEntry.id).order_by(EventOutboxEntry.id))).all()
+    assert dispatch.messages == [{"outbox_ids": list(ids)}]
+
+
+async def test_rolled_back_transaction_dispatches_nothing(session) -> None:
+    uow = UnitOfWork(session)
+    dispatch = RecordingDispatch()
+    publisher = OutboxEventPublisher(uow, dispatch)
+
+    with pytest.raises(RuntimeError):
+        async with uow:
+            await publisher.publish(LoginFailedEvent(login="someone"))
+            raise RuntimeError("abort")
+    assert dispatch.messages == []
+
+    # the next transaction carries only its own entries; no actor, the rollback took the owner row
+    async with uow:
+        await publisher.publish(LoginFailedEvent(login="someone"))
+    row = (await session.scalars(select(EventOutboxEntry))).one()
+    assert dispatch.messages == [{"outbox_ids": [row.id]}]
 
 
 async def test_publish_never_kicks_for_a_rolled_back_transaction(session) -> None:
@@ -228,7 +259,7 @@ async def test_publish_never_kicks_for_a_rolled_back_transaction(session) -> Non
 
     with pytest.raises(RuntimeError):
         async with uow:
-            await publisher.publish(LoginSucceededEvent(user=OWNER))
+            await publisher.publish(LoginFailedEvent(login="someone"))
             raise RuntimeError("abort")
 
     assert dispatch.messages == []

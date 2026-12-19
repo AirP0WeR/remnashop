@@ -28,6 +28,7 @@ class EventLogEntryDto(BaseDto):
 
     outbox_id: Optional[int] = None
     target_id: Optional[int] = None
+    bulk_job_id: Optional[str] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,6 +42,7 @@ class ListEventLogDto:
     category: Optional[EventCategory] = None
     actor_id: Optional[int] = None
     target_id: Optional[int] = None
+    bulk_job_id: Optional[str] = None
     event_type: Optional[str] = None
     search: Optional[str] = None
     occurred_from: Optional[datetime] = None

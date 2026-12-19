@@ -57,6 +57,9 @@ class UnitOfWork:
         else:
             await callback()
 
+    def is_after_commit_pending(self, callback: AfterCommit) -> bool:
+        return callback in self._after_commit
+
     async def commit(self) -> None:
         try:
             await self.session.commit()

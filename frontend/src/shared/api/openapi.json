@@ -8501,6 +8501,17 @@
             ],
             "title": "Actor Name"
           },
+          "bulk_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bulk Job Id"
+          },
           "category": {
             "$ref": "#/components/schemas/EventCategory"
           },
@@ -8543,7 +8554,8 @@
           "actor_login",
           "actor_name",
           "ip_address",
-          "payload"
+          "payload",
+          "bulk_job_id"
         ],
         "title": "EventLogEntryResponse",
         "type": "object"

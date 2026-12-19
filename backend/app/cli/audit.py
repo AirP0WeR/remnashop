@@ -9,7 +9,7 @@ from app.modules.auth import RescueCliAction, RescueCliUsedEvent
 
 class _SweepDelivers:
     # no broker here: the worker's outbox sweep picks the row up within a minute
-    async def kiq(self, *, outbox_id: int) -> None:
+    async def kiq(self, *, outbox_ids: list[int]) -> None:
         return None
 
 

@@ -2587,6 +2587,8 @@ export interface components {
             actor_login: string | null;
             /** Actor Name */
             actor_name: string | null;
+            /** Bulk Job Id */
+            bulk_job_id: string | null;
             category: components["schemas"]["EventCategory"];
             /** Event Type */
             event_type: string;

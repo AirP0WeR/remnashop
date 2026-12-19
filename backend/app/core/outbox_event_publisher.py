@@ -1,9 +1,9 @@
 import contextlib
 import dataclasses
-from functools import partial
 from typing import Any, Optional
 
 from app.core.actor import Actor, actor_user_id
+from app.core.bulk_jobs import BULK_JOB_ID
 from app.core.db.models import EventOutboxEntry
 from app.core.db.uow import UnitOfWork
 from app.core.events import EVENT_ROW_FIELDS, ActorEvent, ActorSnapshot, BaseEvent, UserEvent
@@ -51,6 +51,8 @@ class OutboxEventPublisher:
     def __init__(self, uow: UnitOfWork, dispatch: OutboxEntryDispatch) -> None:
         self._uow = uow
         self._dispatch = dispatch
+        # entries of the open transaction, kicked as one task once it commits
+        self._outbox_ids: list[int] = []
 
     async def publish(self, event: BaseEvent) -> None:
         actor_id, actor_login, actor_name, actor_email = _actor_fields(event)
@@ -64,13 +66,21 @@ class OutboxEventPublisher:
             actor_email=actor_email,
             ip_address=_ip_address(event),
             payload=_build_payload(event),
+            bulk_job_id=BULK_JOB_ID.get(),
         )
         self._uow.session.add(entry)
         await self._uow.session.flush()  # assigns entry.id inside the caller's transaction
-        await self._uow.after_commit(partial(self._kick, entry.id))
+        # no kick pending: this is a new transaction, and a rolled-back one's ids go
+        first_in_transaction = not self._uow.is_after_commit_pending(self._kick)
+        if first_in_transaction:
+            self._outbox_ids = []
+        self._outbox_ids.append(entry.id)
+        if first_in_transaction:
+            await self._uow.after_commit(self._kick)
 
-    async def _kick(self, outbox_id: int) -> None:
+    async def _kick(self) -> None:
+        outbox_ids, self._outbox_ids = self._outbox_ids, []
         # Fast path only: sweep_outbox_task picks up any row this misses, so a
         # broker hiccup must not fail a request whose transaction already committed.
         with contextlib.suppress(Exception):
-            await self._dispatch.kiq(outbox_id=outbox_id)
+            await self._dispatch.kiq(outbox_ids=outbox_ids)
