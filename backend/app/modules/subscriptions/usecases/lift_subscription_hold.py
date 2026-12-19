@@ -6,6 +6,8 @@ from loguru import logger
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
@@ -89,6 +91,12 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
             expected=hold,
             on_lifted=record,
         )
+        if lifted.status is SubscriptionStatus.DELETED and not data.by_timer:
+            # a plan change meanwhile carried the pause onto a new row, where it still holds
+            raise ValidationError(
+                f"Subscription '{subscription.id}' was deleted",
+                code=ErrorCode.SUBSCRIPTION_DELETED,
+            )
         if published:
             logger.info(f"{actor.log} Lifted hold of subscription '{subscription.id}'")
         return lifted

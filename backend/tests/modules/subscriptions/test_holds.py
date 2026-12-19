@@ -904,8 +904,11 @@ async def test_lift_switches_back_off_a_row_that_replaced_it_with_the_hold(
 
     monkeypatch.setattr(remnawave_sdk.users, "enable_user", changed_meanwhile)
 
-    await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+    with pytest.raises(ValidationError) as refused:
+        await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
 
+    # the admin learns the pause still holds, on the new row
+    assert refused.value.code is ErrorCode.SUBSCRIPTION_DELETED
     assert remnawave_store[7_137]["status"] == "DISABLED"
     [successor] = successors
     assert (await subscription_repository.get_by_id(successor.id)).admin_hold is not None
