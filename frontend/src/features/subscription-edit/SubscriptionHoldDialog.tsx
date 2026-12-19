@@ -67,7 +67,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
   const [custom, setCustom] = useState(hold?.until ? toLocalInput(hold.until) : "");
   const [reason, setReason] = useState<HoldReason>(hold?.reason ?? "TORRENT");
   const [comment, setComment] = useState(hold?.comment ?? "");
-  const [notify, setNotify] = useState(hold?.notify_customer ?? true);
+  const [notify, setNotify] = useState(hold?.notify_customer ?? false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const canSeeReports = permissions.includes("EVENT_LOG_VIEW");
