@@ -7,7 +7,6 @@ import { listEventLog } from "@entities/event-log/api";
 import { HOLD_REASONS, holdSubscription, type HoldReason, type SubscriptionListItem } from "@entities/subscriptions/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
-import { formatDateTime } from "@shared/lib/relative-time";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
@@ -59,7 +58,7 @@ export function SubscriptionHoldDialog({ onClose, ...props }: SubscriptionHoldDi
 }
 
 function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHoldDialogProps, "onClose">) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const close = useModalClose();
   const permissions = usePermissions();
   const hold = subscription.switch_offs.find((off) => off.source === "ADMIN");
@@ -88,19 +87,6 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
     if (preset === "custom") return custom ? new Date(custom).toISOString() : undefined;
     return new Date(Date.now() + PRESET_MINUTES[preset] * MINUTE_MS).toISOString();
   };
-
-  const untilPreview = until();
-  const reasonLabel = t(`subscriptions.hold.reasons.${reason}`);
-  const summaryTitle =
-    preset === "custom"
-      ? untilPreview
-        ? t("subscriptions.hold.for.custom", { date: formatDateTime(untilPreview, i18n.language) })
-        : t("subscriptions.hold.pickDate")
-      : t(`subscriptions.hold.for.${preset}`);
-  const summaryLine =
-    preset === "custom" || !untilPreview
-      ? reasonLabel
-      : `${t("subscriptions.hold.endsAt", { date: formatDateTime(untilPreview, i18n.language) })} · ${reasonLabel}`;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -131,13 +117,6 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
         <div className={GLASS_DIALOG_PAD_CLASS}>
           <AnimatedHeight>
             <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-0.5 rounded-xl border border-violet-400/20 bg-violet-400/[0.06] p-3.5">
-                <span className="flex items-center gap-2 text-xl font-semibold">
-                  <Pause className="size-4 shrink-0 text-violet-300" />
-                  {summaryTitle}
-                </span>
-                <span className="text-sm text-muted-foreground">{summaryLine}</span>
-              </div>
               <div className={GLASS_DIALOG_CARD_CLASS}>
                 <SegmentedPills
                   stretch

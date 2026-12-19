@@ -4561,16 +4561,7 @@
         "forever": "∞",
         "custom": "Date"
       },
-      "for": {
-        "m30": "For 30 minutes",
-        "h1": "For 1 hour",
-        "h24": "For 24 hours",
-        "d7": "For 7 days",
-        "forever": "No end date",
-        "custom": "Until {{date}}"
-      },
       "pickDate": "Pick a date",
-      "endsAt": "Until {{date}}",
       "notify": "Notify the customer",
       "commentInNotice": "The comment goes into the notice"
     },
