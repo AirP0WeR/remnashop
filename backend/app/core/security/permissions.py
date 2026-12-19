@@ -267,6 +267,11 @@ class Permission(UpperStrEnum):
     USERS_BOT_MENU_RESET = auto()
     USERS_TRIAL_MANAGE = auto()
     USERS_UNBLOCK = auto()
+    USERS_BULK_DELETE = auto()
+    USERS_BULK_BLOCK = auto()
+    USERS_BULK_UNBLOCK = auto()
+    SUBSCRIPTIONS_BULK_DELETE = auto()
+    SUBSCRIPTIONS_BULK_EXTEND = auto()
     USERS_UNBLOCK_BLACKLIST_MATCHES = auto()
     USERS_MERGE_PREVIEW = auto()
     USERS_MERGE = auto()
@@ -558,6 +563,11 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.USERS_BOT_MENU_RESET: PermissionMeta(resource="users", kind="write"),
     Permission.USERS_TRIAL_MANAGE: PermissionMeta(resource="users", kind="write"),
     Permission.USERS_UNBLOCK: PermissionMeta(resource="users", kind="write"),
+    Permission.USERS_BULK_DELETE: PermissionMeta(resource="users", kind="write"),
+    Permission.USERS_BULK_BLOCK: PermissionMeta(resource="users", kind="write"),
+    Permission.USERS_BULK_UNBLOCK: PermissionMeta(resource="users", kind="write"),
+    Permission.SUBSCRIPTIONS_BULK_DELETE: PermissionMeta(resource="subscriptions", kind="write"),
+    Permission.SUBSCRIPTIONS_BULK_EXTEND: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.USERS_MERGE_PREVIEW: PermissionMeta(resource="users", kind="read"),
     Permission.USERS_MERGE: PermissionMeta(resource="users", kind="write"),
     Permission.USERS_TELEGRAM_BIND: PermissionMeta(resource="users", kind="write"),
@@ -646,7 +656,6 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.REFERRALS_INVITED_ATTACH,
         Permission.REFERRALS_INVITED_DETACH,
         # irreversible for the customer
-        Permission.USERS_DELETE,
         Permission.USERS_MERGE,
         Permission.USERS_MERGE_PREVIEW,
         # a Telegram id is how a customer logs into the bot
@@ -742,6 +751,11 @@ _OWNER_DEFAULT_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.USERS_BLOCK,
         Permission.USERS_UNBLOCK,
         Permission.USERS_DELETE,
+        Permission.USERS_BULK_DELETE,
+        Permission.USERS_BULK_BLOCK,
+        Permission.USERS_BULK_UNBLOCK,
+        Permission.SUBSCRIPTIONS_BULK_DELETE,
+        Permission.SUBSCRIPTIONS_BULK_EXTEND,
         Permission.USERS_MERGE,
         Permission.USERS_MERGE_PREVIEW,
         Permission.USERS_TELEGRAM_BIND,
