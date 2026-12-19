@@ -2681,7 +2681,7 @@
     "SUBSCRIPTIONS_DELETE_ALL": "Delete all subscriptions of a user",
     "SUBSCRIPTIONS_GRANT": "Grant subscriptions",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Change subscription plans",
-    "SUBSCRIPTIONS_STATUS_MANAGE": "Enable and disable subscriptions",
+    "SUBSCRIPTIONS_STATUS_MANAGE": "Force-enable and disable subscriptions",
     "SUBSCRIPTIONS_HOLD_PLACE": "Pause subscriptions",
     "SUBSCRIPTIONS_HOLD_LIFT": "Lift subscription pauses",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Reset subscription traffic",
