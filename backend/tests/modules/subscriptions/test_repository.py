@@ -9,11 +9,12 @@ from remnapy.enums import TrafficLimitStrategy
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import MAX_PAGE_SIZE
 from app.core.db.models import AddOnGrantIdempotency, SubscriptionPurchaseIdempotency
 from app.core.db.models.addon_entitlement import AddOnEntitlement
 from app.core.db.models.subscription import Subscription
 from app.core.db.uow import UnitOfWork
-from app.core.enums import AddOnType, Currency, SubscriptionStatus
+from app.core.enums import AddOnType, Currency, Role, SubscriptionStatus
 from app.core.exceptions import NotFoundError
 from app.core.utils.time import datetime_now
 from app.modules.plans.addon_repository import AddOnRepository
@@ -1090,3 +1091,61 @@ async def test_list_live_keeps_only_the_expiry_window_when_given(
     ours = {now + timedelta(days=d) for d in (-1, 1, 40)}
     assert [row.expire_at for row in window if row.expire_at in ours] == [now + timedelta(days=1)]
     assert len([row for row in everything if row.expire_at in ours]) == 3
+
+
+async def test_list_ids_matches_every_page_of_the_list(
+    subscription_repository: SubscriptionRepository, user_repository: UserRepository
+) -> None:
+    for number in range(7):
+        await create_subscription(
+            subscription_repository,
+            user_repository,
+            telegram_id=93_100 + number,
+            remnawave_user_id=93_100 + number,
+            name="Bulk plan",
+        )
+    staff_user = await user_repository.create(
+        CreateUserDto(name="staff", telegram_id=93_110, role=Role.ADMIN)
+    )
+    staff = await subscription_repository.create(_create_dto(staff_user.id, 93_110))
+    await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=93_111,
+        remnawave_user_id=93_111,
+        status=SubscriptionStatus.DELETED,
+        name="Bulk plan",
+    )
+    admin = await user_repository.create(
+        CreateUserDto(name="admin", telegram_id=93_112, role=Role.ADMIN)
+    )
+
+    for search in ("Bulk plan", None):
+        items, _ = await subscription_repository.list_paginated(
+            search=search, hide_staff_from=admin.id, page_size=MAX_PAGE_SIZE
+        )
+        ids = await subscription_repository.list_ids(
+            status=None, search=search, user_id=None, hide_staff_from=admin.id
+        )
+        assert ids == sorted(item.id for item in items)
+        assert staff.id not in ids
+    assert len(ids) == 7
+
+
+async def test_list_ids_never_returns_deleted_subscriptions(
+    subscription_repository: SubscriptionRepository, user_repository: UserRepository
+) -> None:
+    await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=93_120,
+        remnawave_user_id=93_120,
+        status=SubscriptionStatus.DELETED,
+    )
+
+    assert (
+        await subscription_repository.list_ids(
+            status=SubscriptionStatus.DELETED, search=None, user_id=None, hide_staff_from=None
+        )
+        == []
+    )

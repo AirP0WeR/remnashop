@@ -437,25 +437,21 @@ class UserRepository:
             raise NotFoundError(f"User '{user_id}' not found", code=ErrorCode.USER_NOT_FOUND)
         return self._to_list_item_dto(*row)
 
-    async def list_filtered(
+    def _list_filters(
         self,
         *,
         roles: Sequence[Role],
-        search: Optional[str] = None,
-        is_blocked: Optional[bool] = None,
-        created_from: Optional[datetime] = None,
-        created_to: Optional[datetime] = None,
-        has_discount: Optional[bool] = None,
-        has_subscription: Optional[bool] = None,
-        is_trial_available: Optional[bool] = None,
-        # (telegram_ids, emails) a user must match one of
-        identities: Optional[tuple[set[int], set[str]]] = None,
-        deleted: DeletedFilter = DeletedFilter.EXCLUDE,
-        sort: UserSort = UserSort.CREATED_AT,
-        descending: bool = True,
-        page: int = 1,
-        page_size: int = DEFAULT_PAGE_SIZE,
-    ) -> tuple[list[UserListItemDto], int]:
+        search: Optional[str],
+        is_blocked: Optional[bool],
+        created_from: Optional[datetime],
+        created_to: Optional[datetime],
+        has_discount: Optional[bool],
+        has_subscription: Optional[bool],
+        is_trial_available: Optional[bool],
+        identities: Optional[tuple[set[int], set[str]]],
+        deleted: DeletedFilter,
+    ) -> Optional[list[ColumnElement[bool]]]:
+        # None: the identity filter is empty, nothing can match
         filters: list[ColumnElement[bool]] = [User.role.in_(roles)]
         if deleted == "exclude":
             filters.append(User.deleted_at.is_(None))
@@ -477,8 +473,72 @@ class UserRepository:
                 filters.append(condition if wanted else ~condition)
         if identities is not None:
             if not any(identities):
-                return [], 0
+                return None
             filters.append(identity_filter(*identities))
+        return filters
+
+    async def list_ids(
+        self,
+        *,
+        roles: Sequence[Role],
+        search: Optional[str],
+        is_blocked: Optional[bool],
+        created_from: Optional[datetime],
+        created_to: Optional[datetime],
+        has_discount: Optional[bool],
+        has_subscription: Optional[bool],
+        is_trial_available: Optional[bool],
+        identities: Optional[tuple[set[int], set[str]]],
+    ) -> list[int]:
+        filters = self._list_filters(
+            roles=roles,
+            search=search,
+            is_blocked=is_blocked,
+            created_from=created_from,
+            created_to=created_to,
+            has_discount=has_discount,
+            has_subscription=has_subscription,
+            is_trial_available=is_trial_available,
+            identities=identities,
+            deleted=DeletedFilter.EXCLUDE,
+        )
+        if filters is None:
+            return []
+        return list(await self.session.scalars(select(User.id).where(*filters).order_by(User.id)))
+
+    async def list_filtered(
+        self,
+        *,
+        roles: Sequence[Role],
+        search: Optional[str] = None,
+        is_blocked: Optional[bool] = None,
+        created_from: Optional[datetime] = None,
+        created_to: Optional[datetime] = None,
+        has_discount: Optional[bool] = None,
+        has_subscription: Optional[bool] = None,
+        is_trial_available: Optional[bool] = None,
+        # (telegram_ids, emails) a user must match one of
+        identities: Optional[tuple[set[int], set[str]]] = None,
+        deleted: DeletedFilter = DeletedFilter.EXCLUDE,
+        sort: UserSort = UserSort.CREATED_AT,
+        descending: bool = True,
+        page: int = 1,
+        page_size: int = DEFAULT_PAGE_SIZE,
+    ) -> tuple[list[UserListItemDto], int]:
+        filters = self._list_filters(
+            roles=roles,
+            search=search,
+            is_blocked=is_blocked,
+            created_from=created_from,
+            created_to=created_to,
+            has_discount=has_discount,
+            has_subscription=has_subscription,
+            is_trial_available=is_trial_available,
+            identities=identities,
+            deleted=deleted,
+        )
+        if filters is None:
+            return [], 0
 
         count_stmt = select(func.count()).select_from(User).where(*filters)
         total = await self.session.scalar(count_stmt)

@@ -166,18 +166,14 @@ class SubscriptionRepository:
         entitlements_by_subscription = await self._load_entitlements([row.id for row in rows])
         return [self._to_dto(row, entitlements_by_subscription.get(row.id, [])) for row in rows]
 
-    async def list_paginated(
+    def _list_filters(
         self,
         *,
-        status: Optional[SubscriptionStatus] = None,
-        search: Optional[str] = None,
-        user_id: Optional[int] = None,
-        sort: SubscriptionSort = SubscriptionSort.CREATED_AT,
-        descending: bool = True,
-        page: int = 1,
-        page_size: int = DEFAULT_PAGE_SIZE,
-        hide_staff_from: Optional[int] = None,
-    ) -> tuple[list[SubscriptionDto], int]:
+        status: Optional[SubscriptionStatus],
+        search: Optional[str],
+        user_id: Optional[int],
+        hide_staff_from: Optional[int],
+    ) -> list[ColumnElement[bool]]:
         # status=None means the live subscriptions: DELETED rows are routine
         # history (trial->paid conversions, plan changes), asked for explicitly
         filters: list[ColumnElement[bool]] = []
@@ -201,6 +197,38 @@ class SubscriptionRepository:
                     Subscription.user_id == int(search),
                 ]
             filters.append(or_(*search_filters))
+        return filters
+
+    async def list_ids(
+        self,
+        *,
+        status: Optional[SubscriptionStatus],
+        search: Optional[str],
+        user_id: Optional[int],
+        hide_staff_from: Optional[int],
+    ) -> list[int]:
+        filters = self._list_filters(
+            status=status, search=search, user_id=user_id, hide_staff_from=hide_staff_from
+        )
+        filters.append(Subscription.status != SubscriptionStatus.DELETED)
+        stmt = select(Subscription.id).where(*filters).order_by(Subscription.id)
+        return list(await self.session.scalars(stmt))
+
+    async def list_paginated(
+        self,
+        *,
+        status: Optional[SubscriptionStatus] = None,
+        search: Optional[str] = None,
+        user_id: Optional[int] = None,
+        sort: SubscriptionSort = SubscriptionSort.CREATED_AT,
+        descending: bool = True,
+        page: int = 1,
+        page_size: int = DEFAULT_PAGE_SIZE,
+        hide_staff_from: Optional[int] = None,
+    ) -> tuple[list[SubscriptionDto], int]:
+        filters = self._list_filters(
+            status=status, search=search, user_id=user_id, hide_staff_from=hide_staff_from
+        )
 
         count_stmt = select(func.count()).select_from(Subscription).where(*filters)
         total = await self.session.scalar(count_stmt)

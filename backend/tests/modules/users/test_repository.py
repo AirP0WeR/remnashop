@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import MAX_PAGE_SIZE
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_device_name import SubscriptionDeviceName
 from app.core.db.models.user import User
@@ -702,3 +703,38 @@ async def test_credit_points_reports_a_missing_user(user_repository: UserReposit
         await user_repository.credit_points(999_999_999, Decimal("5"))
 
     assert caught.value.code is ErrorCode.USER_NOT_FOUND
+
+
+async def test_user_list_ids_matches_the_list(
+    user_repository: UserRepository, uow: UnitOfWork, session: AsyncSession
+) -> None:
+    with_subscription = await _create_user(user_repository, uow, name="Has", telegram_id=94_001)
+    await _create_user(user_repository, uow, name="Without 1", telegram_id=94_002)
+    await _create_user(user_repository, uow, name="Without 2", telegram_id=94_003)
+    await _create_user(user_repository, uow, name="Staff", role=Role.ADMIN, telegram_id=94_004)
+    gone = await _create_user(user_repository, uow, name="Gone", telegram_id=94_005)
+    _add_subscription(
+        session, with_subscription.id, SubscriptionStatus.ACTIVE, remnawave_user_id=94_001
+    )
+    await session.execute(update(User).where(User.id == gone.id).values(deleted_at=datetime_now()))
+    await session.flush()
+
+    items, _ = await user_repository.list_filtered(
+        roles=[Role.USER], has_subscription=False, page_size=MAX_PAGE_SIZE
+    )
+    ids = await user_repository.list_ids(
+        roles=[Role.USER],
+        search=None,
+        is_blocked=None,
+        created_from=None,
+        created_to=None,
+        has_discount=None,
+        has_subscription=False,
+        is_trial_available=None,
+        identities=None,
+    )
+
+    assert ids == sorted(item.id for item in items)
+    assert len(ids) == 2
+    assert with_subscription.id not in ids
+    assert gone.id not in ids
