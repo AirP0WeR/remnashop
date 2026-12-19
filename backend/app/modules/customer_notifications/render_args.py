@@ -9,6 +9,7 @@ from app.modules.subscriptions import (
     SubscriptionChangedEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
 )
@@ -20,6 +21,7 @@ NAMES_PLAN: Final[frozenset[str]] = frozenset(
         SubscriptionGrantedEvent.__name__,
         SubscriptionChangedEvent.__name__,
         RecurringPaymentUpcomingEvent.__name__,
+        SubscriptionSwitchOffEvent.__name__,
     }
 )
 
