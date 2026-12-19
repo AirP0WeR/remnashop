@@ -30,7 +30,7 @@ def _mandate(**overrides: Any) -> RecurringPaymentDto:
     base = RecurringPaymentDto(
         subscription_id=7,
         source_transaction_id=5,
-        payment_method_id="pm-old",
+        saved_method_id=1,
         shop_id="shop",
         enabled=True,
         customer_disabled=False,
@@ -51,8 +51,8 @@ def _order(**overrides: Any) -> PaidOrderFacts:
         is_test=False,
         is_recurring=False,
         recurring_consent_id=None,
-        saved_payment_method_id=None,
-        payment_method_shop_id=None,
+        saved_method_id=None,
+        method_shop_id=None,
         final_price=Decimal("100"),
         currency=Currency.RUB,
     )
@@ -94,7 +94,7 @@ def test_manual_renewal_keeps_enabled_mandate() -> None:
         now=NOW,
     )
     assert mandate.enabled is True
-    assert mandate.payment_method_id == "pm-old"
+    assert mandate.saved_method_id == 1
     assert mandate.first_failure_at is None and mandate.retry_count == 0
     assert mandate.last_error is None
     assert effects.notices == [] and effects.revoked_consents == []
@@ -105,19 +105,19 @@ def test_paid_with_unsaved_method_keeps_working_mandate() -> None:
     consent = ConsentFacts(id=2, owner_user_id=3, revoked=False, accepted_at=NOW)
     effects = adopt_paid_order(
         mandate,
-        _order(recurring_consent_id=2, saved_payment_method_id=None),
+        _order(recurring_consent_id=2, saved_method_id=None),
         consent=consent,
         current_consent_active=True,
         now=NOW,
     )
-    assert mandate.payment_method_id == "pm-old"
+    assert mandate.saved_method_id == 1
     assert mandate.consent_id == 1 and mandate.enabled is True
     assert effects.revoked_consents == [(2, ConsentChannel.UNUSED)]
 
 
 def test_plan_change_carries_previous_disabled_at() -> None:
     withdrawn_at = NOW - timedelta(days=3)
-    mandate = _mandate(payment_method_id=None, consent_id=None, enabled=False)
+    mandate = _mandate(saved_method_id=None, consent_id=None, enabled=False)
     apply_customer_toggle(
         mandate,
         enabled=False,
@@ -135,15 +135,15 @@ def test_plan_change_carries_previous_disabled_at() -> None:
         _order(
             id=11,
             recurring_consent_id=4,
-            saved_payment_method_id="pm-new",
-            payment_method_shop_id="shop",
+            saved_method_id=2,
+            method_shop_id="shop",
         ),
         consent=consent,
         current_consent_active=False,
         now=NOW,
     )
     assert mandate.enabled is True and mandate.customer_disabled is False
-    assert mandate.consent_id == 4 and mandate.payment_method_id == "pm-new"
+    assert mandate.consent_id == 4 and mandate.saved_method_id == 2
 
 
 def test_failure_after_customer_disable_keeps_customer_disabled_and_no_notice() -> None:

@@ -1,11 +1,12 @@
 from typing import Optional
 
-from sqlalchemy import Boolean, String
+from sqlalchemy import Boolean, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import BaseSql
 from app.core.db.timestamp import TimestampMixin
+from app.core.enums import BackgroundMode
 
 
 class AppearanceSettings(BaseSql, TimestampMixin):
@@ -20,11 +21,18 @@ class AppearanceSettings(BaseSql, TimestampMixin):
     shader_base: Mapped[Optional[str]] = mapped_column(String(7))
     # 3 tones pinned by hand, None items derived from the base; set as one unit
     shader_tones: Mapped[Optional[list[Optional[str]]]] = mapped_column(JSONB)
-    shader_enabled: Mapped[bool] = mapped_column(Boolean(), default=True, server_default="true")
+    background_mode: Mapped[BackgroundMode] = mapped_column(
+        default=BackgroundMode.ANIMATED, server_default="ANIMATED"
+    )
     snow_enabled: Mapped[bool] = mapped_column(Boolean(), default=False, server_default="false")
     snow_drifts_enabled: Mapped[bool] = mapped_column(
         Boolean(), default=False, server_default="false"
     )
+    # off: the colors and the CSS stay stored but aren't served to the frontends
+    theme_enabled: Mapped[bool] = mapped_column(Boolean(), default=False, server_default="false")
+    # ThemeColor value -> hex, always replaced whole
+    theme_colors: Mapped[Optional[dict[str, str]]] = mapped_column(JSONB)
+    custom_css: Mapped[Optional[str]] = mapped_column(Text)
 
     logo_content_type: Mapped[Optional[str]] = mapped_column(String(32))
     logo_extension: Mapped[Optional[str]] = mapped_column(String(8))

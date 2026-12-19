@@ -346,7 +346,7 @@ function MatrixRow({
     <tr
       // border on every row but the section's last, same as divide-y (which borders the bottom);
       // it takes 1px of the padding: every row stays 60px
-      className={`[&>td]:border-border/50 [&>td]:px-3 [&>td]:transition-colors hover:[&>td]:bg-white/[0.04] [&>td:first-child]:rounded-l-full [&>td:last-child]:rounded-r-full ${
+      className={`[&>td]:border-border/50 [&>td]:px-3 [&>td]:transition-colors hover:[&>td]:bg-tint/[0.04] [&>td:first-child]:rounded-l-full [&>td:last-child]:rounded-r-full ${
         isLast ? "" : "[&>td]:border-b [&>td>div]:pb-[11px]"
       }`}
     >

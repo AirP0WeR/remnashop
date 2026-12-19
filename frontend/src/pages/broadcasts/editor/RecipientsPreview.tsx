@@ -83,7 +83,7 @@ export function RecipientsPreview({ state, category, defaultLocale, contentLocal
               ))}
             </div>
           )}
-          {channelCounts.length > 0 && rows.length > 0 && <div className="h-px bg-white/[0.08]" />}
+          {channelCounts.length > 0 && rows.length > 0 && <div className="h-px bg-tint/[0.08]" />}
           {rows.length > 0 && (
             <div className="flex flex-col gap-3">
               {rows.map((row) => (

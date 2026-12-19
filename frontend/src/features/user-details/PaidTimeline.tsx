@@ -251,7 +251,7 @@ export function PaidTimeline({ orders }: { orders: TransactionItem[] }) {
             style={{ height: barsBottom - 12 + 8, left: `${pct(now)}%` }}
           />
         </div>
-        <div className="relative h-5 border-t border-white/[0.08]">
+        <div className="relative h-5 border-t border-tint/[0.08]">
           {months.map((month, index) =>
             index % tickStep === 0 ? (
               <span

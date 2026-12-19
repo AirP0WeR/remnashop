@@ -44,6 +44,8 @@ interface ButtonGridProps {
 type Rows = Record<string, string[]>;
 
 const NEW_ROW = "row-new";
+/** a drop here opens a new row right above the row it names */
+const GAP_PREFIX = "gap:";
 
 const DROP_ANIMATION: DropAnimation = {
   sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.3" } } }),
@@ -85,6 +87,22 @@ function toRows(buttons: DialogButtonItem[]): Rows {
   rows[NEW_ROW] = [];
   return rows;
 }
+
+const OPENED_PREFIX = "row-opened-";
+
+/** keys keep insertion order: rebuilt with the button alone in a new row slotted in above `above` */
+function openRowAbove(rows: Rows, above: string, buttonId: string, opened: string): Rows {
+  return Object.fromEntries(
+    Object.entries(rows).flatMap(([key, ids]): [string, string[]][] => {
+      const kept: [string, string[]] = [key, ids.filter((id) => id !== buttonId)];
+      return key === above ? [[opened, [buttonId]], kept] : [kept];
+    }),
+  );
+}
+
+/** a row opened mid-drag goes away once the button moves on */
+const withoutEmptyOpened = (rows: Rows): Rows =>
+  Object.fromEntries(Object.entries(rows).filter(([key, ids]) => ids.length > 0 || !key.startsWith(OPENED_PREFIX)));
 
 function findRow(rows: Rows, id: UniqueIdentifier): string | undefined {
   const key = String(id);
@@ -130,7 +148,7 @@ function ButtonFace({
   className: string;
 }) {
   const { label: rawLabel, isUnlabelled } = useButtonLabel(button, textByKey);
-  const styleClassName = button.style ? STYLE_CLASSNAME[button.style] : "bg-white/[0.08]";
+  const styleClassName = button.style ? STYLE_CLASSNAME[button.style] : "bg-tint/[0.08]";
   const { text: label, icon: leadingIcon } = splitButtonIcon(rawLabel);
   const icon = leadingIcon?.glyph ?? textByKey[iconTextKey(button.text_key)];
   // a premium icon keeps its plain glyph, drawn if the thumbnail fails
@@ -190,13 +208,13 @@ function CanvasButton({
       <ButtonFace
         button={button}
         textByKey={textByKey}
-        className={`w-full transition ${isEffectivelyHidden ? "opacity-45 outline-1 -outline-offset-1 outline-dashed outline-white/25 hover:opacity-70" : ""} ${
+        className={`w-full transition ${isEffectivelyHidden ? "opacity-45 outline-1 -outline-offset-1 outline-dashed outline-tint/25 hover:opacity-70" : ""} ${
           isDragging
             ? // The real button stays as the gap the overlay will drop back into.
               "opacity-25"
             : isSelected
               ? "ring-2 ring-primary"
-              : "hover:bg-white/[0.12]"
+              : "hover:bg-tint/[0.12]"
         }`}
       />
     </button>
@@ -210,6 +228,7 @@ function Row({
   selection,
   onSelect,
   canEdit,
+  hasGapAbove,
 }: {
   id: string;
   buttons: DialogButtonItem[];
@@ -217,12 +236,14 @@ function Row({
   selection: Selection | null;
   onSelect: (selection: Selection) => void;
   canEdit: boolean;
+  hasGapAbove: boolean;
 }) {
   // the row itself is a target too, so a button can enter one emptied mid-drag
   const { setNodeRef } = useDroppable({ id });
 
   return (
-    <div ref={setNodeRef} className="flex min-h-10 gap-1.5 rounded-xl">
+    <div ref={setNodeRef} className="relative flex min-h-10 gap-1.5 rounded-xl">
+      {hasGapAbove && <GapAbove rowId={id} />}
       <SortableContext items={buttons.map(buttonId)} strategy={horizontalListSortingStrategy}>
         {buttons.map((button) => (
           <CanvasButton
@@ -309,6 +330,16 @@ function NewRowIndicator() {
   );
 }
 
+/**
+ * Invisible target over the gap above a row and that row's top edge. It keeps clear of the row above:
+ * the row it opens lands under the pointer, so the next hit is that row, not the one above.
+ */
+function GapAbove({ rowId }: { rowId: string }) {
+  const { setNodeRef } = useDroppable({ id: GAP_PREFIX + rowId });
+
+  return <div ref={setNodeRef} className="pointer-events-none absolute inset-x-0 -top-1 h-3.5" />;
+}
+
 export function ButtonGrid({
   buttons,
   textByKey,
@@ -327,10 +358,13 @@ export function ButtonGrid({
   const lastOverId = useRef<UniqueIdentifier | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const recentlyMovedToNewRow = useRef(false);
+  const openedRows = useRef(0);
+  const justOpenedRow = useRef(false);
 
   useEffect(() => {
     requestAnimationFrame(() => {
       recentlyMovedToNewRow.current = false;
+      justOpenedRow.current = false;
     });
   }, [dragRows]);
 
@@ -338,7 +372,11 @@ export function ButtonGrid({
   // is held: a move resizes the buttons, and judging by overlap would flip it back and forth.
   const collisionDetection: CollisionDetection = useCallback(
     (args) => {
-      let overId = getFirstCollision(pointerWithin(args), "id");
+      // rects are a frame behind a row opened under the pointer: the old row there would pull the button back
+      if (justOpenedRow.current && draggedId) return [{ id: draggedId }];
+      const hits = pointerWithin(args);
+      // a gap's target overlaps the rows' edges and wins there
+      let overId = hits.find((hit) => String(hit.id).startsWith(GAP_PREFIX))?.id ?? getFirstCollision(hits, "id");
       if (overId != null) {
         const rowIds = rows[String(overId)];
         if (rowIds && rowIds.length > 0) {
@@ -365,6 +403,14 @@ export function ButtonGrid({
   const handleDragOver = ({ active, over }: DragOverEvent) => {
     if (!over) return;
     const activeId = String(active.id);
+    const overKey = String(over.id);
+    if (overKey.startsWith(GAP_PREFIX)) {
+      const opened = `${OPENED_PREFIX}${openedRows.current++}`;
+      recentlyMovedToNewRow.current = true;
+      justOpenedRow.current = true;
+      setDragRows((prev) => withoutEmptyOpened(openRowAbove(prev ?? rows, overKey.slice(GAP_PREFIX.length), activeId, opened)));
+      return;
+    }
     const dropped = active.rect.current.translated;
     const isAfter = dropped !== null && dropped.left + dropped.width / 2 > over.rect.left + over.rect.width / 2;
     setDragRows((prev) => {
@@ -376,11 +422,11 @@ export function ButtonGrid({
       const overIndex = overIds.indexOf(String(over.id));
       const index = overIndex === -1 ? overIds.length : overIndex + (isAfter ? 1 : 0);
       recentlyMovedToNewRow.current = true;
-      return {
+      return withoutEmptyOpened({
         ...current,
         [fromRow]: current[fromRow].filter((id) => id !== activeId),
         [toRow]: [...overIds.slice(0, index), activeId, ...overIds.slice(index)],
-      };
+      });
     });
   };
 
@@ -417,6 +463,12 @@ export function ButtonGrid({
 
   const rowButtons = (key: string) => rows[key].flatMap((id) => byId.get(id) ?? []);
   const draggedButton = draggedId ? byId.get(draggedId) : undefined;
+  const shownRows = Object.keys(rows).filter((key) => key !== NEW_ROW || rows[key].length > 0);
+  // a row that is empty or holds only the dragged button gains nothing from a new row beside it
+  const isSolid = (key: string | undefined) =>
+    key !== undefined && rows[key].some((id) => id !== draggedId);
+  const hasGapAbove = (index: number) =>
+    canEdit && draggedId !== null && isSolid(shownRows[index]) && (index === 0 || isSolid(shownRows[index - 1]));
 
   return (
     <div ref={gridRef} className="flex flex-col gap-1.5">
@@ -429,19 +481,18 @@ export function ButtonGrid({
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        {Object.keys(rows)
-          .filter((key) => key !== NEW_ROW || rows[key].length > 0)
-          .map((key) => (
-            <Row
-              key={key}
-              id={key}
-              buttons={rowButtons(key)}
-              textByKey={textByKey}
-              selection={selection}
-              onSelect={onSelect}
-              canEdit={canEdit}
-            />
-          ))}
+        {shownRows.map((key, index) => (
+          <Row
+            key={key}
+            id={key}
+            hasGapAbove={hasGapAbove(index)}
+            buttons={rowButtons(key)}
+            textByKey={textByKey}
+            selection={selection}
+            onSelect={onSelect}
+            canEdit={canEdit}
+          />
+        ))}
         {canEdit && draggedId !== null && rows[NEW_ROW].length === 0 && <NewRowIndicator />}
         {/* in body: the panel's backdrop-filter would make it the fixed overlay's containing block, offsetting it by the sidebar */}
         {createPortal(

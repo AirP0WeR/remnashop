@@ -2,6 +2,7 @@ from app.modules.settings.usecases.delete_appearance_image import (
     DeleteAppearanceImageUseCase,
 )
 from app.modules.settings.usecases.get_access_settings import GetAccessSettingsUseCase
+from app.modules.settings.usecases.get_appearance_theme import GetAppearanceThemeUseCase
 from app.modules.settings.usecases.get_bot_commands import GetBotCommandsUseCase
 from app.modules.settings.usecases.get_bot_logs import GetBotLogsUseCase
 from app.modules.settings.usecases.get_bot_requirements import GetBotRequirementsUseCase
@@ -31,6 +32,7 @@ from app.modules.settings.usecases.revoke_review_access import RevokeReviewAcces
 from app.modules.settings.usecases.set_bot_proxy import SetBotProxyUseCase
 from app.modules.settings.usecases.update_access_settings import UpdateAccessSettingsUseCase
 from app.modules.settings.usecases.update_appearance_settings import UpdateAppearanceSettingsUseCase
+from app.modules.settings.usecases.update_appearance_theme import UpdateAppearanceThemeUseCase
 from app.modules.settings.usecases.update_bot_commands import UpdateBotCommandsUseCase
 from app.modules.settings.usecases.update_bot_requirements import UpdateBotRequirementsUseCase
 from app.modules.settings.usecases.update_bot_settings import UpdateBotSettingsUseCase
@@ -48,6 +50,7 @@ from app.modules.settings.usecases.upload_appearance_image import (
 __all__ = [
     "DeleteAppearanceImageUseCase",
     "GetAccessSettingsUseCase",
+    "GetAppearanceThemeUseCase",
     "GetBotCommandsUseCase",
     "GetBotLogsUseCase",
     "GetBotRequirementsUseCase",
@@ -75,6 +78,7 @@ __all__ = [
     "SetBotProxyUseCase",
     "UpdateAccessSettingsUseCase",
     "UpdateAppearanceSettingsUseCase",
+    "UpdateAppearanceThemeUseCase",
     "UpdateBotCommandsUseCase",
     "UpdateBotRequirementsUseCase",
     "UpdateBotSettingsUseCase",

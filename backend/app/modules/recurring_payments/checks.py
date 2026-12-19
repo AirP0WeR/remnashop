@@ -53,7 +53,7 @@ class RecurringDebitChecks:
             mandate is None
             or not mandate.enabled
             or mandate.last_error is not None
-            or not mandate.payment_method_id
+            or not mandate.saved_method_id
             or not await self.enabled()
             or await self._recurring.consent_terms(mandate.consent_id) is None
         ):

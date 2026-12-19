@@ -4,10 +4,12 @@ from app.modules.legal.dto import (
     ACCEPTED_BY_PAYING,
     AcceptLegalDocumentsDto,
     GetPendingLegalDocumentsDto,
+    LegalDocumentDto,
     LegalRevisionDto,
     PendingLegalDocumentsDto,
 )
 from app.modules.legal.recorder import LegalAcceptanceRecorder
+from app.modules.legal.repository import LegalRepository
 from app.modules.legal.usecases import (
     AcceptLegalDocumentsUseCase,
     GetPendingLegalDocumentsUseCase,
@@ -21,7 +23,9 @@ __all__ = [
     "GetPendingLegalDocumentsDto",
     "GetPendingLegalDocumentsUseCase",
     "LegalAcceptanceRecorder",
+    "LegalDocumentDto",
     "LegalDocumentTexts",
+    "LegalRepository",
     "LegalRevisionDto",
     "ListVisibleLegalDocumentsUseCase",
     "PendingLegalDocumentsDto",

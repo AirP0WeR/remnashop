@@ -274,6 +274,17 @@ async def test_abandoned_order_shows_cancel_window(event_class: type[BaseEvent])
     kiq.assert_awaited_once_with(order_id=4)
 
 
+async def test_a_refusal_the_customer_already_sees_shows_no_cancel_window() -> None:
+    bus = EventBus()
+    register_subscribers(bus)
+    with patch(_CANCEL_KIQ, new_callable=AsyncMock) as kiq:
+        await bus.dispatch_stored(
+            stored_event(TransactionCanceledEvent(order_id=4, user_id=7, answered=True))
+        )
+
+    kiq.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "event",
     [

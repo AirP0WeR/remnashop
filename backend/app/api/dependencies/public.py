@@ -14,6 +14,7 @@ from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.enums import PurchaseChannel, Role, SessionAudience
 from app.core.error_codes import ErrorCode
+from app.core.resilient_transport import mark_customer_facing
 from app.core.security import decode_access_token, hash_refresh_token
 from app.core.security.permissions import expand_token_scopes
 from app.core.utils.http import is_cabinet_proxied, is_ip_allowed, resolve_client_ip
@@ -70,6 +71,16 @@ async def _resolve_api_token_actor(
         log=f"[api_token:{token.name}]",
         permission_grants=[p.value for p in expand_token_scopes(token.scopes)],
     )
+
+
+async def _begin_cabinet_request(
+    actor: UserDto, user_repository: UserRepository, uow: UnitOfWork
+) -> None:
+    mark_customer_facing()
+    now = datetime_now()
+    if last_seen_is_stale(actor, PurchaseChannel.CABINET, now):
+        async with uow:
+            await user_repository.touch_last_seen(actor.id, PurchaseChannel.CABINET, now)
 
 
 @inject
@@ -132,12 +143,8 @@ async def get_auth_context(
             code=ErrorCode.IP_NOT_ALLOWED,
         )
 
-    now = datetime_now()
-    if session.audience is SessionAudience.CABINET and last_seen_is_stale(
-        actor, PurchaseChannel.CABINET, now
-    ):
-        async with uow:
-            await user_repository.touch_last_seen(actor.id, PurchaseChannel.CABINET, now)
+    if session.audience is SessionAudience.CABINET:
+        await _begin_cabinet_request(actor, user_repository, uow)
 
     return AuthContext(
         actor=actor,

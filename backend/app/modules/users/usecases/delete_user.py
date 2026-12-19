@@ -7,7 +7,12 @@ from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.users.dto import DeleteUserDto
 from app.modules.users.events import UserDeletedEvent
-from app.modules.users.ports import PasskeyRevoker, SessionRevoker, SubscriptionRevoker
+from app.modules.users.ports import (
+    PasskeyRevoker,
+    SavedMethodEraser,
+    SessionRevoker,
+    SubscriptionRevoker,
+)
 from app.modules.users.repository import UserRepository
 
 
@@ -22,6 +27,7 @@ class DeleteUserUseCase(UseCase[DeleteUserDto, None]):
         subscription_revoker: SubscriptionRevoker,
         session_revoker: SessionRevoker,
         passkey_revoker: PasskeyRevoker,
+        saved_method_eraser: SavedMethodEraser,
     ) -> None:
         self._user_repository = user_repository
         self._uow = uow
@@ -29,6 +35,7 @@ class DeleteUserUseCase(UseCase[DeleteUserDto, None]):
         self._subscription_revoker = subscription_revoker
         self._session_revoker = session_revoker
         self._passkey_revoker = passkey_revoker
+        self._saved_method_eraser = saved_method_eraser
 
     async def _execute(self, actor: Actor, data: DeleteUserDto) -> None:
         async with self._uow:
@@ -49,6 +56,7 @@ class DeleteUserUseCase(UseCase[DeleteUserDto, None]):
             await self._subscription_revoker.revoke_all_by_user(target.id)
             await self._session_revoker.revoke_all_by_user(target.id)
             await self._passkey_revoker.delete_all_by_user(target.id)
+            await self._saved_method_eraser.delete_all_by_user(target.id)
             deleted = await self._user_repository.anonymize(target.id)
             if deleted is None:
                 raise NotFoundError("User not found", code=ErrorCode.USER_NOT_FOUND)

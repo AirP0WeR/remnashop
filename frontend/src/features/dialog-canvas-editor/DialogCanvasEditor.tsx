@@ -568,7 +568,7 @@ export function DialogCanvasEditor() {
             <div className={`${GLASS_INNER_CARD_CLASS} flex flex-col gap-4 p-4`}>
               {renderInspector()}
               {(isDirty || showsButtonDelete) && canEditButtons && (
-                <div className="-mx-4 flex flex-col gap-2 border-t border-white/[0.08] px-4">
+                <div className="-mx-4 flex flex-col gap-2 border-t border-tint/[0.08] px-4">
                   {isDirty ? (
                     <SaveFooter
                       dirty

@@ -5,7 +5,7 @@ from typing import Final, Optional
 
 from loguru import logger
 
-from app.core.enums import TransactionStatus
+from app.core.enums import PurchaseChannel, TransactionStatus
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now
 from app.modules.recurring_payments.dto import PaidOrderFacts, RecurringPaymentDto, RecurringTerms
@@ -34,6 +34,7 @@ from app.modules.recurring_payments.transitions import (
     apply_set_pending,
     apply_upcoming,
 )
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions import TransactionDto, TransactionRepository
 
 _UNRESOLVED: Final[frozenset[TransactionStatus]] = frozenset(
@@ -52,10 +53,12 @@ class RecurringLifecycle:
         repository: RecurringPaymentRepository,
         transaction_repository: TransactionRepository,
         event_publisher: EventPublisher,
+        saved_method_repository: SavedMethodRepository,
     ) -> None:
         self._repository = repository
         self._transactions = transaction_repository
         self._event_publisher = event_publisher
+        self._saved_methods = saved_method_repository
 
     async def _owner(self, subscription_id: int) -> Optional[int]:
         facts = await self._repository.subscription_facts(subscription_id)
@@ -76,6 +79,8 @@ class RecurringLifecycle:
             await self._repository.attach_consent(
                 effects.attached_consent_id, after.subscription_id
             )
+        for method_id in effects.unusable_methods:
+            await self._saved_methods.disallow_one_tap(method_id)
         for notice in effects.notices:
             await self._event_publisher.publish(notice)
 
@@ -121,6 +126,33 @@ class RecurringLifecycle:
             now=now,
         )
         await self._commit(before, after)
+        if enabled:
+            await self._allow_one_tap(consent_id, after.saved_method_id)
+
+    async def _allow_one_tap(self, consent_id: Optional[int], method_id: Optional[int]) -> None:
+        terms = await self._repository.consent_terms(consent_id)
+        if method_id is not None and terms is not None and terms.one_tap:
+            await self._saved_methods.allow_one_tap(method_id)
+
+    async def auto_renewed_subscriptions(self, method_ids: list[int]) -> dict[int, list[int]]:
+        renewed: dict[int, list[int]] = {}
+        for mandate in await self._repository.list_by_saved_methods(method_ids):
+            if mandate.enabled and mandate.saved_method_id is not None:
+                renewed.setdefault(mandate.saved_method_id, []).append(mandate.subscription_id)
+        return renewed
+
+    async def release(
+        self, method_ids: list[int], *, channel: PurchaseChannel, ip_address: Optional[str]
+    ) -> None:
+        # ordered by subscription, so two removals lock the same mandates alike
+        for mandate in await self._repository.list_by_saved_methods(method_ids):
+            await self.revoke_consent(
+                mandate.subscription_id,
+                channel=ConsentChannel(channel.value),
+                ip_address=ip_address,
+            )
+            if not mandate.customer_disabled:
+                await self.set_enabled(mandate.subscription_id, False)
 
     async def revoke_consent(
         self,
@@ -391,7 +423,7 @@ class RecurringLifecycle:
             active = (
                 not before.customer_disabled
                 and before.consent_id == order.recurring_consent_id
-                and before.payment_method_id is not None
+                and before.saved_method_id is not None
                 and await self._repository.consent_terms(before.consent_id) is not None
             )
             if not active:
@@ -426,8 +458,14 @@ class RecurringLifecycle:
             return
         await self._repository.insert_if_missing(subscription_id, now)
         before = await self._locked(subscription_id)
+        await self._allow_one_tap(order.recurring_consent_id, order.saved_method_id)
         if before is None or (before.source_transaction_id or 0) >= order.id:
             return
+        card = (
+            await self._saved_methods.find(order.saved_method_id)
+            if order.saved_method_id is not None
+            else None
+        )
         after = replace(before)
         effects = adopt_paid_order(
             after,
@@ -439,8 +477,8 @@ class RecurringLifecycle:
                 is_test=order.is_test,
                 is_recurring=order.is_recurring,
                 recurring_consent_id=order.recurring_consent_id,
-                saved_payment_method_id=order.saved_payment_method_id,
-                payment_method_shop_id=order.payment_method_shop_id,
+                saved_method_id=card.id if card else None,
+                method_shop_id=card.shop_id if card else None,
                 final_price=order.final_price,
                 currency=order.currency,
             ),

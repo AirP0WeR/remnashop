@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Final, Optional
@@ -10,7 +11,7 @@ from remnapy.enums import TrafficLimitStrategy
 from app.core.enums import SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
-from app.modules.subscriptions.dto import PlanSnapshot
+from app.modules.subscriptions.dto import PlanSnapshot, SubscriptionDto
 from app.modules.subscriptions.unlimited import is_unlimited_expiry
 
 
@@ -29,6 +30,13 @@ OWNED_STATUSES: Final[tuple[SubscriptionStatus, ...]] = (
     SubscriptionStatus.DISABLED,
     SubscriptionStatus.LIMITED,
 )
+
+
+def owned_active(subscriptions: Sequence[SubscriptionDto]) -> list[SubscriptionDto]:
+    """From the customer's live subscriptions, the ones `get_active_by_user` selects:
+    a caller holding both lists reads the database once."""
+    return [s for s in subscriptions if s.status in OWNED_STATUSES and not s.disabled_by_expiry]
+
 
 # a status may always go to itself (a redelivered webhook); DELETED is terminal
 VALID_TRANSITIONS: Final[dict[SubscriptionStatus, frozenset[SubscriptionStatus]]] = {

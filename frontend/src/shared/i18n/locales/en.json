@@ -869,6 +869,8 @@
       "UsersBulkUnblockedEvent": "Users bulk unblocked",
       "TransactionRefundedEvent": "Transaction refunded",
       "PaidOrderNotFulfilledEvent": "Paid order not issued",
+      "SavedChargeUnknownEvent": "Saved card charge unconfirmed",
+      "SavedMethodRemovedEvent": "Saved card unlinked",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",
@@ -983,7 +985,8 @@
         "reset_owner_access": "Owner access reset (console)",
         "enable_password_login": "Password sign-in enabled (console)",
         "restore_backup": "Backup restored (console)",
-        "reset_encrypted_secrets": "Secrets erased (console)"
+        "reset_encrypted_secrets": "Secrets erased (console)",
+        "disable_appearance_themes": "Custom colors and CSS switched off (console)"
       },
       "subscriptionExpiredDays_one": "Subscription expired ({{count}} day ago)",
       "subscriptionExpiredDays_other": "Subscription expired ({{count}} days ago)",
@@ -1122,7 +1125,8 @@
         "favicon_upload": "Favicon uploaded",
         "favicon_delete": "Favicon removed",
         "app_icon_upload": "PWA icon uploaded",
-        "app_icon_delete": "PWA icon removed"
+        "app_icon_delete": "PWA icon removed",
+        "theme_update": "Colors and CSS changed"
       },
       "SubscriptionEditedEvent": {
         "update": "Subscription edited by admin",
@@ -1628,7 +1632,18 @@
       "brandNameLabel": "Brand name",
       "accentColorLabel": "Accent color",
       "presetsLabel": "Presets",
-      "shaderEnabledLabel": "Background animation",
+      "backgroundLabel": "Background",
+      "backgroundModes": {
+        "ANIMATED": "Animated",
+        "STATIC": "Gradient",
+        "SOLID": "Solid"
+      },
+      "backgroundModeHints": {
+        "ANIMATED": "A slow animation of the base color and three tones",
+        "STATIC": "The same gradient, standing still",
+        "SOLID": "One color, no gradient — the lightest on the GPU"
+      },
+      "backgroundColor": "Background color",
       "snowEnabledLabel": "Snow",
       "snowHint": "A seasonal touch: snow falls while you work and settles when you step away",
       "snowHintCabinet": "A seasonal touch: snow falls while a customer browses and settles when they step away",
@@ -1636,6 +1651,28 @@
       "snowOnlyFlakesHint": "No snowdrifts",
       "snowWithDrifts": "Snowfall and drifts",
       "snowWithDriftsHint": "Snow settles on the cards",
+      "advancedLabel": "Advanced settings",
+      "advancedHint": "Interface colors and custom CSS",
+      "theme": {
+        "colorsLabel": "Interface colors",
+        "cssLabel": "Custom CSS",
+        "cssHint": "Applied on top of the dashboard’s styles, except the sign-in page and this one, so a CSS mistake can’t lock you out. --color-* and --radius-* variables stay stable across versions; interface classes may change. Fonts and images from other sites won’t load",
+        "cssHintCabinet": "Applied on top of the cabinet’s styles once saved. --color-* and --radius-* variables stay stable across versions; interface classes may change. Fonts and images from other sites won’t load",
+        "resetAll": "Reset colors and CSS",
+        "colors": {
+          "foreground": "Main text",
+          "muted-foreground": "Secondary text",
+          "surface": "Main panel",
+          "popover": "Dialogs and menus",
+          "border": "Borders",
+          "glass-border": "Panel edges",
+          "tint": "Glass highlights and fill",
+          "well": "Input fields",
+          "success": "Success",
+          "warning": "Warning",
+          "error": "Error"
+        }
+      },
       "shaderOwnBaseLabel": "Custom base color",
       "shaderBase": "Base color",
       "shaderToneAuto": "Tone {{number}} · auto",
@@ -1899,7 +1936,8 @@
         "relay_enabled": "Every channel pays through one paygate relay, which holds its shop’s key; the shop fields aren’t used for new payments. Set paygate’s FORWARD_URL to the webhook URL above: its notifications are checked by signature instead of the YooKassa IP.",
         "payment_mode": "Single payments do not enable auto-renewal. Recurring only requires separate customer consent before payment. Single + recurring lets customers choose whether to enable auto-renewal. Enable recurring payments for the shop in YooKassa first.",
         "payment_methods": "Each enabled method is its own button in the bot and the cabinet, in this order; the customer lands straight on that method's page. “All methods” is the full YooKassa page. None enabled: one YooKassa button, as before. A method must be enabled in the contract of every YooKassa shop. SBP with auto-renewal consent lists only banks that support recurring payments.",
-        "recurring_consent_prechecked": "The auto-renewal consent box at checkout starts ticked; the customer can untick it. A pre-ticked consent to further charges may breach consumer protection law and YooKassa’s rules — turn on at your own risk."
+        "recurring_consent_prechecked": "At checkout the auto-renewal consent box is already ticked; the customer can untick it. A pre-ticked box may breach consumer protection law and YooKassa’s rules: turn on at your own risk.",
+        "one_tap_enabled": "A customer who agrees to auto-renewal also saves the card to their account and pays for later purchases with it in one tap, without the payment page. The consent text gains a line about it. Cards saved earlier become available for one-tap payment after the customer’s next consent."
       },
       "title": "Payment gateways",
       "description": "Configure payment gateways and their availability to customers",
@@ -1976,7 +2014,8 @@
         "recurring_retry_minutes": "Retry after a provider error",
         "recurring_max_overdue_hours": "Stop retrying after expiry",
         "recurring_notice_lead_hours": "Notice before charge",
-        "recurring_consent_prechecked": "Auto-renewal box ticked in advance",
+        "recurring_consent_prechecked": "Auto-renewal on by default",
+        "one_tap_enabled": "One-tap payment with a saved card",
         "min_amount": "Minimum payment amount"
       },
       "choices": {
@@ -2644,6 +2683,8 @@
     "APPEARANCE_SETTINGS_MANAGE": "Edit appearance",
     "APPEARANCE_IMAGE_UPLOAD": "Upload images",
     "APPEARANCE_IMAGE_DELETE": "Delete images",
+    "APPEARANCE_THEME_MANAGE": "Edit interface colors and custom CSS",
+    "APPEARANCE_THEME_VIEW": "View interface colors and custom CSS",
     "GATEWAYS_VIEW": "View payment gateways",
     "GATEWAYS_UPDATE": "Edit gateway settings",
     "GATEWAYS_ACTIVE_SET": "Enable and disable gateways",
@@ -3405,6 +3446,7 @@
       "subscription_is_unlimited": "Subscription is unlimited (1/0)",
       "subscription_block": "Subscription block",
       "referral_url": "Referral link",
+      "cabinet_referral_url": "Referral link for a browser",
       "plan_name": "Plan",
       "status": "Status",
       "expire_at": "Expires",
@@ -4523,6 +4565,12 @@
     "actions": {
       "resume": "Resume",
       "resumed": "Subscription resumed.",
+      "showQr": "Show QR code",
+      "qrTitle": "Connection QR code",
+      "qrCopy": "Copy image",
+      "qrCopied": "QR code copied.",
+      "qrCopyFailed": "Failed to copy the QR code.",
+      "qrFailed": "Failed to build a QR code for this link.",
       "resetTraffic": "Reset traffic",
       "trafficReset": "Traffic reset.",
       "reissue": "Reissue link",
@@ -5379,6 +5427,12 @@
     "REMNAWAVE_UNAVAILABLE": "The Remnawave panel is temporarily unavailable.",
     "RENEW_PLAN_MISMATCH": "Renewing to a different plan is a plan change.",
     "REQUEST_INVALID": "Some fields are filled in incorrectly.",
+    "SAVED_CHARGE_IN_PROGRESS": "The previous payment is still being processed. Don’t pay again: wait for its result.",
+    "SAVED_METHOD_CHARGING": "A payment with this card is still being processed. You can unlink the card once it has a result.",
+    "SAVED_METHOD_DECLINED": "The bank declined the payment. Choose another payment method.",
+    "SAVED_METHOD_NOT_AVAILABLE": "This saved card can’t be used for this payment. Choose another payment method.",
+    "SAVED_METHOD_NOT_FOUND": "Saved card not found.",
+    "SAVED_METHOD_PRICE_REQUIRED": "Paying with a saved card needs the price the customer saw.",
     "SESSION_AUDIENCE_MISMATCH": "This session can’t be used here. Sign in again.",
     "SESSION_NOT_FOUND": "Session not found.",
     "GRACE_SETTINGS_INVALID": "The grace period settings are invalid.",

@@ -4,7 +4,11 @@ from typing import ClassVar, Literal, Optional, TypeAlias
 from app.core.events import ActorTargetEvent, BaseEvent, EventCategory, SystemEvent, UserEvent
 
 RescueCliAction: TypeAlias = Literal[
-    "enable_password_login", "reset_owner_access", "restore_backup", "reset_encrypted_secrets"
+    "enable_password_login",
+    "reset_owner_access",
+    "restore_backup",
+    "reset_encrypted_secrets",
+    "disable_appearance_themes",
 ]
 
 

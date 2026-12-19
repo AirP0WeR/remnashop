@@ -265,7 +265,7 @@ async def test_admin_summary_counts_only_real_recurring_orders(
     assert total == 1 and items[0].subscription_id == case.subscription.id
     assert items[0].amount_limit == Decimal("500")
     assert "method-token" not in repr(items[0])
-    assert not hasattr(items[0], "payment_method_id")
+    assert not hasattr(items[0], "saved_method_id")
 
 
 async def test_admin_sees_stopped_pending_payments_as_attention(

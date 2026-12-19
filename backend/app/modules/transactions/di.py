@@ -18,6 +18,8 @@ from app.modules.transactions.gateways.base import HTTP_TIMEOUT_S, PaymentHttpCl
 from app.modules.transactions.gateways.factory import PaymentGatewayFactory
 from app.modules.transactions.gateways.registry import RegistryGatewayCurrencies
 from app.modules.transactions.repository import TransactionRepository
+from app.modules.transactions.saved_charge import SavedMethodCharge
+from app.modules.transactions.saved_method_offer import SavedMethodOffers
 from app.modules.transactions.stats_repository import TransactionStatsRepository
 from app.modules.transactions.tasks import confirm_stars_payment_task
 from app.modules.transactions.unpaid_orders import FreeOrderFailer, PaidOrderHolder
@@ -34,6 +36,7 @@ from app.modules.transactions.usecases import (
     GetTransactionUseCase,
     HandlePaymentWebhookUseCase,
     JoinPaymentWaitlistUseCase,
+    ListCheckoutSavedMethodsUseCase,
     ListOwnTransactionsUseCase,
     ListPaymentMethodsUseCase,
     ListTransactionGatewaysUseCase,
@@ -47,6 +50,7 @@ from app.modules.transactions.usecases import (
     RateUnratedAnchorAmountsUseCase,
     ReconcilePaidTransactionsUseCase,
     RefundTransactionUseCase,
+    SettleSavedChargesUseCase,
     ValidateStarsPreCheckoutUseCase,
 )
 from app.modules.transactions.waitlist_repository import WaitlistClaims, WaitlistRepository
@@ -56,6 +60,8 @@ class TransactionsProvider(Provider):
     scope = Scope.REQUEST
 
     transaction_repository = provide(TransactionRepository)
+    saved_method_offers = provide(SavedMethodOffers)
+    saved_method_charge = provide(SavedMethodCharge)
     transaction_stats_repository = provide(TransactionStatsRepository)
     waitlist_repository = provide(WaitlistRepository)
     waitlist_claims = provide(WaitlistClaims, scope=Scope.APP)
@@ -77,6 +83,7 @@ class TransactionsProvider(Provider):
         GetTestPaymentStatusUseCase,
         ListTransactionsUseCase,
         ListUnratedAnchorAmountsUseCase,
+        ListCheckoutSavedMethodsUseCase,
         ListOwnTransactionsUseCase,
         GetOwnTransactionUseCase,
         ListPaymentMethodsUseCase,
@@ -91,6 +98,7 @@ class TransactionsProvider(Provider):
         ReconcilePaidTransactionsUseCase,
         MarkOrderFulfilledUseCase,
         ConfirmStarsPaymentUseCase,
+        SettleSavedChargesUseCase,
         ValidateStarsPreCheckoutUseCase,
         PreviewRefundUseCase,
         RefundTransactionUseCase,

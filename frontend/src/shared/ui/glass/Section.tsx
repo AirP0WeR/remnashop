@@ -44,7 +44,7 @@ export function Section({ id, icon, title, description, aside, footer, flush = f
           </div>
         )}
       </header>
-      <div className={`mt-4 border-t border-white/[0.08] ${flush ? "" : "-mx-4"}`} />
+      <div className={`mt-4 border-t border-tint/[0.08] ${flush ? "" : "-mx-4"}`} />
       {stretched ? (
         <>
           {children}
@@ -67,7 +67,7 @@ const ROWS_CLASS = "flex flex-col [&>*:not(:last-child)]:border-b [&>*:not(:last
  *  when it follows SectionFields (the mirror of SectionFields divided after rows). flush: no margin
  *  of its own, outside a Section. */
 export function SectionRows({ divided = false, flush = false, children }: { divided?: boolean; flush?: boolean; children: ReactNode }) {
-  const spacing = flush ? "" : divided ? "mt-2 border-t border-white/[0.08] pt-2" : "mt-4";
+  const spacing = flush ? "" : divided ? "mt-2 border-t border-tint/[0.08] pt-2" : "mt-4";
   return <div className={`${spacing} ${ROWS_CLASS}`}>{children}</div>;
 }
 
@@ -82,7 +82,7 @@ export function SectionFields({
   flush?: boolean;
   children: ReactNode;
 }) {
-  const spacing = flush ? "" : divided ? "mt-2 border-t border-white/[0.08] pt-2" : "mt-4";
+  const spacing = flush ? "" : divided ? "mt-2 border-t border-tint/[0.08] pt-2" : "mt-4";
   return (
     <div className={spacing}>
       <div className="flex flex-col gap-3 px-3.5 pb-2 pt-1">{children}</div>

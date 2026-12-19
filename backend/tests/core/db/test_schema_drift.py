@@ -9,6 +9,7 @@ from app.core.enums import (
     AccessMode,
     AddOnType,
     AdLinkChannel,
+    BackgroundMode,
     BackupKind,
     BackupRunStatus,
     BlacklistSubscriptionAction,
@@ -57,6 +58,7 @@ from app.core.events import EventCategory
 # this map fails test_every_migration_enum_is_mapped.
 _ENUM_BY_PG_NAME: Final[dict[str, type[Enum]]] = {
     "accessmode": AccessMode,
+    "backgroundmode": BackgroundMode,
     "addontype": AddOnType,
     "adlinkchannel": AdLinkChannel,
     "blacklistsubscriptionaction": BlacklistSubscriptionAction,

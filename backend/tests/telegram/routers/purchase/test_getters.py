@@ -16,6 +16,7 @@ from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
 from app.telegram.dialogs.rendering import plan_title
 from app.telegram.routers.purchase.getters import (
     _plan_details,
+    _receipt,
     confirm_getter,
     duration_getter,
     method_getter,
@@ -238,7 +239,7 @@ async def _confirm(
         list_active_plans=AsyncMock(return_value=_CATALOG),
         list_own_subscriptions=AsyncMock(return_value=owned or []),
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
-        get_own_recurring_payment=AsyncMock(),
+        bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
         get_recurring_terms=AsyncMock(return_value=CheckoutRecurringTermsDto(terms=None)),
         i18n=i18n or _i18n(),
     )
@@ -452,3 +453,37 @@ async def test_method_label_marks_the_minimum_payment() -> None:
     )
 
     assert "'min_amount': 1" in data["methods"][0]["label"].text
+
+
+def _receipt_lines(receipt: dict, price: str) -> dict:
+    data = {"currency": "RUB", "price_key": "YOOKASSA", "prices": {"YOOKASSA": price}}
+    return _receipt({**data, "receipts": {"YOOKASSA": receipt}}, Locale.RU)
+
+
+def _quoted(base: str, *, credit: str = "0", promo: int = 0, discount: int = 0, raise_: str = "0"):
+    return {
+        "base": base,
+        "credit": credit,
+        "promo_percent": promo,
+        "discount_percent": discount,
+        "min_raise": raise_,
+    }
+
+
+def test_receipt_lines_add_up_as_the_cabinet_counts_them() -> None:
+    discounted = _receipt_lines(_quoted("149", discount=10), "134.1")
+    assert discounted["base_price"] == "149\xa0₽"
+    assert discounted["discount_percent"] == 10 and discounted["promo_percent"] == ""
+    assert discounted["total"] == "134,10\xa0₽" and discounted["total_before"] == "149\xa0₽"
+    assert discounted["savings"] == "14,90\xa0₽" and discounted["has_saving"] == 1
+
+    # a change's credit comes off before the discount and isn't a saving
+    credited = _receipt_lines(_quoted("499", credit="100"), "399")
+    assert credited["credit"] == "100\xa0₽" and credited["has_saving"] == 0
+
+    # a gateway minimum over the list price is the whole total
+    minimum = _receipt_lines(_quoted("50", raise_="50"), "100")
+    assert minimum["min_amount"] == "100\xa0₽" and minimum["base_price"] == ""
+
+    free = _receipt_lines(_quoted("0"), "0")
+    assert free["base_price"] == "" and free["has_saving"] == 0

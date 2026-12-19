@@ -120,6 +120,8 @@ class Permission(UpperStrEnum):
     APPEARANCE_SETTINGS_MANAGE = auto()
     APPEARANCE_IMAGE_UPLOAD = auto()
     APPEARANCE_IMAGE_DELETE = auto()
+    APPEARANCE_THEME_MANAGE = auto()
+    APPEARANCE_THEME_VIEW = auto()
     GATEWAYS_VIEW = auto()
     GATEWAYS_UPDATE = auto()
     GATEWAYS_ACTIVE_SET = auto()
@@ -396,6 +398,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.APPEARANCE_SETTINGS_MANAGE: PermissionMeta(resource="appearance", kind="write"),
     Permission.APPEARANCE_IMAGE_UPLOAD: PermissionMeta(resource="appearance", kind="write"),
     Permission.APPEARANCE_IMAGE_DELETE: PermissionMeta(resource="appearance", kind="write"),
+    Permission.APPEARANCE_THEME_MANAGE: PermissionMeta(resource="appearance", kind="write"),
+    Permission.APPEARANCE_THEME_VIEW: PermissionMeta(resource="appearance", kind="read"),
     Permission.GATEWAYS_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.GATEWAYS_UPDATE: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_ACTIVE_SET: PermissionMeta(resource="gateways", kind="write"),
@@ -622,6 +626,8 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.TRANSACTIONS_RECURRING_RETRY,
         # who gets alerted, and from where
         Permission.NOTIFICATION_SETTINGS_MANAGE,
+        # custom CSS can restyle or hide anything on the page, staff sign-in included
+        Permission.APPEARANCE_THEME_MANAGE,
         # text customers agree to
         Permission.LEGAL_DOCUMENTS_UPDATE,
         Permission.LEGAL_TEXT_SET,

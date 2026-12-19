@@ -23,6 +23,7 @@ def register_menu_metadata() -> None:
         "promocode",
         "legal_documents",
         "show_connect_problem",
+        "saved_methods",
     ):
         catalog.register_action_key(key)
 
@@ -87,6 +88,9 @@ def register_menu_metadata() -> None:
     )
     catalog.register_condition("referral_enabled", lambda data: bool(data.get("referral_enabled")))
     catalog.register_condition("legal_available", lambda data: bool(data.get("legal_available")))
+    catalog.register_condition(
+        "has_saved_methods", lambda data: bool(data.get("has_saved_methods"))
+    )
     catalog.register_condition(
         "cabinet_available", lambda data: bool(data.get("cabinet_available"))
     )
@@ -227,9 +231,18 @@ def register_menu_metadata() -> None:
                     visibility_condition="menu_can_purchase",
                 ),
                 catalog.CatalogButton(
+                    key="saved_methods",
+                    text_key="btn-menu.saved-methods",
+                    row=4,
+                    column=0,
+                    link_type=ButtonLinkType.ACTION,
+                    action_key="saved_methods",
+                    visibility_condition="has_saved_methods",
+                ),
+                catalog.CatalogButton(
                     key="promocode",
                     text_key="btn-menu.promocode",
-                    row=4,
+                    row=5,
                     column=0,
                     link_type=ButtonLinkType.ACTION,
                     action_key="promocode",
@@ -237,7 +250,7 @@ def register_menu_metadata() -> None:
                 catalog.CatalogButton(
                     key="referrals",
                     text_key="btn-menu.referrals",
-                    row=4,
+                    row=5,
                     column=1,
                     link_type=ButtonLinkType.NAVIGATE,
                     target_window_key="referrals.main",
@@ -246,7 +259,7 @@ def register_menu_metadata() -> None:
                 catalog.CatalogButton(
                     key="legal",
                     text_key="btn-menu.legal",
-                    row=5,
+                    row=6,
                     column=0,
                     link_type=ButtonLinkType.ACTION,
                     action_key="legal_documents",
@@ -255,7 +268,7 @@ def register_menu_metadata() -> None:
                 catalog.CatalogButton(
                     key="support",
                     text_key="btn-menu.support",
-                    row=5,
+                    row=6,
                     column=1,
                     link_type=ButtonLinkType.URL,
                     url_value="${support_url}",
@@ -264,7 +277,7 @@ def register_menu_metadata() -> None:
                 catalog.CatalogButton(
                     key="cabinet",
                     text_key="btn-menu.web-cabinet",
-                    row=6,
+                    row=7,
                     column=0,
                     link_type=ButtonLinkType.WEB_APP,
                     url_value="${cabinet_url}",

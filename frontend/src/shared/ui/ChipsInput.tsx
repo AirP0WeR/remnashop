@@ -55,7 +55,7 @@ export function ChipsInput({ id, values, onChange, normalize, placeholder, input
       {values.map((value) => (
         <span
           key={value}
-          className="flex h-6 items-center gap-1 rounded-full bg-white/[0.06] pl-2.5 pr-0.5 font-mono text-xs text-foreground"
+          className="flex h-6 items-center gap-1 rounded-full bg-tint/[0.06] pl-2.5 pr-0.5 font-mono text-xs text-foreground"
         >
           {value}
           <IconButton size="18px" onClick={() => onChange(values.filter((other) => other !== value))}>

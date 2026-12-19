@@ -118,7 +118,7 @@ export function PeriodPicker({ period, onChange: setPeriod }: { period: Analytic
                 type="button"
                 onClick={() => setDraft(preset.draft)}
                 className={`h-9 rounded-full px-3 text-left text-sm font-medium transition-colors ${
-                  sameDraft(draft, preset.draft) ? "bg-accent text-primary" : "text-foreground hover:bg-white/[0.07]"
+                  sameDraft(draft, preset.draft) ? "bg-accent text-primary" : "text-foreground hover:bg-tint/[0.07]"
                 }`}
               >
                 {t(preset.label)}

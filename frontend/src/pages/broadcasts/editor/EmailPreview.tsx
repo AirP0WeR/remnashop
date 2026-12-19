@@ -98,7 +98,7 @@ export function EmailPreview({ visible, broadcastId, savedAt, dirty, locale, can
       {preview && (
         // an inbox's view of it: the subject on a header strip, the letter under it
         <div className={`${GLASS_PLATE_CLASS} overflow-hidden`}>
-          <div className="border-b border-white/[0.08] px-3.5 py-2.5">
+          <div className="border-b border-tint/[0.08] px-3.5 py-2.5">
             <p className="truncate text-sm">
               <span className="text-muted-foreground">{t("broadcasts.editor.emailPreview.subjectLabel")} </span>
               <span className={preview.subject ? "font-medium text-foreground" : "text-muted-foreground"}>
@@ -119,7 +119,7 @@ export function EmailPreview({ visible, broadcastId, savedAt, dirty, locale, can
       )}
       {canTestSend && (
         // under a line across the card: the address on a line of its own, the button full width under it
-        <div className="-mx-4 mt-1 border-t border-white/[0.08] px-4 pt-4 flex flex-col gap-2">
+        <div className="-mx-4 mt-1 border-t border-tint/[0.08] px-4 pt-4 flex flex-col gap-2">
           <Input
             type="email"
             value={to}

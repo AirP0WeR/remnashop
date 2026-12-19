@@ -82,7 +82,7 @@ export function ActionMenu({ items, trigger, header = false }: ActionMenuProps) 
         {items.map((item, index) => (
           <Fragment key={item.label}>
             {item.separatorBefore && index > 0 && (
-              <div className="my-1 h-px bg-white/[0.08]" />
+              <div className="my-1 h-px bg-tint/[0.08]" />
             )}
             {/* the wrapper carries the hover: a disabled button doesn't reliably get one */}
             <div className="group relative">
@@ -93,7 +93,7 @@ export function ActionMenu({ items, trigger, header = false }: ActionMenuProps) 
                   setIsOpen(false);
                   item.onClick();
                 }}
-                className={`relative flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium transition-colors enabled:hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`relative flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium transition-colors enabled:hover:bg-tint/[0.07] disabled:cursor-not-allowed disabled:opacity-50 ${
                   item.variant === "danger" ? "text-error" : "text-foreground"
                 }`}
               >

@@ -313,7 +313,7 @@ interface MethodGroupProps {
 
 function MethodGroup({ title, description, divided = false, children }: MethodGroupProps) {
   return (
-    <div className={divided ? "mt-2 border-t border-white/[0.08] pt-4" : "mt-4"}>
+    <div className={divided ? "mt-2 border-t border-tint/[0.08] pt-4" : "mt-4"}>
       <div className="px-3.5 pb-1">
         <p className={EYEBROW_CLASS}>{title}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>

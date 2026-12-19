@@ -89,10 +89,35 @@ async def test_repeated_taps_on_disable_never_reenable_auto_renewal() -> None:
     assert AUTO_RENEW_CONFIRM_OFF_KEY not in manager.dialog_data
 
 
+@pytest.mark.parametrize(("enabled", "important"), [(True, False), (False, True)])
+async def test_only_switching_off_stays_longer(monkeypatch, enabled: bool, important: bool) -> None:
+    notices: list[tuple[str, bool]] = []
+
+    async def notice(callback: object, text: str, *, important: bool = False) -> None:
+        notices.append((text, important))
+
+    monkeypatch.setattr(handlers, "answer_notice", notice)
+    manager = _manager(
+        {"auto_renew_terms_id": "a" * 64, AUTO_RENEW_CONFIRM_OFF_KEY: True},
+        {SELECTED_SUBSCRIPTION_KEY: 7},
+    )
+    manager.item_id = "a" * 16
+    await on_auto_renew.__dishka_orig_func__(
+        AsyncMock(),
+        Button(Format("x"), id="auto_renew_on" if enabled else "auto_renew_off_confirm"),
+        manager,
+        set_recurring=AsyncMock(return_value=MagicMock(enabled=enabled)),
+        i18n=_i18n(),
+    )
+    key = "ntf-recurring.enabled" if enabled else "ntf-recurring.disabled"
+    assert notices == [(key, important)]
+
+
 async def test_enabling_against_changed_terms_says_so(monkeypatch) -> None:
     notices: list[str] = []
 
-    async def notice(callback: object, text: str) -> None:
+    async def notice(callback: object, text: str, *, important: bool = False) -> None:
+        assert important
         notices.append(text)
 
     monkeypatch.setattr(handlers, "answer_notice", notice)

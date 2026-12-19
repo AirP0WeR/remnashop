@@ -189,7 +189,7 @@ export function BlacklistMatchesCard({ reloadKey, canUnblockAll, onUnblocked }: 
                   <motion.tr
                     key={match.user.id}
                     onClick={() => setDetailsUser(match.user)}
-                    className="cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-white/[0.04] [&>td:first-child]:rounded-l-full [&>td:last-child]:rounded-r-full"
+                    className="cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-tint/[0.04] [&>td:first-child]:rounded-l-full [&>td:last-child]:rounded-r-full"
                   >
                     <td className="h-15 px-3">
                       <div className="flex items-center gap-2.5">

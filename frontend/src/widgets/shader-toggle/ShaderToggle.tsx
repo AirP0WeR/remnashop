@@ -11,7 +11,7 @@ export function ShaderToggle() {
   const state = useAppearance();
   const muted = useShaderMuted();
 
-  if (state.kind === "ready" && !state.data.shader_enabled) return null;
+  if (state.kind === "ready" && state.data.background_mode !== "ANIMATED") return null;
 
   const label = t(muted ? "header.shaderOn" : "header.shaderOff");
 

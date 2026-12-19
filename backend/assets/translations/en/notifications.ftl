@@ -75,6 +75,9 @@ ntf-transaction-fulfilled-manually = { $actor } issued order #{ $order_id } for 
 ntf-paid-order-not-fulfilled = Order #{ $order_id }: { $money } via { $gateway_type } is paid, but no subscription was issued yet; check it.
     .title = Paid order not issued!
     .emoji = ⚠️
+ntf-saved-charge-unknown = Order #{ $order_id }: YooKassa never confirmed the { $money } charge to a saved card. Check the payment in your YooKassa account: the money may have been taken.
+    .title = Saved card charge unconfirmed!
+    .emoji = ⚠️
 ntf-broadcast-completed = Broadcast #{ $broadcast_id } finished: { $sent } delivered, { $failed } failed, { $blocked } blocked the bot.
     .title = Broadcast finished!
 ntf-daily-report = { $new_users } new users, { $new_payers } new payers, revenue { $revenue_money }.
@@ -679,18 +682,22 @@ ntf-customer-recurring-payment-upcoming =
        *[no] Subscription #{ $subscription_id }
     } renews automatically: on { $scheduled_at } we charge { $money }. If you don't want to renew, turn off auto-renewal on the subscription card.
     .title = Your subscription will renew soon
+    .emoji = ⏳
 ntf-customer-recurring-payment-failed = We could not automatically pay for your subscription because { $reason_text }. { $has_next_attempt ->
     [yes] Next attempt: { $next_attempt_at }.
    *[no] Another attempt has not been scheduled yet.
     } Check your balance or renew manually.
     .title = Automatic payment failed
+    .emoji = ⚠️
 ntf-customer-recurring-payment-paused = Automatic renewal is paused because { $reason_text }. { $has_next_attempt ->
     [yes] The next check is scheduled for { $next_attempt_at }.
    *[no] Check your subscription settings or contact support.
     } Your paid period remains available.
     .title = Check your auto-renewal settings
+    .emoji = ⏸️
 ntf-customer-recurring-payment-exhausted = We could not automatically renew your subscription because { $reason_text }. Automatic renewal has stopped. Renew manually to keep your access.
     .title = Your subscription needs renewal
+    .emoji = ⛔
 # the payment page and the fiscal receipt name the order with this
 payment-description = Subscription “{ $plan }”, { $period }
 payment-period = { $unit ->
@@ -747,3 +754,4 @@ ntf-customer-subscription-switch-off = Your subscription { $action ->
        *[no] Subscription status
     }
     .emoji = 🚨
+recurring-terms-saved-card = - The card is saved to your account: you can pay for purchases with it without entering its details, and you confirm every payment yourself. Unlink the card at any time

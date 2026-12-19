@@ -30,7 +30,7 @@ import { initials } from "@shared/lib/initials";
 
 const TOOLTIP_SIDES = ["right", "bottom", "top", "top-start", "top-end"] as const;
 const MENU_ITEM =
-  "flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-white/[0.07]";
+  "flex h-9 w-full items-center gap-2.5 rounded-popover-item px-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-tint/[0.07]";
 const noop = () => undefined;
 
 const SAMPLE_STORIES: Announcement[] = [
@@ -214,7 +214,7 @@ export function HintsSection() {
           {k("s.hintHeading")}
           <FieldHint text={long} side="bottom" />
         </h3>
-        <div className="flex items-center justify-between rounded-full bg-white/[0.04] px-3 py-2">
+        <div className="flex items-center justify-between rounded-full bg-tint/[0.04] px-3 py-2">
           <span className="text-sm text-foreground/80">{k("s.hintEnd")}</span>
           <FieldHint text={long} side="bottom" align="end" />
         </div>
@@ -262,7 +262,7 @@ export function MenusSection() {
   const k = useKit();
   const items = (
     <>
-      <button type="button" className={`${MENU_ITEM} bg-white/[0.07]`}>
+      <button type="button" className={`${MENU_ITEM} bg-tint/[0.07]`}>
         <Pencil className="size-4 shrink-0" />
         {k("s.edit")}
       </button>
@@ -301,7 +301,7 @@ export function MenusSection() {
       <Specimen name="POPOVER_CLASS · p-1.5 · p-3 · solid" usage={k("u.popover")}>
         <div className={`${POPOVER_CLASS} w-44 p-1.5`}>{items}</div>
         <div className={`${POPOVER_CLASS} w-44 p-3 text-sm text-muted-foreground`}>{k("s.body")}</div>
-        <div className="w-44 rounded-popover border border-white/[0.14] bg-popover p-1.5">{items}</div>
+        <div className="w-44 rounded-popover border border-tint/[0.14] bg-popover p-1.5">{items}</div>
       </Specimen>
     </DebugSection>
   );
@@ -317,7 +317,7 @@ export function StatesSection() {
         <Spinner size="card" />
       </Specimen>
       <Specimen name="RefetchSpinner" usage={k("u.refetchSpinner")} stage="stretch">
-        <div className="relative h-16 rounded-xl border border-dashed border-white/[0.12]">
+        <div className="relative h-16 rounded-xl border border-dashed border-tint/[0.12]">
           <RefetchSpinner />
         </div>
       </Specimen>
@@ -329,28 +329,28 @@ export function StatesSection() {
           {isOpen ? k("s.hide") : k("s.show")}
         </Button>
         <Collapse open={isOpen}>
-          <p className="rounded-xl bg-white/[0.04] p-3 text-sm text-foreground/80">{k("s.collapseText")}</p>
+          <p className="rounded-xl bg-tint/[0.04] p-3 text-sm text-foreground/80">{k("s.collapseText")}</p>
         </Collapse>
       </Specimen>
       <Specimen name='EmptyState size="page | card" · icon' usage={k("u.empty")} stage="stretch" wide>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-dashed border-white/[0.12]">
+          <div className="rounded-xl border border-dashed border-tint/[0.12]">
             <EmptyState text={k("s.emptyPage")} size="page" />
           </div>
-          <div className="rounded-xl border border-dashed border-white/[0.12]">
+          <div className="rounded-xl border border-dashed border-tint/[0.12]">
             <EmptyState text={k("s.emptyCard")} size="card" />
           </div>
-          <div className="rounded-xl border border-dashed border-white/[0.12]">
+          <div className="rounded-xl border border-dashed border-tint/[0.12]">
             <EmptyState text={k("s.emptySearch")} icon={SearchX} size="card" />
           </div>
         </div>
       </Specimen>
       <Specimen name='ErrorState size="page | card"' usage={k("u.error")} stage="stretch" wide>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-dashed border-white/[0.12]">
+          <div className="rounded-xl border border-dashed border-tint/[0.12]">
             <ErrorState text={k("s.error")} size="page" />
           </div>
-          <div className="rounded-xl border border-dashed border-white/[0.12]">
+          <div className="rounded-xl border border-dashed border-tint/[0.12]">
             <ErrorState text={k("s.error")} size="card" />
           </div>
         </div>

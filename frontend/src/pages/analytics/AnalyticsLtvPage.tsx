@@ -196,7 +196,7 @@ function Breakdown({ data }: { data: LtvBreakdown }) {
                     onClick={() => openUser(payer.user_id)}
                     className={TOP_GRID}
                   >
-                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.06] text-xs font-bold text-foreground">
+                    <span className="flex size-8 items-center justify-center rounded-full bg-tint/[0.06] text-xs font-bold text-foreground">
                       {initials(payer.name)}
                     </span>
                     <span className="min-w-0">

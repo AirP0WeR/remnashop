@@ -319,7 +319,7 @@ export function ReferralsListPage() {
                               <span className="flex min-w-0 items-center gap-2">
                                 <CornerUpLeft className="size-3.5 shrink-0 text-muted-foreground" />
                                 <span
-                                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-xs font-bold text-foreground"
+                                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-tint/[0.06] text-xs font-bold text-foreground"
                                 >
                                   {initials(item.referrer?.name)}
                                 </span>

@@ -22,6 +22,7 @@ from app.core.db.models import (
     Referral,
     ReferralInvite,
     ReferralReward,
+    SavedPaymentMethod,
     Subscription,
     Transaction,
     User,
@@ -60,6 +61,7 @@ REASSIGNED_USER_FKS: Final[frozenset[tuple[str, str]]] = frozenset(
         ("referral_invites", "used_by_id"),
         ("legal_acceptances", "user_id"),
         ("recurring_consents", "owner_user_id"),
+        ("saved_payment_methods", "user_id"),
     }
 )
 # history stays as it happened; sessions are revoked through SessionRevoker
@@ -178,6 +180,7 @@ class AccountMergeRepository:
             ReferralInvite.used_by_id,
             LegalAcceptance.user_id,
             RecurringConsent.owner_user_id,
+            SavedPaymentMethod.user_id,
         ):
             await self._move_owner(column, s, t)
 

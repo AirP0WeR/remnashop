@@ -286,6 +286,7 @@ LAYOUTS: Final[dict[str, CardLayout]] = {
         sections=_SUBSCRIPTION,
     ),
     "PaidOrderNotFulfilledEvent": CardLayout(sections=_PAYMENT, load_user=True),
+    "SavedChargeUnknownEvent": CardLayout(sections=_PAYMENT, load_user=True),
     "RecurringPaymentPausedEvent": CardLayout(sections=_SUBSCRIPTION, load_user=True),
     "RecurringPaymentExhaustedEvent": CardLayout(sections=_SUBSCRIPTION, load_user=True),
     "TelegramUserRegisteredEvent": CardLayout(

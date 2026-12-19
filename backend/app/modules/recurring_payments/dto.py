@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -34,6 +34,8 @@ class RecurringTerms(BaseModel):
     method_markup_percent: Decimal = ZERO_AMOUNT
     # the gateway's minimum payment the customer agreed to; later changes to it don't apply
     gateway_min_amount: Optional[Decimal] = None
+    # the text said the card is saved for later purchases
+    one_tap: bool = False
     lead_minutes: int
     retry_minutes: int
     retry_offsets_hours: tuple[int, ...]
@@ -66,7 +68,7 @@ class RecurringTerms(BaseModel):
 class RecurringPaymentDto:
     subscription_id: int
     source_transaction_id: Optional[int]
-    payment_method_id: Optional[str] = field(repr=False)
+    saved_method_id: Optional[int]
     shop_id: str
     enabled: bool
     customer_disabled: bool
@@ -102,8 +104,9 @@ class PaidOrderFacts:
     is_test: bool
     is_recurring: bool
     recurring_consent_id: Optional[int]
-    saved_payment_method_id: Optional[str] = field(repr=False)
-    payment_method_shop_id: Optional[str]
+    saved_method_id: Optional[int]
+    # the shop that saved the method
+    method_shop_id: Optional[str]
     final_price: Decimal
     currency: Currency
 

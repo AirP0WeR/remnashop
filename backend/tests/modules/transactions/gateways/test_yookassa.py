@@ -19,6 +19,7 @@ from app.modules.gateways.field_catalog import (
     gateway_splits_channels,
     validate_gateway_field_values,
 )
+from app.modules.saved_methods import CardLabelDto
 from app.modules.transactions.gateways.base import PaymentHttpClient, WebhookSignal
 from app.modules.transactions.gateways.yookassa import RELAY_ACCOUNT, YooKassaGateway
 from tests.modules.transactions.gateways.support import (
@@ -323,6 +324,32 @@ async def test_saved_method_is_taken_only_from_verified_api_data(saved: object) 
     assert payment is not None
     assert payment.saved_payment_method_id == ("token" if saved is True else None)
     assert "token" not in repr(payment)
+
+
+@pytest.mark.parametrize(
+    ("card", "expected"),
+    [
+        (
+            {"last4": "4444", "expiry_month": "08", "expiry_year": "2028"},
+            CardLabelDto(last4="4444", expiry_month=8, expiry_year=2028),
+        ),
+        ({"last4": "4444"}, CardLabelDto(last4="4444")),
+        (
+            {"last4": "44 <b>", "expiry_month": "13", "expiry_year": "abc"},
+            CardLabelDto(),
+        ),
+        ("not a card", None),
+        (None, None),
+    ],
+)
+async def test_card_label_takes_only_well_formed_values(
+    card: object, expected: Optional[CardLabelDto]
+) -> None:
+    method = {"id": "token", "type": "bank_card", "saved": True, "card": card}
+    http = HttpRecorder(json_response(_payment(payment_method=method)))
+    payment = await _gateway(http=http.client).check_payment(make_order(external_payment_id="yk-1"))
+    assert payment is not None
+    assert payment.card == expected
 
 
 @pytest.mark.parametrize("amount", [{}, {"value": "NaN", "currency": "RUB"}, {"value": "500"}])

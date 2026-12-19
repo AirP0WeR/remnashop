@@ -10,4 +10,8 @@ class GetPublicAppearanceUseCase:
 
     async def execute(self, target: AppearanceTarget) -> AppearanceSettingsDto:
         async with self._uow:
-            return await self._settings_repository.get_appearance_settings(target)
+            settings = await self._settings_repository.get_appearance_settings(target)
+        if settings.theme_enabled:
+            return settings
+        # switched off: kept for the owner, served to no one
+        return settings.model_copy(update={"theme_colors": {}, "custom_css": None})

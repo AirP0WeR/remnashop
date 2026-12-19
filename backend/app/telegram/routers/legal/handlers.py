@@ -58,12 +58,16 @@ async def _replace_sent(
 
 
 async def send_legal_document(
-    callback: CallbackQuery, redis: Redis, user: UserDto, runner: TranslatorRunner, markdown: str
+    event: Union[CallbackQuery, Message],
+    redis: Redis,
+    user: UserDto,
+    runner: TranslatorRunner,
+    markdown: str,
 ) -> None:
     """A document as one rich message with a close button, in place of the last one sent."""
-    bot: Bot = callback.bot  # type: ignore[assignment]
+    bot: Bot = event.bot  # type: ignore[assignment]
     sent = await bot.send_rich_message(
-        chat_id=callback.from_user.id,
+        chat_id=event.from_user.id,  # type: ignore[union-attr]
         rich_message=InputRichMessage(markdown=markdown),
         reply_markup=close_keyboard(runner),
     )
@@ -71,7 +75,7 @@ async def send_legal_document(
 
 
 async def send_recurring_terms(
-    callback: CallbackQuery,
+    event: Union[CallbackQuery, Message],
     redis: Redis,
     user: UserDto,
     runner: TranslatorRunner,
@@ -83,7 +87,7 @@ async def send_recurring_terms(
     title = next(
         (d.title for d in documents if d.kind is LegalDocumentKind.RECURRING_TERMS), None
     ) or premium_emoji_glyphs(runner.get("btn-legal.RECURRING_TERMS"))
-    await send_legal_document(callback, redis, user, runner, f"# {title}\n\n{text}")
+    await send_legal_document(event, redis, user, runner, f"# {title}\n\n{text}")
 
 
 async def send_legal_list(

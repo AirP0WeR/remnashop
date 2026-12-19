@@ -251,7 +251,7 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
           {activeCount > 0 && (
             <Pressable
               onClick={clearActive}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground"
             >
               <Trash2 className="size-4" />
               {t("header.clear")}
@@ -295,9 +295,9 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
                 type="button"
                 disabled={!canOpenLog}
                 onClick={() => openEntry({ entry })}
-                className={`${ROW_CLASS} enabled:hover:bg-white/[0.06] disabled:cursor-default`}
+                className={`${ROW_CLASS} enabled:hover:bg-tint/[0.06] disabled:cursor-default`}
               >
-                <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-foreground">
+                <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-full bg-tint/[0.06] text-foreground">
                   <EventTypeIcon entry={entry} className="size-3.5" />
                 </span>
                 <CellText
@@ -322,7 +322,7 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
                 <>
                   <span
                     className={`mt-px flex size-6 shrink-0 items-center justify-center rounded-full ${
-                      critical ? "bg-warning/15 text-warning" : "bg-white/[0.06] text-foreground"
+                      critical ? "bg-warning/15 text-warning" : "bg-tint/[0.06] text-foreground"
                     }`}
                   >
                     <AnnouncementIcon icon={a.icon} className="size-3.5" />
@@ -340,7 +340,7 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
                   {!a.seen && <span className="size-1.5 shrink-0 self-center rounded-full bg-primary" />}
                   {hasSlides && (
                     <span
-                      className="relative flex h-[44px] w-[26px] shrink-0 self-center items-center justify-center overflow-hidden rounded-md bg-white/[0.08] bg-cover bg-center"
+                      className="relative flex h-[44px] w-[26px] shrink-0 self-center items-center justify-center overflow-hidden rounded-md bg-tint/[0.08] bg-cover bg-center"
                       style={cover ? { backgroundImage: `url("${cover}")` } : undefined}
                     >
                       <Play className="size-3 fill-white text-white drop-shadow" />
@@ -360,7 +360,7 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
                       markSeen(a.id);
                     }
                   }}
-                  className={`${ROW_CLASS} hover:bg-white/[0.06]`}
+                  className={`${ROW_CLASS} hover:bg-tint/[0.06]`}
                 >
                   {content}
                 </Pressable>
@@ -372,7 +372,7 @@ export function NotificationsBell({ isOpen, anchorRef, popoverRef, onToggle, onC
           <Pressable
             type="button"
             onClick={() => openEntry()}
-            className="mt-1 flex h-9 w-full shrink-0 items-center justify-center rounded-popover-item text-sm font-medium text-primary transition-colors hover:bg-white/[0.07]"
+            className="mt-1 flex h-9 w-full shrink-0 items-center justify-center rounded-popover-item text-sm font-medium text-primary transition-colors hover:bg-tint/[0.07]"
           >
             {t("header.openEventLog")}
           </Pressable>

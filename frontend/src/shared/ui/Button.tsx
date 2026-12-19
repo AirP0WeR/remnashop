@@ -10,12 +10,12 @@ import { Pressable } from "@shared/ui/Pressable";
 export type ButtonVariant = "secondary" | "glass" | "glassAccent" | "glassSolid" | "glassDanger";
 
 const COLOR_CLASS: Record<ButtonVariant, string> = {
-  secondary: "border-border text-foreground/90 hover:bg-white/[0.06]",
-  glass: "border-glass-border bg-white/[0.03] text-foreground/90 hover:bg-white/[0.06]",
+  secondary: "border-border text-foreground/90 hover:bg-tint/[0.06]",
+  glass: "border-glass-border bg-tint/[0.03] text-foreground/90 hover:bg-tint/[0.06]",
   glassAccent: "border-primary/35 bg-primary/15 text-primary hover:bg-primary/20",
   glassSolid:
     "border-transparent bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-primary-hover",
-  glassDanger: "border-glass-border bg-white/[0.03] text-error hover:bg-error/10",
+  glassDanger: "border-glass-border bg-tint/[0.03] text-error hover:bg-error/10",
 };
 
 const TYPE_CLASS: Record<ButtonVariant, string> = {

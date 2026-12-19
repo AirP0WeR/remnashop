@@ -51,7 +51,7 @@ export function FullScreenMessage({ icon: Icon, tone, code, eyebrow, title, desc
           )}
         </div>
 
-        <div className="flex flex-col items-center gap-5 text-center md:items-start md:border-l md:border-white/10 md:max-w-xl md:pl-12 md:text-left">
+        <div className="flex flex-col items-center gap-5 text-center md:items-start md:border-l md:border-tint/10 md:max-w-xl md:pl-12 md:text-left">
           <span className={`${EYEBROW_TYPE_CLASS} ${TONE_CLASS[tone]}`}>{eyebrow}</span>
           <h1 className={`${MESSAGE_TITLE_CLASS} md:text-4xl`}>{title}</h1>
           <p className="max-w-md text-base text-muted-foreground">{description}</p>

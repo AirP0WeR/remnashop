@@ -1,13 +1,17 @@
 from dataclasses import fields as dataclass_fields
 
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db.models.appearance_settings import AppearanceSettings
 from app.core.db.models.oauth_settings import OAuthSettings
+from app.core.enums import BackgroundMode
 from app.modules.settings.dto import (
     AppearanceImageKind,
     AppearanceTarget,
+    ThemeColor,
     UpdateAppearanceSettingsDto,
+    UpdateAppearanceThemeDto,
     UpdateBotSettingsDto,
     UpdateOAuthSettingsDto,
     UpdateShopSettingsDto,
@@ -320,6 +324,58 @@ async def test_get_appearance_settings_returns_defaults_when_missing(
     assert settings.has_favicon is False
 
 
+async def test_solid_background_turns_the_legacy_shader_flag_off(
+    settings_repository: SettingsRepository,
+) -> None:
+    settings = await settings_repository.update_appearance_settings(
+        UpdateAppearanceSettingsDto(
+            target=AppearanceTarget.DASHBOARD, background_mode=BackgroundMode.SOLID
+        )
+    )
+
+    assert settings.background_mode == BackgroundMode.SOLID
+    assert settings.shader_enabled is False
+
+
+async def test_disabling_themes_switches_every_target_off_and_keeps_them(
+    settings_repository: SettingsRepository,
+) -> None:
+    for target in AppearanceTarget:
+        await settings_repository.set_appearance_theme(
+            UpdateAppearanceThemeDto(
+                target=target, theme_enabled=True, theme_colors={}, custom_css="body{}"
+            )
+        )
+
+    await settings_repository.disable_appearance_themes()
+
+    for target in AppearanceTarget:
+        settings = await settings_repository.get_appearance_settings(target)
+        assert settings.theme_enabled is False
+        assert settings.custom_css == "body{}"
+
+
+async def test_a_theme_color_no_longer_offered_is_dropped_on_read(
+    settings_repository: SettingsRepository, session: AsyncSession
+) -> None:
+    await settings_repository.set_appearance_theme(
+        UpdateAppearanceThemeDto(
+            target=AppearanceTarget.DASHBOARD,
+            theme_enabled=True,
+            theme_colors={ThemeColor.ERROR: "#ff0000"},
+            custom_css="",
+        )
+    )
+    await session.execute(
+        update(AppearanceSettings).values(theme_colors={"error": "#ff0000", "retired": "#000000"})
+    )
+    session.expire_all()
+
+    settings = await settings_repository.get_appearance_settings(AppearanceTarget.DASHBOARD)
+
+    assert settings.theme_colors == {ThemeColor.ERROR: "#ff0000"}
+
+
 async def test_update_appearance_settings_persists_partial_updates(
     settings_repository: SettingsRepository,
 ) -> None:
@@ -332,7 +388,7 @@ async def test_update_appearance_settings_persists_partial_updates(
             primary_color="#ff0000",
             shader_base="#111111",
             shader_tones=["#222222", None, "#444444"],
-            shader_enabled=False,
+            background_mode=BackgroundMode.STATIC,
             snow_enabled=True,
             snow_drifts_enabled=True,
         )
@@ -393,7 +449,7 @@ async def test_reset_appearance_settings_clears_all_fields(
             primary_color="#ff0000",
             shader_base="#111111",
             shader_tones=["#222222", None, "#444444"],
-            shader_enabled=False,
+            background_mode=BackgroundMode.STATIC,
             snow_enabled=True,
             snow_drifts_enabled=True,
         )

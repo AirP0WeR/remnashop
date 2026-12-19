@@ -116,7 +116,7 @@ function ParticipantSection({ title, icon: Icon, user, missingLabel, ipAddress }
         </InfoRow>
       )}
       {(telegramId || user?.username) && (
-        <div className="m-1 rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
+        <div className="m-1 rounded-xl border border-tint/[0.08] bg-tint/[0.02] p-1">
           <h4 className={SECTION_TITLE_CLASS}>
             <Send className="size-3.5" />
             {t("eventLog.detail.telegram")}

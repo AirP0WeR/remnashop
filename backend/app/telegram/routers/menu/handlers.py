@@ -21,9 +21,9 @@ from app.modules.subscriptions import (
     ActivateTrialSubscriptionUseCase,
     GetAvailableTrialUseCase,
     GetTrafficResetAnchorUseCase,
-    ListOwnActiveSubscriptionsUseCase,
     ListOwnSubscriptionsUseCase,
     next_traffic_reset,
+    owned_active,
 )
 from app.modules.users import UserDto
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
@@ -32,7 +32,7 @@ from app.telegram.i18n import format_wait, get_translator
 from app.telegram.notice import answer_notice
 from app.telegram.routers.menu.getters import connect_problem, menu_subscription
 from app.telegram.routers.purchase.handlers import PLAN_CODE_KEY
-from app.telegram.states import MainMenu, Purchase, Subscriptions, TrialCheck
+from app.telegram.states import MainMenu, Purchase, SavedMethods, Subscriptions, TrialCheck
 
 router = Router(name=__name__)
 
@@ -138,16 +138,14 @@ async def on_show_connect_problem(
     callback: CallbackQuery,
     widget: Keyboard,
     dialog_manager: DialogManager,
-    list_own_active_subscriptions: FromDishka[ListOwnActiveSubscriptionsUseCase],
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     get_traffic_reset_anchor: FromDishka[GetTrafficResetAnchorUseCase],
     i18n: FromDishka[TranslatorHub],
 ) -> None:
     user: UserDto = dialog_manager.middleware_data[USER_KEY]
-    active = await list_own_active_subscriptions(user)
-    subscription = menu_subscription(
-        active[0] if active else None, await list_own_subscriptions(user)
-    )
+    owned = await list_own_subscriptions(user)
+    active = owned_active(owned)
+    subscription = menu_subscription(active[0] if active else None, owned)
     problem = connect_problem(subscription)
     if subscription is None or not problem:
         # working again since the menu was drawn: redrawn with "Connect"
@@ -165,3 +163,9 @@ async def on_show_connect_problem(
         reset_in=format_wait(runner, reset) if reset is not None else "none",
     )
     await callback.answer(premium_emoji_glyphs(text), show_alert=True)
+
+
+async def on_saved_methods(
+    callback: CallbackQuery, widget: Keyboard, dialog_manager: DialogManager
+) -> None:
+    await dialog_manager.start(SavedMethods.LIST)

@@ -50,7 +50,7 @@ class RetryRecurringPaymentUseCase(UseCase[RecurringAdminActionDto, None]):
             customer_disabled=mandate.customer_disabled,
             pending=mandate.pending_transaction_id is not None,
             submitted=mandate.submitted_at is not None,
-            has_method=bool(mandate.payment_method_id),
+            has_method=bool(mandate.saved_method_id),
             authorized=terms is not None,
             overdue=overdue,
         ):

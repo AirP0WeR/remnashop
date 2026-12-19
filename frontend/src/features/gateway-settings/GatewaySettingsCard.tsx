@@ -712,7 +712,7 @@ export function GatewaySettingsCard({
           )}
           {dependentFields.map(renderValueField)}
           {groups.map(({ toggle, fields: groupFields }) => (
-            <div key={toggle.key} className="flex flex-col gap-3 border-t border-white/[0.08] pt-3">
+            <div key={toggle.key} className="flex flex-col gap-3 border-t border-tint/[0.08] pt-3">
               {renderFlag(toggle)}
               <Collapse open={isGroupOn(toggle.key)} className="flex flex-col gap-3">
                 {groupFields.map(renderValueField)}
@@ -748,7 +748,7 @@ export function GatewaySettingsCard({
           href={docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground max-md:hidden"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground max-md:hidden"
         >
           <BookOpen className="size-3.5" />
         </Pressable>

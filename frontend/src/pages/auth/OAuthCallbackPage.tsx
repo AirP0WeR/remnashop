@@ -76,7 +76,7 @@ export function OAuthCallbackScreen() {
       </div>
 
       <div className="relative flex size-44 items-center justify-center text-primary">
-        <span className="absolute inset-0 animate-spin rounded-full border-2 border-white/10 border-t-primary drop-shadow-[0_0_16px_currentColor] [animation-duration:1.4s]" />
+        <span className="absolute inset-0 animate-spin rounded-full border-2 border-tint/10 border-t-primary drop-shadow-[0_0_16px_currentColor] [animation-duration:1.4s]" />
         <BrandMark className="size-20" />
       </div>
       <div className="flex flex-col items-center gap-3">

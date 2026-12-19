@@ -23,7 +23,7 @@ const MASK = "🙈";
 // the card is drawn over the dashboard's own shader, as a still frame: a PNG snapshot can't see the
 // live canvas behind the page. The panel's glass goes over it, as on every page
 const CARD_CLASS =
-  "relative isolate flex w-[400px] flex-col gap-5 overflow-hidden rounded-3xl border border-white/[0.1] bg-surface bg-cover bg-center p-6 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]";
+  "relative isolate flex w-[400px] flex-col gap-5 overflow-hidden rounded-3xl border border-tint/[0.1] bg-surface bg-cover bg-center p-6 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]";
 // the shader frame's size: a soft gradient, upscaled for the 2x PNG without losing anything
 const SHADER_WIDTH = 400;
 const SHADER_HEIGHT = 720;

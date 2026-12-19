@@ -54,7 +54,7 @@ export function MediaField({ broadcast, fileName, canSet, canDelete, onChanged }
 
   if (!broadcast?.media_type) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-[18px] border border-dashed border-white/[0.18] bg-black/[0.24] py-2 pl-3.5 pr-2">
+      <div className="flex flex-wrap items-center gap-3 rounded-[18px] border border-dashed border-tint/[0.18] bg-well py-2 pl-3.5 pr-2">
         {input}
         <FileUp className="size-5 text-muted-foreground" />
         <span className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -74,7 +74,7 @@ export function MediaField({ broadcast, fileName, canSet, canDelete, onChanged }
   return (
     <div className="glass-well flex flex-wrap items-center gap-3 rounded-[18px] p-2">
       {input}
-      <span className="flex h-14 w-[88px] items-center justify-center rounded-[10px] bg-white/[0.06] text-muted-foreground">
+      <span className="flex h-14 w-[88px] items-center justify-center rounded-[10px] bg-tint/[0.06] text-muted-foreground">
         <Image className="size-5" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

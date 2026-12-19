@@ -27,6 +27,7 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `referrals` | Supporting | Two-level referral program — attribution, points ledger, reward payout (including granting reward subscriptions) |
 | `transactions` | Core | Checkout orchestration — turns a plan + gateway selection into a subscription purchase; the gateway adapters (`transactions/gateways/`), their webhooks and admin test payments |
 | `recurring_payments` | Core | YooKassa auto-renewal: the per-subscription mandate and its state machine (`transitions.py`, applied under lock by `lifecycle.py`), the customer's consent journal, the debit worker (reserve an order, submit, poll), the customer's own toggle and the admin list and actions (check/close/retry). `transactions` reaches it only through its `RecurringCheckout`/`RecurringOrderHooks` ports |
+| `saved_methods` | Core | The customer's YooKassa cards, saved to the account: the encrypted token, the masked card and `one_tap`, the consent to pay without the payment page; one physical card may be several rows, grouped by `same_card`. A card is saved only together with an auto-renewal consent; several subscriptions may renew from one. Own-cards list and removal under `/saved-methods/me`; removal switches auto-renewal off through the `SavedMethodUsage` port, which `recurring_payments` implements. Paying with a card lives in `transactions`: `saved_method_offer.py` decides which cards a channel offers (the YooKassa setting `one_tap_enabled`, off by default), `saved_charge.py` claims the order, charges and records the outcome; such an order stays open 24 hours, the life of YooKassa's idempotency key |
 | `cabinet_auth` | Generic | Customer sign-in for the web cabinet (`/cabinet/*`): Mini App `initData`, bot deeplink with an explicit confirm button, Telegram/Google/Yandex/OIDC OAuth (an OIDC email matches an account only with `oidc_trust_email`), email codes; also OAuth sign-in for the dashboard (`audience` field); `CABINET`-audience sessions that never pass `require_admin`, with their own refresh/CSRF cookies |
 | `identity_links` | Supporting | A signed-in customer links Telegram, OAuth or an email to their own account; a key owned by another account leads to a confirmed merge through `account_merge`; staff do the same for their own account, without a merge — email, Google and Yandex here too, but Telegram only from the dashboard profile (`/auth/identities/*`), since a Telegram may sign into the dashboard and a cabinet session must not be enough to set one |
 | `account_merge` | Supporting | Admin merge of two user accounts: per-conflict choices, the staff side keeps its role/login/block flag, child rows moved by one repository guarded by an FK test; depends on `users` only, publishes `AccountsMergedEvent` (`loyalty` subscribes) |
@@ -71,8 +72,8 @@ Every module's `tasks.py` is imported by both the worker and the scheduler (`--t
 |---|---|
 | `event_log` | Outbox → audit log and subscriber dispatch, outbox sweep and pruning ([events.md](events.md)) |
 | `subscriptions` | Purchase/renewal; `process_remnawave_webhook_task` — the api only verifies a panel webhook and queues it, the worker syncs the subscription, retries a failed sync and skips an event older than the last one applied to that panel user; `run_panel_sync_task` — an admin-started sync of every subscription from or to the panel. Nothing polls the panel on a schedule, webhooks carry its changes; `sweep_subscription_holds_task` — lifts admin pauses whose term has run out; `lift_blacklist_switch_offs_task` — lifts the blacklist reasons of an unblocked customer |
-| `transactions` | Expired-transaction pruning, paid-transaction reconciliation, `confirm_stars_payment_task` (the fallback when the bot's `successful_payment` handler can't settle the order in place) |
-| `recurring_payments` | A `*/5` tick that leases due mandates and queues one `process_one_recurring_payment_task` each; a daily wipe of saved cards withdrawn 30 days ago |
+| `transactions` | Expired-transaction pruning, paid-transaction reconciliation, `settle_saved_charges_task` (a `*/1` tick that resends or polls saved-card charges without an outcome), `confirm_stars_payment_task` (the fallback when the bot's `successful_payment` handler can't settle the order in place) |
+| `recurring_payments` | A `*/5` tick that leases due mandates and queues one `process_one_recurring_payment_task` each; a daily wipe of saved cards whose owner switched auto-renewal off 30 days ago |
 | `auth` | Stale sessions |
 | `announcements` | Syncs the public GitHub feed on a taskiq `interval` schedule (fires when the scheduler starts) and web-pushes admins once about an item that became due in the last 24 hours |
 | `notifications` | Delivers grouped events to admins by web push and Telegram |
@@ -96,8 +97,8 @@ overview      -> api_tokens, backups, broadcasts, email, event_log, notification
 cabinet_auth  -> access, auth, blacklist, email, legal, oauth, settings
 identity_links -> account_merge, auth, blacklist, cabinet_auth, email, oauth, settings
 analytics     -> advertising, pricing, promocodes, referrals, subscriptions, transactions
-transactions  -> gateways, legal, plans, pricing, settings, subscriptions
-recurring_payments -> gateways, plans, settings, subscriptions, transactions, users
+transactions  -> gateways, legal, plans, pricing, saved_methods, settings, subscriptions
+recurring_payments -> gateways, plans, saved_methods, settings, subscriptions, transactions, users
 referrals     -> plans, pricing, settings, subscriptions, transactions
 loyalty       -> account_merge, plans, pricing, subscriptions, transactions
 broadcasts    -> email, promocodes, settings, subscriptions, translations
@@ -117,12 +118,12 @@ legal         -> translations
 emoji_packs   -> settings
 event_log     -> notifications
 users         -> blacklist
-account_merge, announcements, gateways -> users
+account_merge, announcements, gateways, saved_methods -> users
 backups      -> gateways
 api_tokens, blacklist, connect_guide, pricing, translations -> (nothing)
 ```
 
-**There are no cycles.** The commerce core is layered `pricing → plans → subscriptions → transactions → referrals/promocodes`, each module importing only the ones to its left. Where a lower module needs something a higher one owns, it declares a port in its own `ports.py` (exported from `__init__.py`) and the higher module implements it through DI — e.g. `users.SessionRevoker`/`SubscriptionRevoker`/`PasskeyRevoker`/`OAuthIdentityLookup`/`SignInMethodCheck`/`PromocodeLiveness`, `auth.PasskeyCounter`, `plans.PlanReferenceCleaner`/`AnchorAmountRescaler`/`LoyaltyThresholdRescaler`, `subscriptions.ReferrerLookup`/`OrderFailer`/`OpenOrderCounter`, `transactions.PromocodeLiveness`/`PaymentsRestoredNotifier`/`RecurringCheckout`/`RecurringOrderHooks` (synchronous: they run in the transaction that moved the order's status, under its row lock), `subscriptions.RecurringPaymentCloser`, `recurring_payments.RecurringTermsTexts`, `settings.OidcIdentityCleaner`/`AudienceSessionRevoker`, `translations.DefaultBannerSeed`/`BotCommandsSync`. `core/ports.py` keeps only infrastructure ports (`EventPublisher`, `OutboxEntryDispatch`, `BotSignals`, the translator protocols). The less obvious ones:
+**There are no cycles.** The commerce core is layered `pricing → plans → subscriptions → transactions → referrals/promocodes`, each module importing only the ones to its left. Where a lower module needs something a higher one owns, it declares a port in its own `ports.py` (exported from `__init__.py`) and the higher module implements it through DI — e.g. `users.SessionRevoker`/`SubscriptionRevoker`/`PasskeyRevoker`/`OAuthIdentityLookup`/`SignInMethodCheck`/`PromocodeLiveness`/`SavedMethodEraser`, `auth.PasskeyCounter`, `plans.PlanReferenceCleaner`/`AnchorAmountRescaler`/`LoyaltyThresholdRescaler`, `subscriptions.ReferrerLookup`/`OrderFailer`/`OpenOrderCounter`, `transactions.PromocodeLiveness`/`PaymentsRestoredNotifier`/`RecurringCheckout`/`RecurringOrderHooks` (synchronous: they run in the transaction that moved the order's status, under its row lock), `subscriptions.RecurringPaymentCloser`, `recurring_payments.RecurringTermsTexts`, `saved_methods.SavedMethodUsage`, `settings.OidcIdentityCleaner`/`AudienceSessionRevoker`, `translations.DefaultBannerSeed`/`BotCommandsSync`. `core/ports.py` keeps only infrastructure ports (`EventPublisher`, `OutboxEntryDispatch`, `BotSignals`, the translator protocols). The less obvious ones:
 
 - `ReferrerLookup` — `subscriptions`' `PurchaseEligibility` asks whether a user was invited (INVITED plans); `referrals` aliases its `ReferralRepository` to it.
 - `BotCommandsSync` — `translations` re-pushes the bot's command menu after an edit or a locale change; `settings` implements it with `BotCommandsPusher`, since only it holds the bot token.

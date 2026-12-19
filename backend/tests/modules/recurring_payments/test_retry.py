@@ -22,6 +22,7 @@ from app.core.utils.time import datetime_now
 from app.modules.recurring_payments.dto import (
     SetRecurringPaymentDto,
 )
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.transactions.dto import (
     CreateTransactionDto,
     HandleWebhookDto,
@@ -197,6 +198,7 @@ async def test_a_cancellation_webhook_before_cron_still_schedules_a_bank_retry(
         uow,
         case.dispatch,
         make_recurring_lifecycle(transaction_repository.session),
+        SavedMethodRepository(transaction_repository.session),
     )
     await handler.system(
         HandleWebhookDto(
@@ -295,7 +297,7 @@ async def test_manual_stars_renewal_keeps_authorization_and_supersedes_an_unsent
     assert after.enabled and not after.customer_disabled
     assert after.source_transaction_id == original.source_transaction_id
     assert after.consent_id == original.consent_id
-    assert after.payment_method_id == original.payment_method_id
+    assert after.saved_method_id == original.saved_method_id
     assert after.pending_transaction_id is None
     assert not case.provider.posts
     assert (
@@ -413,7 +415,7 @@ async def test_provider_side_withdrawal_cannot_be_retried_with_the_saved_method(
     original = await case.repository.get(case.subscription.id)
     await case.worker.system()
     after = await case.repository.get(case.subscription.id)
-    assert not after.enabled and after.payment_method_id is None
+    assert not after.enabled and after.saved_method_id is None
     assert after.pending_transaction_id is None
     assert after.last_error == "permission_revoked"
     assert await case.repository.consent_terms(original.consent_id) is None
@@ -483,6 +485,7 @@ async def test_late_verified_success_resumes_the_original_authorization_without_
         uow,
         case.dispatch,
         make_recurring_lifecycle(transaction_repository.session),
+        SavedMethodRepository(transaction_repository.session),
     )
     await handler.system(
         HandleWebhookDto(
@@ -632,6 +635,7 @@ async def test_late_cancel_webhook_resolves_lost_create_response_without_new_deb
         uow,
         case.dispatch,
         make_recurring_lifecycle(session),
+        SavedMethodRepository(transaction_repository.session),
     )
     callback = HandleWebhookDto(
         gateway_type=PaymentGatewayType.YOOKASSA,
@@ -669,9 +673,9 @@ async def test_late_cancel_webhook_resolves_lost_create_response_without_new_deb
         assert after.enabled and after.retry_count == 1 and after.last_error == reason
         assert await notice_types(session) == [*notices_before, "RecurringPaymentFailedEvent"]
     else:
-        assert not after.enabled and after.payment_method_id is None and after.last_error == reason
+        assert not after.enabled and after.saved_method_id is None and after.last_error == reason
     if reason == "permission_revoked":
-        assert after.payment_method_id is None
+        assert after.saved_method_id is None
 
 
 @pytest.mark.usefixtures("production_session_mode")
@@ -705,3 +709,19 @@ async def test_an_unknown_stored_reason_keeps_the_mandate_out_of_the_debit_queue
     assert case.subscription.id not in await case.repository.list_due(
         datetime_now(), due_before=future, limit=100
     )
+
+
+@pytest.mark.parametrize(
+    "reason", ["permission_revoked", "card_expired", "payment_method_restricted"]
+)
+async def test_a_card_the_bank_withdrew_from_renewal_is_no_longer_offered_for_one_tap(
+    case, session, uow, reason
+):
+    card_id = (await case.repository.get(case.subscription.id)).saved_method_id
+    async with uow:
+        await SavedMethodRepository(session).allow_one_tap(card_id)
+    case.provider.status = "canceled"
+    case.provider.cancellation_reason = reason
+    await case.worker.system()
+    card = await SavedMethodRepository(session).find(card_id)
+    assert card is not None and card.one_tap is False

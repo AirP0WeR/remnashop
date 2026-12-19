@@ -178,7 +178,7 @@ export function NotificationChannelsForm() {
           </SectionRows>
 
           {/* SectionRows divided's line and spacing, the column heads outside the rows so no line follows them */}
-          <div className="mt-2 border-t border-white/[0.08] pt-2">
+          <div className="mt-2 border-t border-tint/[0.08] pt-2">
             {/* over the rows' switches: 48px each, 8px apart, 16px from the edge as in a Row; -mb-3 pulls the
                 first row's switches up close under the heads */}
             <div className={`-mb-3 flex justify-end gap-2 pr-4 ${EYEBROW_CLASS}`}>

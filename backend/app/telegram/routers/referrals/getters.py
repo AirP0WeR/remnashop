@@ -26,8 +26,8 @@ from app.modules.referrals import (
 from app.modules.settings import GetCabinetAuthSettingsUseCase, GetShopSettingsUseCase
 from app.modules.subscriptions import (
     GetAvailableTrialUseCase,
-    ListOwnActiveSubscriptionsUseCase,
     ListOwnSubscriptionsUseCase,
+    owned_active,
 )
 from app.modules.translations import strip_serializer_escapes
 from app.modules.users import UserDto
@@ -86,7 +86,6 @@ async def referrals_getter(
     dialog_manager: DialogManager,
     config: FromDishka[AppConfig],
     get_banner: FromDishka[GetBannerForDisplayUseCase],
-    list_own_active_subscriptions: FromDishka[ListOwnActiveSubscriptionsUseCase],
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     get_available_trial: FromDishka[GetAvailableTrialUseCase],
     get_cabinet_auth_settings: FromDishka[GetCabinetAuthSettingsUseCase],
@@ -102,9 +101,9 @@ async def referrals_getter(
 ) -> dict[str, Any]:
     user: UserDto = dialog_manager.middleware_data[USER_KEY]
     runner = get_translator(i18n, user)
-    active = await list_own_active_subscriptions(user)
     # the purchase cap counts an expired subscription too, as checkout does
     owned = await list_own_subscriptions(user)
+    active = owned_active(owned)
     can_purchase, referral_enabled, single_subscription = await menu_flags(
         owned, get_shop_settings, get_referral_settings
     )

@@ -250,7 +250,7 @@ export function WindowInspector({
               onChange={(event) => void handleFileChange(event)}
             />
             {/* the picture itself shows on the preview; here only enough to tell it is there */}
-            <div className="flex aspect-video h-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.04]">
+            <div className="flex aspect-video h-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-tint/[0.04]">
               {banner ? (
                 <BannerMedia
                   url={banner.url}

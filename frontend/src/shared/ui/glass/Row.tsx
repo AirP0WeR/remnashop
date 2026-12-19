@@ -101,7 +101,7 @@ export function Row({ icon, tone, glyph, label, description, hint, children, onC
   const body = (
     <>
       {onClick ? (
-        <Pressable as="div" onClick={onClick} className={`${headClass} transition-colors hover:bg-white/[0.04]`}>
+        <Pressable as="div" onClick={onClick} className={`${headClass} transition-colors hover:bg-tint/[0.04]`}>
           {head}
         </Pressable>
       ) : (

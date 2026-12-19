@@ -78,7 +78,7 @@ async def on_auto_renew_terms(
         # the terms on offer while off, the accepted ones while on
         terms = state.accepted_terms if state.enabled else (state.terms or state.accepted_terms)
     if terms is None:
-        await answer_notice(callback, runner.get("ntf-recurring.unavailable"))
+        await answer_notice(callback, runner.get("ntf-recurring.unavailable"), important=True)
         return
     await send_recurring_terms(
         callback, redis, user, runner, list_visible_legal_documents, terms.text
@@ -114,7 +114,7 @@ async def on_auto_renew(
     if widget.widget_id == "auto_renew_on":
         terms_id = dialog_manager.dialog_data.get("auto_renew_terms_id")
         if terms_id is None or dialog_manager.item_id != consent_callback_id(terms_id):  # type: ignore[attr-defined]
-            await answer_notice(callback, runner.get("ntf-recurring.terms-changed"))
+            await answer_notice(callback, runner.get("ntf-recurring.terms-changed"), important=True)
             return
     try:
         result = await set_recurring(
@@ -135,11 +135,14 @@ async def on_auto_renew(
                 if error.code is ErrorCode.RECURRING_TERMS_CHANGED
                 else "ntf-recurring.unavailable"
             ),
+            important=True,
         )
         return
     await answer_notice(
         callback,
         runner.get("ntf-recurring.enabled" if result.enabled else "ntf-recurring.disabled"),
+        # switching off warns that a charge already sent may still go through
+        important=not result.enabled,
     )
 
 

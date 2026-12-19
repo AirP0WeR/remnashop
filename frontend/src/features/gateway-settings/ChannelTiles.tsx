@@ -42,7 +42,7 @@ export function ChannelTiles({
               disabled={disabled || unsupported}
               onClick={() => onChange({ [key]: !on })}
               className={`flex min-h-12 items-center gap-2.5 rounded-[24px] border py-1 pl-2 pr-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                on ? "border-primary/35 bg-primary/10" : "border-glass-border bg-white/[0.03] enabled:hover:bg-white/[0.06]"
+                on ? "border-primary/35 bg-primary/10" : "border-glass-border bg-tint/[0.03] enabled:hover:bg-tint/[0.06]"
               }`}
             >
               <IconCircle icon={Icon} tone={on ? "accent" : "neutral"} />

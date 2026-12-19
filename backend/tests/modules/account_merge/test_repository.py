@@ -41,9 +41,11 @@ from app.modules.account_merge.repository import (
     AccountMergeRepository,
 )
 from app.modules.account_merge.rules import merged_user_fields
+from app.modules.saved_methods.repository import SavedMethodRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 from tests.modules.loyalty.factories import paid_order
+from tests.modules.saved_methods.factories import save_card
 
 
 @pytest.fixture
@@ -472,3 +474,16 @@ async def test_reassign_moves_customer_notifications_dedup_by_outbox(
 
     rows = (await session.scalars(select(CustomerNotification))).all()
     assert sorted((r.user_id, r.outbox_id) for r in rows) == [(target.id, 1), (target.id, 2)]
+
+
+async def test_reassign_moves_saved_cards(
+    session: AsyncSession, user_repository: UserRepository, merge_repository
+) -> None:
+    source = await user_repository.create(CreateUserDto(name="s"))
+    target = await user_repository.create(CreateUserDto(name="t"))
+    card = await save_card(session, source.id)
+
+    await merge_repository.reassign(source.id, target.id, {})
+
+    cards = await SavedMethodRepository(session).list_by_user(target.id)
+    assert [moved.id for moved in cards] == [card.id]

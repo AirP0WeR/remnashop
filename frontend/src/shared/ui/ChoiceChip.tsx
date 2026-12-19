@@ -29,7 +29,7 @@ export function ChoiceChip({
       } disabled:cursor-not-allowed disabled:opacity-50 ${
         active
           ? "border-primary/35 bg-primary/15 text-primary"
-          : "border-glass-border bg-white/[0.03] text-foreground/90 enabled:hover:bg-white/[0.06]"
+          : "border-glass-border bg-tint/[0.03] text-foreground/90 enabled:hover:bg-tint/[0.06]"
       } ${className}`}
       {...props}
     >

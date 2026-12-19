@@ -1,4 +1,8 @@
-from app.modules.settings.bootstrap import enable_password_login, read_bot_settings
+from app.modules.settings.bootstrap import (
+    disable_appearance_themes,
+    enable_password_login,
+    read_bot_settings,
+)
 from app.modules.settings.bot_commands import BOT_COMMANDS
 from app.modules.settings.branding import push_icon_path
 from app.modules.settings.captcha_surge import keep_surge_captcha_on, surge_captcha_on
@@ -69,6 +73,7 @@ __all__ = [
     "ShopSettingsDto",
     "SmtpProfileDto",
     "bot_username",
+    "disable_appearance_themes",
     "enable_password_login",
     "fetch_bot_status",
     "get_settings_providers",

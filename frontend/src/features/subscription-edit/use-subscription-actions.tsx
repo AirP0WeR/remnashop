@@ -1,4 +1,4 @@
-import { CirclePlay, Link2, Pause, RefreshCw, RotateCcw } from "lucide-react";
+import { CirclePlay, Link2, Pause, QrCode, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +12,7 @@ import {
 import { useAccountPermissions } from "@entities/user/use-current-user";
 import { PanelSyncDialog } from "@features/subscription-edit/PanelSyncDialog";
 import { SubscriptionHoldDialog } from "@features/subscription-edit/SubscriptionHoldDialog";
+import { SubscriptionQrDialog } from "@features/subscription-edit/SubscriptionQrDialog";
 import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
 import type { ActionMenuItem } from "@shared/ui/ActionMenu";
@@ -27,6 +28,7 @@ export function useSubscriptionActions(
   const [isSyncingWithPanel, setIsSyncingWithPanel] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
   const [isConfirmingResume, setIsConfirmingResume] = useState(false);
+  const [isShowingQr, setIsShowingQr] = useState(false);
 
   const run = async (action: () => Promise<SubscriptionListItem>, done: string) => {
     try {
@@ -59,6 +61,7 @@ export function useSubscriptionActions(
 
   const items: ActionMenuItem[] = [];
   if (subscription.status !== "DELETED") {
+    items.push({ label: t("subscriptions.actions.showQr"), icon: QrCode, onClick: () => setIsShowingQr(true) });
     const isHeld = subscription.switch_offs.some((off) => off.source === "ADMIN");
     const isOffByShop =
       subscription.switch_offs.some((off) => off.source !== "ADMIN") ||
@@ -166,6 +169,7 @@ export function useSubscriptionActions(
         {resumeConfirm}
         {panelSync}
         {hold}
+        {isShowingQr && <SubscriptionQrDialog url={subscription.url} onClose={() => setIsShowingQr(false)} />}
       </>
     ),
   };

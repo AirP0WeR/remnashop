@@ -1843,6 +1843,9 @@
       },
       "AppearanceResponse": {
         "properties": {
+          "background_mode": {
+            "$ref": "#/components/schemas/BackgroundMode"
+          },
           "brand_name": {
             "anyOf": [
               {
@@ -1853,6 +1856,17 @@
               }
             ],
             "title": "Brand Name"
+          },
+          "custom_css": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Css"
           },
           "has_app_icon": {
             "title": "Has App Icon",
@@ -1920,6 +1934,16 @@
           "snow_enabled": {
             "title": "Snow Enabled",
             "type": "boolean"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
           }
         },
         "required": [
@@ -1927,9 +1951,12 @@
           "primary_color",
           "shader_base",
           "shader_tones",
+          "background_mode",
           "shader_enabled",
           "snow_enabled",
           "snow_drifts_enabled",
+          "theme_colors",
+          "custom_css",
           "has_logo",
           "has_favicon",
           "has_app_icon"
@@ -1944,6 +1971,42 @@
         ],
         "title": "AppearanceTarget",
         "type": "string"
+      },
+      "AppearanceThemeResponse": {
+        "properties": {
+          "custom_css": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Css"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
+          },
+          "theme_enabled": {
+            "title": "Theme Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme_enabled",
+          "theme_colors",
+          "custom_css"
+        ],
+        "title": "AppearanceThemeResponse",
+        "type": "object"
       },
       "AttachInvitedUserPreviewResponse": {
         "properties": {
@@ -2230,6 +2293,15 @@
         ],
         "title": "AuthResponse",
         "type": "object"
+      },
+      "BackgroundMode": {
+        "enum": [
+          "ANIMATED",
+          "STATIC",
+          "SOLID"
+        ],
+        "title": "BackgroundMode",
+        "type": "string"
       },
       "BackupKind": {
         "enum": [
@@ -5880,6 +5952,19 @@
             ],
             "title": "Replaces Order Id"
           },
+          "saved_method_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Method Id"
+          },
           "target_subscription_id": {
             "anyOf": [
               {
@@ -8272,6 +8357,12 @@
           "RENEW_PLAN_MISMATCH",
           "REQUEST_INVALID",
           "REVIEW_ACCOUNT_RESTRICTED",
+          "SAVED_CHARGE_IN_PROGRESS",
+          "SAVED_METHOD_CHARGING",
+          "SAVED_METHOD_DECLINED",
+          "SAVED_METHOD_NOT_AVAILABLE",
+          "SAVED_METHOD_NOT_FOUND",
+          "SAVED_METHOD_PRICE_REQUIRED",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",
           "SHOP_SUBSCRIPTION_LIMIT_INVALID",
@@ -12949,6 +13040,13 @@
             "title": "Items",
             "type": "array"
           },
+          "saved_methods": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMethodOfferResponse"
+            },
+            "title": "Saved Methods",
+            "type": "array"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -12956,7 +13054,8 @@
         },
         "required": [
           "items",
-          "total"
+          "total",
+          "saved_methods"
         ],
         "title": "PaymentMethodListResponse",
         "type": "object"
@@ -13265,6 +13364,8 @@
           "APPEARANCE_SETTINGS_MANAGE",
           "APPEARANCE_IMAGE_UPLOAD",
           "APPEARANCE_IMAGE_DELETE",
+          "APPEARANCE_THEME_MANAGE",
+          "APPEARANCE_THEME_VIEW",
           "GATEWAYS_VIEW",
           "GATEWAYS_UPDATE",
           "GATEWAYS_ACTIVE_SET",
@@ -18361,6 +18462,199 @@
         "title": "S3ConnectionTestResponse",
         "type": "object"
       },
+      "SavedMethodListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMethodResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SavedMethodListResponse",
+        "type": "object"
+      },
+      "SavedMethodOfferResponse": {
+        "properties": {
+          "asks_email": {
+            "title": "Asks Email",
+            "type": "boolean"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "expiry_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Month"
+          },
+          "expiry_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Year"
+          },
+          "gateway_type": {
+            "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recurring_available": {
+            "title": "Recurring Available",
+            "type": "boolean"
+          },
+          "recurring_required": {
+            "title": "Recurring Required",
+            "type": "boolean"
+          },
+          "requires_email": {
+            "title": "Requires Email",
+            "type": "boolean"
+          },
+          "saved_method_id": {
+            "title": "Saved Method Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "saved_method_id",
+          "gateway_type",
+          "currency",
+          "kind",
+          "last4",
+          "expiry_month",
+          "expiry_year",
+          "payment_method",
+          "requires_email",
+          "asks_email",
+          "recurring_available",
+          "recurring_required"
+        ],
+        "title": "SavedMethodOfferResponse",
+        "type": "object"
+      },
+      "SavedMethodResponse": {
+        "properties": {
+          "auto_renew_subscription_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Auto Renew Subscription Ids",
+            "type": "array"
+          },
+          "expiry_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Month"
+          },
+          "expiry_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Year"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "one_tap": {
+            "title": "One Tap",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "last4",
+          "expiry_month",
+          "expiry_year",
+          "one_tap",
+          "auto_renew_subscription_ids"
+        ],
+        "title": "SavedMethodResponse",
+        "type": "object"
+      },
       "ScaledAmountResponse": {
         "properties": {
           "new": {
@@ -20485,6 +20779,23 @@
         "title": "TestPushResponse",
         "type": "object"
       },
+      "ThemeColor": {
+        "enum": [
+          "foreground",
+          "muted-foreground",
+          "surface",
+          "popover",
+          "border",
+          "glass-border",
+          "tint",
+          "well",
+          "success",
+          "warning",
+          "error"
+        ],
+        "title": "ThemeColor",
+        "type": "string"
+      },
       "TimeToPayBucketResponse": {
         "properties": {
           "direct": {
@@ -21669,6 +21980,16 @@
       },
       "UpdateAppearanceRequest": {
         "properties": {
+          "background_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_name": {
             "anyOf": [
               {
@@ -21705,17 +22026,6 @@
               }
             ],
             "title": "Shader Base"
-          },
-          "shader_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shader Enabled"
           },
           "shader_tones": {
             "anyOf": [
@@ -21765,6 +22075,37 @@
           }
         },
         "title": "UpdateAppearanceRequest",
+        "type": "object"
+      },
+      "UpdateAppearanceThemeRequest": {
+        "properties": {
+          "custom_css": {
+            "maxLength": 20000,
+            "title": "Custom Css",
+            "type": "string"
+          },
+          "theme_colors": {
+            "additionalProperties": {
+              "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ThemeColor"
+            },
+            "title": "Theme Colors",
+            "type": "object"
+          },
+          "theme_enabled": {
+            "title": "Theme Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme_enabled",
+          "theme_colors",
+          "custom_css"
+        ],
+        "title": "UpdateAppearanceThemeRequest",
         "type": "object"
       },
       "UpdateBackupSettingsRequest": {

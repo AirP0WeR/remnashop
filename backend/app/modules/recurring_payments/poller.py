@@ -15,6 +15,7 @@ from app.modules.recurring_payments.policy import (
     PENDING_TIMEOUT_HOURS,
 )
 from app.modules.recurring_payments.repository import RecurringPaymentRepository
+from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions import PurchaseSubscriptionDispatch
 from app.modules.transactions import (
     PaymentGatewayFactory,
@@ -47,6 +48,7 @@ class RecurringPoller:
         user_repository: UserRepository,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
+        saved_method_repository: SavedMethodRepository,
     ) -> None:
         self._recurring = recurring_repository
         self._lifecycle = recurring_lifecycle
@@ -57,6 +59,7 @@ class RecurringPoller:
         self._users = user_repository
         self._event_publisher = event_publisher
         self._uow = uow
+        self._saved_methods = saved_method_repository
 
     async def gateway(self) -> YooKassaGateway:
         settings = await self._gateways.get_raw_settings(PaymentGatewayType.YOOKASSA)
@@ -87,6 +90,7 @@ class RecurringPoller:
                 event_publisher=self._event_publisher,
                 uow=self._uow,
                 dispatch=self._dispatch,
+                saved_method_repository=self._saved_methods,
             )
             if moved:
                 logger.info(f"Recurring order '{order.id}' confirmed by YooKassa")

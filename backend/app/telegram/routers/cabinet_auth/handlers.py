@@ -106,7 +106,7 @@ async def on_start_webauth(
         if request.is_staff and taken:
             # a staff account never merges: asking to confirm would only end in a refusal
             await answer_link.execute(start, None, taken=True)
-            await answer_notice(message, runner.get("ntf-cabinet-link.staff-taken"))
+            await answer_notice(message, runner.get("ntf-cabinet-link.staff-taken"), important=True)
             return
         if request.is_staff:
             text = "ntf-cabinet-link.confirm-staff"
@@ -133,7 +133,7 @@ async def on_start_webauth(
         return
     if not config.cabinet.url:
         logger.warning("Bot sign-in link requested, but CABINET_DOMAIN is not set")
-        await answer_notice(message, runner.get("ntf-cabinet-login.unavailable"))
+        await answer_notice(message, runner.get("ntf-cabinet-login.unavailable"), important=True)
         return
     signin = await describe_signin.execute(start)
     if signin is not None:

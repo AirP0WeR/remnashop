@@ -262,7 +262,7 @@ async def test_last_document_gone_by_the_tap_removes_the_list() -> None:
 
 
 @pytest.mark.parametrize("locale", [Locale.EN, Locale.RU])
-async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Locale) -> None:
+async def test_confirm_window_links_the_offer_only_when_it_is_published(locale: Locale) -> None:
     manager = MagicMock()
     manager.middleware_data = {USER_KEY: SimpleNamespace(id=1, language=locale)}
     manager.dialog_data = {
@@ -286,7 +286,7 @@ async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Loc
             list_own_subscriptions=AsyncMock(return_value=[]),
             list_visible_legal_documents=_visible(documents),
             get_recurring_terms=AsyncMock(return_value=None),
-            get_own_recurring_payment=AsyncMock(return_value=None),
+            bot=MagicMock(me=AsyncMock(return_value=MagicMock(username="shop_bot"))),
             i18n=hub,
         )
         return str(data["window_text"])
@@ -295,18 +295,22 @@ async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Loc
     without = await _text([])
     not_accepted_by_paying = await _text([_revision(LegalDocumentKind.PERSONAL_DATA_CONSENT)])
 
-    assert "/terms" not in not_accepted_by_paying
-    assert "/terms" in with_documents.splitlines()[-1]
-    assert "/terms" not in without
+    # the offer, as the cabinet links it: a tap opens it in the bot
+    assert "?start=terms-offer" not in not_accepted_by_paying
+    assert "https://t.me/shop_bot?start=terms-offer" in with_documents.splitlines()[-1]
+    assert "?start=terms-offer" not in without
     assert without.endswith("</blockquote>")
 
 
 @pytest.mark.parametrize("locale", [Locale.EN, Locale.RU])
 def test_legal_texts_exist_in_each_locale(locale: Locale) -> None:
     runner = _hub(locale).get_translator_by_locale(locale.value)
+    links = {"bot_username": "shop_bot", "offer_payload": "o", "recurring_payload": "r"}
+    assert runner.get("frg-purchase-terms-notice", documents="offer", **links) != (
+        "frg-purchase-terms-notice"
+    )
     for key in (
         "msg-legal-list",
-        "frg-purchase-terms-notice",
         "btn-menu.legal",
         "command.terms",
         *(f"btn-legal.{kind}" for kind in LegalDocumentKind),

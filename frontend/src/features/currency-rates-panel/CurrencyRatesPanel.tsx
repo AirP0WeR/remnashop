@@ -220,7 +220,7 @@ function RateRow({
   return (
     <div
       className={`flex min-w-0 flex-col gap-3 rounded-2xl border p-3.5 transition-colors ${
-        isDirty ? "border-primary/35 bg-primary/[0.04]" : "border-white/[0.08] bg-white/[0.03]"
+        isDirty ? "border-primary/35 bg-primary/[0.04]" : "border-tint/[0.08] bg-tint/[0.03]"
       }`}
     >
       <div className="flex items-center gap-2.5">

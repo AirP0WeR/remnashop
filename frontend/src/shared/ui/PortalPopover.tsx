@@ -38,7 +38,7 @@ interface PortalPopoverProps extends Omit<HTMLMotionProps<"div">, "ref" | "class
 
 // glass-dialog's edge and shadow on an opaque fill, no blur
 const SOLID_GLASS_POPOVER_CLASS =
-  "rounded-popover bg-popover shadow-[inset_0_1px_0_rgb(255_255_255/0.2),inset_0_0_0_1px_rgb(255_255_255/0.12),0_0_0_1px_rgb(0_0_0/0.35),0_40px_80px_-24px_rgb(0_0_0/0.7)]";
+  "rounded-popover bg-popover shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-tint)_20%,transparent),inset_0_0_0_1px_color-mix(in_srgb,var(--color-tint)_12%,transparent),0_0_0_1px_rgb(0_0_0/0.35),0_40px_80px_-24px_rgb(0_0_0/0.7)]";
 const SOLID_POPOVER_CLASS = `${POPOVER_EDGE_CLASS} bg-popover`;
 
 function anchorWith(align: PortalPopoverProps["align"], trigger: DOMRect, maxHeight: number) {
