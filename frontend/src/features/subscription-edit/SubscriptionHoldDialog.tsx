@@ -162,9 +162,7 @@ function SubscriptionHoldBody({ subscription, onChanged }: Omit<SubscriptionHold
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span className="flex flex-col">
                     {t("subscriptions.hold.notify")}
-                    {notify && (
-                      <span className="text-xs text-muted-foreground">{t("subscriptions.hold.commentInNotice")}</span>
-                    )}
+                    <span className="text-xs text-muted-foreground">{t("subscriptions.hold.notifyHint")}</span>
                   </span>
                   <Switch checked={notify} onChange={setNotify} />
                 </div>
