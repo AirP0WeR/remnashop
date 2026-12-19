@@ -38,6 +38,7 @@ from app.modules.gateways import (
     GatewayRepository,
     YooKassaSettings,
     gateway_flags,
+    yookassa_checkout_settings,
 )
 from app.modules.legal import ACCEPTED_BY_PAYING, LegalAcceptanceRecorder
 from app.modules.plans import PlanDto
@@ -506,6 +507,10 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         )
         async with self._uow:
             gateway_settings = await self._load_gateway_settings(user_id, gateway_type, data)
+            if gateway_type is PaymentGatewayType.YOOKASSA:
+                gateway_settings = yookassa_checkout_settings(
+                    gateway_settings, reviewer=user.is_review_account, in_telegram=data.in_telegram
+                )
             assert_payment_method_offered(gateway_type, gateway_settings, data.payment_method)
             customer_email = await self._resolve_customer_email(
                 data, user, gateway_type, gateway_settings

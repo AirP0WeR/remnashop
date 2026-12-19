@@ -92,10 +92,13 @@ async def _auth_headers(
     session_repository: SessionRepository,
     uow: UnitOfWork,
     config: AppConfig,
+    *,
+    reviewer: bool = False,
 ) -> dict[str, str]:
     async with uow:
         user = await user_repository.create(
             CreateUserDto(
+                is_review_account=reviewer,
                 login="checkoutrouter",
                 password_hash=await hash_password("x", config.crypt_key.get_secret_value()),
                 name="checkoutrouter",
@@ -833,3 +836,66 @@ async def test_methods_response_keeps_items_unchanged(
         }
     ]
     assert "secret-token" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("reviewer", "consent", "expected"),
+    [(False, False, 201), (False, True, 409), (True, False, 201), (True, True, 201)],
+)
+async def test_review_enrollment(
+    client,
+    plan,
+    user_repository,
+    session_repository,
+    uow,
+    config,
+    gateway_repository,
+    reviewer,
+    consent,
+    expected,
+):
+    auth_headers = await _auth_headers(
+        user_repository, session_repository, uow, config, reviewer=reviewer
+    )
+    await gateway_repository.update_settings(
+        PaymentGatewayType.YOOKASSA,
+        {
+            "shop_id": "1000",
+            "api_key": "test_key",
+            "payment_mode": "single",
+            "review_recurring": "true",
+        },
+    )
+    await gateway_repository.set_active(PaymentGatewayType.YOOKASSA, True)
+    payload = {
+        "plan_id": plan.id,
+        "duration_days": 30,
+        "currency": "RUB",
+        "purchase_type": "NEW",
+        "gateway_type": "YOOKASSA",
+    }
+    response = await client.post(
+        f"{API_V1}/checkout/recurring-terms", json=payload, headers=auth_headers
+    )
+    assert response.status_code == 200
+    terms = response.json()["terms"]
+    assert (terms is not None) == reviewer
+    methods = (await client.get(f"{API_V1}/checkout/methods", headers=auth_headers)).json()["items"]
+    method = next(item for item in methods if item["gateway_type"] == "YOOKASSA")
+    assert method["recurring_available"] is reviewer
+    assert not method["recurring_required"]
+    count = len(_YOOKASSA_REQUESTS)
+    response = await client.post(
+        f"{API_V1}/checkout",
+        headers=auth_headers,
+        json={
+            **payload,
+            "recurring_consent": consent,
+            "recurring_terms_id": terms["terms_id"] if terms else "0" * 64,
+        },
+    )
+    assert response.status_code == expected
+    if expected == 201:
+        assert _YOOKASSA_REQUESTS[-1]["save_payment_method"] is consent
+    else:
+        assert len(_YOOKASSA_REQUESTS) == count

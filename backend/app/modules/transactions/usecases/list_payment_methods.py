@@ -11,6 +11,7 @@ from app.modules.gateways import (
     YOOKASSA_ALL_METHODS,
     GatewayRepository,
     gateway_flags,
+    yookassa_checkout_settings,
     yookassa_payment_methods,
     yookassa_recurring_enabled,
     yookassa_recurring_required,
@@ -74,7 +75,13 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                     and gateway_class.requires_customer_email(settings),
                     asks_email=shop_settings.payment_email is None,
                     recurring_available=gateway.type is PaymentGatewayType.YOOKASSA
-                    and yookassa_recurring_enabled(gateway.values),
+                    and yookassa_recurring_enabled(
+                        yookassa_checkout_settings(
+                            settings,
+                            reviewer=actor.is_review_account,
+                            in_telegram=data.in_telegram,
+                        )
+                    ),
                     recurring_required=gateway.type is PaymentGatewayType.YOOKASSA
                     and yookassa_recurring_required(gateway.values),
                     is_recommended=gateway.is_recommended,

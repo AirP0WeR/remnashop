@@ -4,7 +4,11 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, PaymentGatewayType, PurchaseType
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.modules.gateways import GatewayRepository, yookassa_recurring_enabled
+from app.modules.gateways import (
+    GatewayRepository,
+    yookassa_checkout_settings,
+    yookassa_recurring_enabled,
+)
 from app.modules.recurring_payments.checkout import RecurringCheckoutConsent
 from app.modules.recurring_payments.dto import CheckoutRecurringTermsDto, RecurringTerms
 from app.modules.recurring_payments.policy import recurring_policy
@@ -40,7 +44,11 @@ class GetCheckoutRecurringTermsUseCase(
         async with self._uow:
             settings = await self._gateways.get_raw_settings(PaymentGatewayType.YOOKASSA)
             prechecked = await self._recurring_checkout_consent.starts_ticked(
-                actor.id, data, settings
+                actor.id,
+                data,
+                yookassa_checkout_settings(
+                    settings, reviewer=actor.is_review_account, in_telegram=data.in_telegram
+                ),
             )
         return CheckoutRecurringTermsDto(terms=terms, prechecked=prechecked)
 
@@ -57,7 +65,13 @@ class GetCheckoutRecurringTermsUseCase(
             if not (
                 gateway.is_active
                 and gateway.is_configured
-                and yookassa_recurring_enabled(gateway.values)
+                and yookassa_recurring_enabled(
+                    yookassa_checkout_settings(
+                        settings,
+                        reviewer=actor.is_review_account,
+                        in_telegram=data.in_telegram,
+                    )
+                )
             ):
                 return None
             plan, user = await self._pricer.load_purchasable_plan(
@@ -84,7 +98,11 @@ class GetCheckoutRecurringTermsUseCase(
             return None
         return await build_recurring_terms(
             texts=self._recurring_terms_texts,
-            policy=recurring_policy(settings),
+            policy=recurring_policy(
+                yookassa_checkout_settings(
+                    settings, reviewer=actor.is_review_account, in_telegram=data.in_telegram
+                )
+            ),
             user_id=actor.id,
             plan_id=plan.id,
             target_subscription_id=data.target_subscription_id,
