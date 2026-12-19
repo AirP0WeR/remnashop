@@ -65,6 +65,15 @@ redis.call('HSET', KEYS[1], 'status', 'DONE', 'finished_at', ARGV[2])
 return 1
 """
 
+# absolute, never past what is already recorded: two chains of one lane reading
+# the same cursor must not push it a chunk too far
+_ADVANCE_CURSOR: Final[str] = """
+local current = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
+local target = tonumber(ARGV[2])
+if target > current then redis.call('HSET', KEYS[1], ARGV[1], target) end
+return math.max(current, target)
+"""
+
 _RELEASE_SLOT: Final[str] = """
 if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
 return 0
@@ -258,6 +267,9 @@ async def _handle_one(
         raise
     except AppError as error:
         return classify_bulk_error(error)
+    except Exception:
+        logger.exception(f"Bulk item '{item_id}' failed")
+        return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR.value)
 
 
 async def _process(
@@ -343,11 +355,11 @@ async def run_bulk_lane(
         pipe.expire(_failures_key(job_id), TTL_7D)
         for outcome, count in counts.items():
             pipe.hincrby(job_key, outcome.value.lower(), count)
-        pipe.hincrby(job_key, f"cursor:{lane}", len(chunk))
+        pipe.eval(_ADVANCE_CURSOR, 1, job_key, f"cursor:{lane}", cursor + len(chunk))
         pipe.llen(lane_key)
-        lane_length = (await pipe.execute())[-1]
+        *_, new_cursor, lane_length = await pipe.execute()
 
-    if cursor + len(chunk) < lane_length:
+    if new_cursor < lane_length:
         await requeue()
         return None
 

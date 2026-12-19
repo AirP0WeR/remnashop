@@ -33,6 +33,10 @@ def _no_panel_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bulk_jobs, "_PANEL_RETRY_DELAY_S", 0.0)
 
 
+class _WorkerDiedError(BaseException):
+    pass
+
+
 def _admin(revokes: Optional[list[str]] = None) -> SyntheticActor:
     return SyntheticActor(
         id=7,
@@ -138,15 +142,57 @@ async def test_redelivered_chunk_skips_taken_ids(redis: Redis) -> None:
     ) -> BulkOutcomeResult:
         calls.append(item_id)
         if item_id == 21 and calls.count(21) == 1:
-            raise RuntimeError("worker died")
+            raise _WorkerDiedError
         return _DONE
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(_WorkerDiedError):
         await run_bulk_lane(redis, job_id=job_id, lane=1, handle=handle, requeue=_noop_requeue)
     await run_bulk_lane(redis, job_id=job_id, lane=1, handle=handle, requeue=_noop_requeue)
 
     # the whole chunk was marked taken before the crash
     assert calls == [1, 11, 21]
+
+
+async def test_an_unexpected_error_fails_the_item_and_the_lane_goes_on(redis: Redis) -> None:
+    job_id = await _create(redis, [1, 2, 3])
+
+    async def handle(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        if item_id == 2:
+            raise RuntimeError("bug")
+        return _DONE
+
+    finished = await _drain(redis, job_id, handle)
+
+    assert len(finished) == 1
+    job = finished[0]
+    assert job.status == BulkJobStatus.DONE
+    assert (job.done, job.skipped, job.failed) == (2, 0, 1)
+    assert [(f.id, f.code) for f in job.failures] == [(2, "INTERNAL_ERROR")]
+
+
+async def test_two_chains_of_one_lane_lose_no_ids(redis: Redis) -> None:
+    ids = list(range(1100))  # lane 0: 110 ids, three chunks
+    job_id = await _create(redis, ids)
+    seen: Counter[int] = Counter()
+    chained = False
+
+    async def handle(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        nonlocal chained
+        if not chained:
+            chained = True
+            # a redelivered copy of this lane reads the same cursor mid-chunk
+            await run_bulk_lane(redis, job_id=job_id, lane=0, handle=handle, requeue=_noop_requeue)
+        seen[item_id] += 1
+        return _DONE
+
+    finished = await _drain(redis, job_id, handle)
+
+    assert seen == Counter(ids)
+    assert finished[0].done == 1100
 
 
 async def test_batch_handles_the_chunk_in_one_call(redis: Redis) -> None:
