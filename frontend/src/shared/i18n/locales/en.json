@@ -4541,16 +4541,7 @@
     },
     "hold": {
       "title": "Pause the subscription",
-      "until": "Duration",
-      "untilLifted": "No end date",
-      "custom": "Custom date",
-      "m30": "30 min",
-      "h1": "1 hour",
-      "h24": "24 hours",
-      "d7": "7 days",
-      "reason": "Reason",
       "comment": "Comment",
-      "commentPlaceholder": "Shown to the customer in the notice",
       "submit": "Pause",
       "error": "Failed to pause the subscription.",
       "torrents_one": "Torrent reports in 7 days: {{count}}",
@@ -4562,7 +4553,26 @@
         "PAYMENT_REVIEW": "Payment review",
         "OTHER": "Other"
       },
-      "silent": "Don't notify the customer"
+      "short": {
+        "m30": "30 min",
+        "h1": "1 h",
+        "h24": "24 h",
+        "d7": "7 d",
+        "forever": "∞",
+        "custom": "Date"
+      },
+      "for": {
+        "m30": "For 30 minutes",
+        "h1": "For 1 hour",
+        "h24": "For 24 hours",
+        "d7": "For 7 days",
+        "forever": "No end date",
+        "custom": "Until {{date}}"
+      },
+      "pickDate": "Pick a date",
+      "endsAt": "Until {{date}}",
+      "notify": "Notify the customer",
+      "commentInNotice": "The comment goes into the notice"
     },
     "panelSync": {
       "menuItem": "Sync with panel",
@@ -4651,16 +4661,14 @@
       "neverConnectedHint": "{{percent}} of paid"
     },
     "switchOff": {
-      "title": "Stop reasons",
       "pause": "Pause",
-      "pauseEnds": "Pause ends",
       "noEnd": "No end date",
-      "reason": "Pause reason",
-      "placedAt": "Paused at",
       "EXPIRY": "Expired",
       "CHANNEL": "Left the channel",
       "BLACKLIST": "Blacklisted",
-      "PANEL": "Disabled in the panel"
+      "PANEL": "Disabled in the panel",
+      "until": "Until {{date}}",
+      "alsoHolding": "Also held by"
     }
   },
   "donate": {
