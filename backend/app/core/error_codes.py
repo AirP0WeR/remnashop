@@ -39,6 +39,7 @@ class ErrorCode(UpperStrEnum):
     BACKUP_S3_KEYS_REQUIRED = auto()
     BACKUP_S3_LIST_FAILED = auto()
     BACKUP_S3_OBJECT_INVALID = auto()
+    BULK_FILTER_REQUIRED = auto()
     BULK_JOB_NOT_FOUND = auto()
     BULK_JOB_RUNNING = auto()
     BROADCAST_NOT_FOUND = auto()

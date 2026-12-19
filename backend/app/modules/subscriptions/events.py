@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from enum import auto
+from enum import StrEnum, auto
 from typing import Any, ClassVar, Literal, Optional, TypeAlias
 
 from app.core.enums import AddOnType, PurchaseType, SubscriptionStatus, UpperStrEnum
@@ -28,6 +28,11 @@ SubscriptionEditAction: TypeAlias = Literal[
     "squads",
     "update",
 ]
+
+
+class SubscriptionBulkAction(StrEnum):
+    DELETE = "delete"
+    EXTEND = "extend"
 
 
 class PanelSyncDirection(UpperStrEnum):
@@ -111,6 +116,20 @@ class PanelSyncStartedEvent(ActorEvent):
     direction: PanelSyncDirection
     # flags, and the squad replacements of a sync to the panel
     options: dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionBulkJobEvent(ActorEvent):
+    """A bulk action's start and finish; its per-subscription events carry the job id."""
+
+    category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
+    phase: Literal["started", "finished"]
+    bulk_action: SubscriptionBulkAction
+    job_id: str
+    total: int
+    done: int = 0
+    skipped: int = 0
+    failed: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)

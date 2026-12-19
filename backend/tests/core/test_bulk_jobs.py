@@ -17,6 +17,7 @@ from app.core.bulk_jobs import (
     ItemHandler,
     create_bulk_job,
     read_bulk_job,
+    read_bulk_job_actor,
     run_bulk_lane,
 )
 from app.core.enums import Role
@@ -287,6 +288,16 @@ async def test_failures_keep_ids_and_codes(redis: Redis) -> None:
     job = await read_bulk_job(redis, _SCOPE, job_id)
     assert (job.done, job.skipped, job.failed) == (1, 1, 0)
     assert [(f.id, f.code) for f in job.failures] == [(13, "USER_NOT_FOUND")]
+
+
+async def test_job_actor_is_the_initiator(redis: Redis) -> None:
+    job_id = await _create(redis, [1])
+
+    actor = await read_bulk_job_actor(redis, job_id)
+
+    assert (actor.id, actor.role) == (7, Role.ADMIN)
+    with pytest.raises(NotFoundError):
+        await read_bulk_job_actor(redis, "missing")
 
 
 async def test_read_with_wrong_scope_is_not_found(redis: Redis) -> None:

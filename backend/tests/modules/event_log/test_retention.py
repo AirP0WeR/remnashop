@@ -23,6 +23,7 @@ _KEPT_SUBSCRIPTION_EVENTS = {
     "PanelSyncCompletedEvent",
     "PanelSyncStartedEvent",
     "SubscriptionAddOnGrantedEvent",
+    "SubscriptionBulkJobEvent",
     "SubscriptionChangedEvent",
     "SubscriptionConfigSyncedEvent",
     "SubscriptionEditedEvent",

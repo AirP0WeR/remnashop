@@ -234,6 +234,13 @@ async def read_bulk_job(redis: Redis, scope: str, job_id: str) -> BulkJobDto:
     )
 
 
+async def read_bulk_job_actor(redis: Redis, job_id: str) -> SyntheticActor:
+    raw = await redis.hget(_job_key(job_id), "actor")  # type: ignore[misc]
+    if raw is None:
+        raise NotFoundError("Bulk job not found", code=ErrorCode.BULK_JOB_NOT_FOUND)
+    return restore_actor(json.loads(raw))
+
+
 async def _transition(
     redis: Redis, job_id: str, to: BulkJobStatus, time_field: str, *sources: BulkJobStatus
 ) -> bool:

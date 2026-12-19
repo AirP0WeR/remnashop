@@ -32,6 +32,9 @@ from app.modules.subscriptions.usecases.fulfill_purchase import FulfillPurchaseU
 from app.modules.subscriptions.usecases.get_available_trial import GetAvailableTrialUseCase
 from app.modules.subscriptions.usecases.get_panel_sync_status import GetPanelSyncStatusUseCase
 from app.modules.subscriptions.usecases.get_subscription import GetSubscriptionUseCase
+from app.modules.subscriptions.usecases.get_subscription_bulk_job import (
+    GetSubscriptionBulkJobUseCase,
+)
 from app.modules.subscriptions.usecases.get_subscription_list_stats import (
     GetSubscriptionListStatsUseCase,
 )
@@ -88,11 +91,18 @@ from app.modules.subscriptions.usecases.restore_due_panel_configs import (
     RestoreDuePanelConfigsUseCase,
 )
 from app.modules.subscriptions.usecases.revoke_blocked_trial import RevokeBlockedTrialUseCase
+from app.modules.subscriptions.usecases.run_subscription_bulk_lane import (
+    RunSubscriptionBulkLaneUseCase,
+)
 from app.modules.subscriptions.usecases.set_subscription_enabled import (
     SetSubscriptionEnabledUseCase,
 )
 from app.modules.subscriptions.usecases.start_panel_sync_from import StartPanelSyncFromUseCase
 from app.modules.subscriptions.usecases.start_panel_sync_to import StartPanelSyncToUseCase
+from app.modules.subscriptions.usecases.start_subscription_bulk_job import (
+    StartBulkDeleteSubscriptionsUseCase,
+    StartBulkExtendSubscriptionsUseCase,
+)
 from app.modules.subscriptions.usecases.sweep_expiry_disable import SweepExpiryDisableUseCase
 from app.modules.subscriptions.usecases.sweep_grace import SweepGraceUseCase
 from app.modules.subscriptions.usecases.sync_all_from_panel import SyncAllFromPanelUseCase
@@ -123,6 +133,7 @@ __all__ = [
     "FulfillPurchaseUseCase",
     "GetAvailableTrialUseCase",
     "GetPanelSyncStatusUseCase",
+    "GetSubscriptionBulkJobUseCase",
     "GetSubscriptionListStatsUseCase",
     "GetSubscriptionPanelDiffUseCase",
     "GetSubscriptionUseCase",
@@ -152,7 +163,10 @@ __all__ = [
     "ResetSubscriptionTrafficUseCase",
     "RestoreDuePanelConfigsUseCase",
     "RevokeBlockedTrialUseCase",
+    "RunSubscriptionBulkLaneUseCase",
     "SetSubscriptionEnabledUseCase",
+    "StartBulkDeleteSubscriptionsUseCase",
+    "StartBulkExtendSubscriptionsUseCase",
     "StartPanelSyncFromUseCase",
     "StartPanelSyncToUseCase",
     "SweepExpiryDisableUseCase",

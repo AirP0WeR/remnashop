@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from remnapy.enums import TrafficLimitStrategy
 from remnapy.models.webhook import WebhookPayloadDto
 
+from app.core.bulk_jobs import BulkOutcomeResult
 from app.core.constants import DEFAULT_PAGE_SIZE, ZERO_AMOUNT
 from app.core.dto import BaseDto, TimestampMixin
 from app.core.enums import (
@@ -383,6 +384,37 @@ class UpdateSubscriptionDto:
 class ExtendSubscriptionDto:
     subscription_id: int
     days: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionBulkFilterDto:
+    status: Optional[SubscriptionStatus] = None
+    search: Optional[str] = None
+    user_id: Optional[int] = None
+
+    def is_empty(self) -> bool:
+        return self.status is None and not self.search and self.user_id is None
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartSubscriptionBulkJobDto:
+    ids: Optional[list[int]] = None
+    filter: Optional[SubscriptionBulkFilterDto] = None
+    dry_run: bool = False
+    days: Optional[int] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunBulkLaneDto:
+    job_id: str
+    lane: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExtendBatchResultDto:
+    results: dict[int, BulkOutcomeResult]
+    # extended one by one after the batch commits: the panel holds their grace config
+    in_grace: list[int]
 
 
 @dataclass(frozen=True, kw_only=True)
