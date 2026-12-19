@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from typing import Any, ClassVar, Literal, Optional, TypeAlias
 
+from app.core.bulk_jobs import BulkJobStatus
 from app.core.enums import AddOnType, PurchaseType, SubscriptionStatus, UpperStrEnum
 from app.core.events import (
     ActorEvent,
@@ -126,6 +127,7 @@ class SubscriptionBulkJobEvent(ActorEvent):
     phase: Literal["started", "finished"]
     bulk_action: SubscriptionBulkAction
     job_id: str
+    status: BulkJobStatus
     total: int
     done: int = 0
     skipped: int = 0

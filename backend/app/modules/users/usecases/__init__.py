@@ -29,9 +29,9 @@ from app.modules.users.usecases.set_user_trial_availability import (
     SetUserTrialAvailabilityUseCase,
 )
 from app.modules.users.usecases.start_user_bulk_job import (
-    StartUsersBulkBlockUseCase,
-    StartUsersBulkDeleteUseCase,
-    StartUsersBulkUnblockUseCase,
+    StartUserBulkBlockUseCase,
+    StartUserBulkDeleteUseCase,
+    StartUserBulkUnblockUseCase,
 )
 from app.modules.users.usecases.unbind_telegram_id import UnbindTelegramIdUseCase
 from app.modules.users.usecases.unblock_blacklist_matches import UnblockBlacklistMatchesUseCase
@@ -72,9 +72,9 @@ __all__ = [
     "SetUserDiscountUseCase",
     "SetUserMarkupUseCase",
     "SetUserTrialAvailabilityUseCase",
-    "StartUsersBulkBlockUseCase",
-    "StartUsersBulkDeleteUseCase",
-    "StartUsersBulkUnblockUseCase",
+    "StartUserBulkBlockUseCase",
+    "StartUserBulkDeleteUseCase",
+    "StartUserBulkUnblockUseCase",
     "UnbindTelegramIdUseCase",
     "UnblockBlacklistMatchesUseCase",
     "UnblockUserUseCase",

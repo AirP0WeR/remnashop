@@ -4,6 +4,7 @@ from typing import Any, Final, Optional
 
 import httpx
 import pytest
+from loguru import logger
 from redis.asyncio import Redis
 from remnapy import RemnawaveSDK
 from remnapy.enums import TrafficLimitStrategy
@@ -28,7 +29,7 @@ from app.modules.settings import SettingsRepository
 from app.modules.settings.dto import UpdateGraceSettingsDto
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dto import (
-    RunBulkLaneDto,
+    RunSubscriptionBulkLaneDto,
     StartSubscriptionBulkJobDto,
     SubscriptionBulkFilterDto,
     SubscriptionDto,
@@ -42,8 +43,8 @@ from app.modules.subscriptions.usecases import (
     DeleteSubscriptionUseCase,
     ExtendSubscriptionUseCase,
     RunSubscriptionBulkLaneUseCase,
-    StartBulkDeleteSubscriptionsUseCase,
-    StartBulkExtendSubscriptionsUseCase,
+    StartSubscriptionBulkDeleteUseCase,
+    StartSubscriptionBulkExtendUseCase,
     start_subscription_bulk_job,
 )
 from app.modules.users.dto import CreateUserDto, UserDto
@@ -54,6 +55,7 @@ from tests.modules.subscriptions.factories import create_subscription
 
 _BULK_DELETE: Final[str] = "POST /api/users/bulk/delete"
 _BULK_EXTEND: Final[str] = "POST /api/users/bulk/extend-expiration-date"
+_IP: Final[str] = "10.0.0.8"
 
 
 class _Env:
@@ -103,12 +105,12 @@ class _Env:
             self.lanes,
         )
         start_args = (redis, self.subscriptions, self.uow, self.events, self.lanes)
-        self.delete = StartBulkDeleteSubscriptionsUseCase(*start_args)
-        self.extend = StartBulkExtendSubscriptionsUseCase(*start_args)
+        self.delete = StartSubscriptionBulkDeleteUseCase(*start_args)
+        self.extend = StartSubscriptionBulkExtendUseCase(*start_args)
 
     async def drain(self) -> None:
         while self.lanes.messages:
-            await self.lane.system(RunBulkLaneDto(**self.lanes.messages.pop(0)))
+            await self.lane.system(RunSubscriptionBulkLaneDto(**self.lanes.messages.pop(0)))
 
     async def job(self, job_id: Optional[str]) -> BulkJobDto:
         assert job_id is not None
@@ -203,7 +205,9 @@ async def test_bulk_delete_removes_a_chunk_with_one_panel_call(env: _Env) -> Non
     owner = await env.actor(Role.OWNER)
     targets = [await env.subscription(97_001 + i, _future()) for i in range(3)]
 
-    started = await env.delete(owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets]))
+    started = await env.delete(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets])
+    )
     await env.drain()
 
     job = await env.job(started.job_id)
@@ -215,14 +219,15 @@ async def test_bulk_delete_removes_a_chunk_with_one_panel_call(env: _Env) -> Non
     assert env.calls[_BULK_DELETE] == 1
     assert not [call for call in env.calls if call.startswith("DELETE ")]
     edits = await env.events_of("SubscriptionEditedEvent")
-    assert [(e.payload["action"], e.actor_id, e.bulk_job_id) for e in edits] == [
-        ("delete", owner.id, started.job_id)
+    assert [(e.payload["action"], e.actor_id, e.ip_address, e.bulk_job_id) for e in edits] == [
+        ("delete", owner.id, _IP, started.job_id)
     ] * 3
     phases = await env.events_of("SubscriptionBulkJobEvent")
     assert [(e.payload["phase"], e.actor_id, e.bulk_job_id) for e in phases] == [
         ("started", owner.id, None),
         ("finished", owner.id, None),
     ]
+    assert [e.payload["status"] for e in phases] == ["QUEUED", "DONE"]
     assert phases[1].payload["done"] == 3
 
 
@@ -233,7 +238,9 @@ async def test_bulk_delete_skips_a_hidden_staff_subscription(env: _Env) -> None:
     staff = await env.subscription(97_011, _future(), owner_role=Role.ADMIN)
     customer = await env.subscription(97_012, _future())
 
-    started = await env.delete(admin, StartSubscriptionBulkJobDto(ids=[staff.id, customer.id]))
+    started = await env.delete(
+        admin, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[staff.id, customer.id])
+    )
     await env.drain()
 
     job = await env.job(started.job_id)
@@ -261,7 +268,9 @@ async def test_a_failing_delete_batch_leaves_no_deleted_row_with_a_live_panel_us
 
     monkeypatch.setattr(env.subscriptions, "mark_deleted", failing_once)
 
-    started = await env.delete(owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets]))
+    started = await env.delete(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets])
+    )
     await env.drain()
 
     job = await env.job(started.job_id)
@@ -282,7 +291,7 @@ async def test_bulk_extend_adds_days_with_one_panel_call(env: _Env) -> None:
     targets = [*active, expired]
 
     started = await env.extend(
-        owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets], days=5)
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets], days=5)
     )
     await env.drain()
 
@@ -319,7 +328,7 @@ async def test_a_failing_extend_batch_after_the_panel_adds_the_days_once(
     monkeypatch.setattr(env.subscriptions, "update", failing_once)
 
     started = await env.extend(
-        owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets], days=5)
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets], days=5)
     )
     await env.drain()
 
@@ -350,7 +359,7 @@ async def test_an_unanswered_bulk_extend_is_not_retried(
     )
 
     started = await env.extend(
-        owner, StartSubscriptionBulkJobDto(ids=[t.id for t in targets], days=5)
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets], days=5)
     )
     await env.drain()
 
@@ -360,6 +369,52 @@ async def test_an_unanswered_bulk_extend_is_not_retried(
         stored = await env.subscriptions.get_by_id(target.id)
         assert stored.expire_at == target.expire_at + timedelta(days=5)
         assert env.panel_expire_at(target.remnawave_user_id) == stored.expire_at
+
+
+async def test_an_unanswered_bulk_extend_with_the_panel_still_down_fails_its_ids(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bulk_jobs, "_PANEL_RETRY_DELAY_S", 0.0)
+    owner = await env.actor(Role.OWNER)
+    targets = [await env.subscription(97_121 + i, _future()) for i in range(2)]
+    real_bulk_extend = env.sdk.users_bulk_actions.bulk_extend_expiration_date
+    warnings: list[str] = []
+    sink = logger.add(lambda message: warnings.append(str(message)), level="WARNING")
+
+    async def applied_then_timed_out(body: Any) -> None:
+        await real_bulk_extend(body)
+        raise RemnawavePanelUnavailableError("read timeout")
+
+    async def down(*args: Any, **kwargs: Any) -> None:
+        raise RemnawavePanelUnavailableError("down")
+
+    monkeypatch.setattr(
+        env.sdk.users_bulk_actions, "bulk_extend_expiration_date", applied_then_timed_out
+    )
+    monkeypatch.setattr(env.sdk.users, "update_user", down)
+
+    try:
+        started = await env.extend(
+            owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets], days=5)
+        )
+        await env.drain()
+    finally:
+        logger.remove(sink)
+
+    job = await env.job(started.job_id)
+    assert (job.status, job.done, job.failed) == (BulkJobStatus.FAILED, 0, 2)
+    assert sorted((f.id, f.code) for f in job.failures) == [
+        (t.id, ErrorCode.REMNAWAVE_UNAVAILABLE) for t in targets
+    ]
+    assert any(
+        str([t.id for t in targets]) in line and "[97121, 97122]" in line for line in warnings
+    )
+    phases = await env.events_of("SubscriptionBulkJobEvent")
+    assert [(e.payload["phase"], e.payload["status"]) for e in phases] == [
+        ("started", "QUEUED"),
+        ("finished", "FAILED"),
+    ]
+    assert phases[1].payload["failed"] == 2
 
 
 async def test_bulk_extend_routes_grace_rows_through_the_single_usecase(
@@ -401,11 +456,15 @@ async def test_bulk_extend_routes_grace_rows_through_the_single_usecase(
 
     monkeypatch.setattr(env.sdk.users_bulk_actions, "bulk_extend_expiration_date", recording)
 
-    started = await env.extend(owner, StartSubscriptionBulkJobDto(ids=[plain.id, grace.id], days=5))
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[plain.id, grace.id], days=5)
+    )
     await env.drain()
 
     assert (await env.job(started.job_id)).done == 2
     assert bulk_ids == [[97_041]]
+    edits = await env.events_of("SubscriptionEditedEvent")
+    assert [e.ip_address for e in edits] == [_IP, _IP]
     stored = await env.subscriptions.get_by_id(grace.id)
     assert stored.grace_until is None
     assert stored.expire_at == grace.expire_at + timedelta(days=5)
@@ -420,7 +479,7 @@ async def test_bulk_extend_skips_unlimited_and_still_past(env: _Env) -> None:
     )
 
     started = await env.extend(
-        owner, StartSubscriptionBulkJobDto(ids=[unlimited.id, past.id], days=5)
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[unlimited.id, past.id], days=5)
     )
     await env.drain()
 
@@ -442,15 +501,15 @@ async def test_bulk_extend_redelivered_lane_adds_days_once(
     second = await env.subscription(97_062, _future())
 
     started = await env.extend(
-        owner, StartSubscriptionBulkJobDto(ids=[first.id, second.id], days=5)
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[first.id, second.id], days=5)
     )
     assert started.job_id is not None
     env.lanes.messages.clear()
-    await env.lane.system(RunBulkLaneDto(job_id=started.job_id, lane=0))
+    await env.lane.system(RunSubscriptionBulkLaneDto(job_id=started.job_id, lane=0))
     # the worker died before acking: the same chunk comes again from its start
     await redis.hset(bulk_jobs._job_key(started.job_id), "cursor:0", "0")  # type: ignore[misc]
-    await env.lane.system(RunBulkLaneDto(job_id=started.job_id, lane=0))
-    await env.lane.system(RunBulkLaneDto(job_id=started.job_id, lane=1))
+    await env.lane.system(RunSubscriptionBulkLaneDto(job_id=started.job_id, lane=0))
+    await env.lane.system(RunSubscriptionBulkLaneDto(job_id=started.job_id, lane=1))
 
     assert (await env.job(started.job_id)).status is BulkJobStatus.DONE
     for target in (first, second):
@@ -468,7 +527,9 @@ async def test_bulk_by_filter_skips_hidden_staff(env: _Env) -> None:
 
     preview = await env.extend(
         admin,
-        StartSubscriptionBulkJobDto(filter=SubscriptionBulkFilterDto(), days=5, dry_run=True),
+        StartSubscriptionBulkJobDto(
+            client_ip=_IP, filter=SubscriptionBulkFilterDto(), days=5, dry_run=True
+        ),
     )
 
     assert preview.total == 1
@@ -478,7 +539,9 @@ async def test_empty_filter_is_refused_for_delete(env: _Env) -> None:
     owner = await env.actor(Role.OWNER)
 
     with pytest.raises(ValidationError) as error:
-        await env.delete(owner, StartSubscriptionBulkJobDto(filter=SubscriptionBulkFilterDto()))
+        await env.delete(
+            owner, StartSubscriptionBulkJobDto(client_ip=_IP, filter=SubscriptionBulkFilterDto())
+        )
 
     assert error.value.code is ErrorCode.BULK_FILTER_REQUIRED
 
@@ -490,7 +553,7 @@ async def test_ids_and_filter_together_are_refused(env: _Env) -> None:
         await env.extend(
             owner,
             StartSubscriptionBulkJobDto(
-                ids=[1], filter=SubscriptionBulkFilterDto(user_id=1), days=5
+                client_ip=_IP, ids=[1], filter=SubscriptionBulkFilterDto(user_id=1), days=5
             ),
         )
 
@@ -505,7 +568,9 @@ async def test_dry_run_counts_without_starting(env: _Env) -> None:
     preview = await env.delete(
         owner,
         StartSubscriptionBulkJobDto(
-            filter=SubscriptionBulkFilterDto(status=SubscriptionStatus.ACTIVE), dry_run=True
+            client_ip=_IP,
+            filter=SubscriptionBulkFilterDto(status=SubscriptionStatus.ACTIVE),
+            dry_run=True,
         ),
     )
 
@@ -513,7 +578,7 @@ async def test_dry_run_counts_without_starting(env: _Env) -> None:
     assert env.lanes.messages == []
     assert await env.events_of("SubscriptionBulkJobEvent") == []
     # the slot is free: a real job starts
-    started = await env.delete(owner, StartSubscriptionBulkJobDto(ids=[1]))
+    started = await env.delete(owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[1]))
     assert started.job_id is not None
 
 
@@ -524,6 +589,50 @@ async def test_start_needs_the_single_permission(env: _Env, redis: Redis) -> Non
     target = await env.subscription(97_091, _future())
 
     with pytest.raises(PermissionDeniedError):
-        await env.delete(admin, StartSubscriptionBulkJobDto(ids=[target.id]))
+        await env.delete(admin, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id]))
 
     assert await redis.keys("*bulk*") == []
+
+
+async def test_a_filter_matching_nothing_finishes_and_frees_the_slot(env: _Env) -> None:
+    owner = await env.actor(Role.OWNER)
+
+    started = await env.extend(
+        owner,
+        StartSubscriptionBulkJobDto(
+            client_ip=_IP, filter=SubscriptionBulkFilterDto(user_id=2_000_000_000), days=5
+        ),
+    )
+    await env.drain()
+
+    job = await env.job(started.job_id)
+    assert (job.status, job.total) == (BulkJobStatus.DONE, 0)
+    assert (await env.delete(owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[1]))).job_id
+
+
+class _FailingDispatch(RecordingDispatch):
+    def __init__(self, fail_on: int) -> None:
+        super().__init__()
+        self._fail_on = fail_on
+
+    async def kiq(self, **kwargs: Any) -> None:
+        if len(self.messages) == self._fail_on:
+            raise ConnectionError("broker down")
+        await super().kiq(**kwargs)
+
+
+@pytest.mark.parametrize(("fail_on", "slot_freed"), [(0, True), (1, False)])
+async def test_a_failed_lane_kick_frees_the_slot_only_when_no_lane_was_queued(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, fail_on: int, slot_freed: bool
+) -> None:
+    _lanes(monkeypatch, 2)
+    owner = await env.actor(Role.OWNER)
+    target = await env.subscription(97_131, _future())
+    start = StartSubscriptionBulkDeleteUseCase(
+        env.redis, env.subscriptions, env.uow, env.events, _FailingDispatch(fail_on)
+    )
+
+    with pytest.raises(ConnectionError):
+        await start(owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id]))
+
+    assert (await env.redis.get(bulk_jobs._SLOT_KEY) is None) is slot_freed

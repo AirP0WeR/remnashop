@@ -265,11 +265,67 @@ async def test_panel_down_fails_the_job_and_stops_other_lanes(redis: Redis) -> N
     )
     await run_bulk_lane(redis, job_id=job_id, lane=2, handle=unreachable, requeue=_noop_requeue)
 
-    assert result is None
+    assert result is not None
+    assert (result.status, result.failed) == (BulkJobStatus.FAILED, 1)
     assert attempts == [1, 1, 1]
     job = await read_bulk_job(redis, _SCOPE, job_id)
     assert job.status == BulkJobStatus.FAILED
     assert job.finished_at is not None
+    assert [(f.id, f.code) for f in job.failures] == [(1, ErrorCode.REMNAWAVE_UNAVAILABLE)]
+    await _create(redis, [1])  # slot is free
+
+
+async def test_panel_down_mid_chunk_counts_the_done_and_fails_the_rest(redis: Redis) -> None:
+    job_id = await _create(redis, list(range(40)))  # lane 5: 5, 15, 25, 35
+
+    async def down_from_25(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        if item_id >= 25:
+            raise RemnawavePanelUnavailableError("down")
+        return _DONE
+
+    async def down_batch(
+        actor: SyntheticActor, ids: list[int], params: dict[str, object]
+    ) -> dict[int, BulkOutcomeResult]:
+        raise RuntimeError("batch broke")
+
+    result = await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=5,
+        handle=down_from_25,
+        handle_batch=down_batch,
+        requeue=_noop_requeue,
+    )
+
+    assert result is not None
+    assert (result.status, result.done, result.failed) == (BulkJobStatus.FAILED, 2, 2)
+    assert [(f.id, f.code) for f in result.failures] == [
+        (25, ErrorCode.REMNAWAVE_UNAVAILABLE),
+        (35, ErrorCode.REMNAWAVE_UNAVAILABLE),
+    ]
+
+
+async def test_a_running_job_without_the_slot_reads_as_failed(redis: Redis) -> None:
+    job_id = await _create(redis, [1, 2])
+    # the lane chain got lost and the slot expired
+    await redis.delete(bulk_jobs._SLOT_KEY)
+
+    assert (await read_bulk_job(redis, _SCOPE, job_id)).status is BulkJobStatus.FAILED
+
+
+async def test_a_job_with_no_ids_finishes_and_frees_the_slot(redis: Redis) -> None:
+    job_id = await _create(redis, [])
+
+    async def unreachable(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        raise AssertionError("no id to handle")
+
+    finished = await _drain(redis, job_id, unreachable)
+
+    assert [(job.status, job.total) for job in finished] == [(BulkJobStatus.DONE, 0)]
     await _create(redis, [1])  # slot is free
 
 

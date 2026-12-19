@@ -2,13 +2,14 @@ from typing import Final, Optional
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
-from fastapi import APIRouter, Body, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from app.api.dependencies.admin import require_admin
 from app.api.errors import error_responses
 from app.core.actor import Actor
 from app.core.constants import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SEARCH_MAX_LENGTH
 from app.core.enums import SubscriptionStatus
+from app.core.utils.http import resolve_client_ip
 from app.modules.subscriptions.api.schemas import (
     ChangeSubscriptionPlanRequest,
     CreditSegmentResponse,
@@ -81,10 +82,10 @@ from app.modules.subscriptions.usecases import (
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
     SetSubscriptionEnabledUseCase,
-    StartBulkDeleteSubscriptionsUseCase,
-    StartBulkExtendSubscriptionsUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
+    StartSubscriptionBulkDeleteUseCase,
+    StartSubscriptionBulkExtendUseCase,
     UpdateSubscriptionUseCase,
 )
 
@@ -186,13 +187,17 @@ def _bulk_filter(
 @inject
 async def bulk_delete_subscriptions(
     payload: SubscriptionBulkRequest,
-    use_case: FromDishka[StartBulkDeleteSubscriptionsUseCase],
+    request: Request,
+    use_case: FromDishka[StartSubscriptionBulkDeleteUseCase],
     actor: Actor = Depends(require_admin),
 ) -> SubscriptionBulkJobResponse:
     job = await use_case(
         actor,
         StartSubscriptionBulkJobDto(
-            ids=payload.ids, filter=_bulk_filter(payload.filter), dry_run=payload.dry_run
+            ids=payload.ids,
+            filter=_bulk_filter(payload.filter),
+            dry_run=payload.dry_run,
+            client_ip=resolve_client_ip(request),
         ),
     )
     return SubscriptionBulkJobResponse.model_validate(job, from_attributes=True)
@@ -207,7 +212,8 @@ async def bulk_delete_subscriptions(
 @inject
 async def bulk_extend_subscriptions(
     payload: SubscriptionBulkExtendRequest,
-    use_case: FromDishka[StartBulkExtendSubscriptionsUseCase],
+    request: Request,
+    use_case: FromDishka[StartSubscriptionBulkExtendUseCase],
     actor: Actor = Depends(require_admin),
 ) -> SubscriptionBulkJobResponse:
     job = await use_case(
@@ -217,6 +223,7 @@ async def bulk_extend_subscriptions(
             filter=_bulk_filter(payload.filter),
             dry_run=payload.dry_run,
             days=payload.days,
+            client_ip=resolve_client_ip(request),
         ),
     )
     return SubscriptionBulkJobResponse.model_validate(job, from_attributes=True)

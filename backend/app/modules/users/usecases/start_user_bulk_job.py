@@ -20,9 +20,9 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.modules.blacklist import BlacklistRepository
+from app.modules.users.bulk import USER_BULK_SCOPE
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.dto import StartUserBulkJobDto, UserBulkAction, UserBulkFilterDto
-from app.modules.users.erase import USER_BULK_SCOPE
 from app.modules.users.events import UserBulkJobEvent
 from app.modules.users.listing import identities_of
 from app.modules.users.repository import UserRepository
@@ -77,6 +77,11 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
                 identities=identities,
             )
 
+    async def _kick_lanes(self, job_id: str, enqueued: list[int]) -> None:
+        for lane in range(LANES):
+            await self._user_bulk_lane_dispatch.kiq(job_id=job_id, lane=lane)
+            enqueued.append(lane)
+
     async def _execute(self, actor: Actor, data: StartUserBulkJobDto) -> BulkJobDto:
         PermissionPolicy.require(actor, self.item_permission)
         if data.ids is not None and data.filter is None:
@@ -102,6 +107,7 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
             params={"client_ip": data.client_ip},
         )
         job_id = cast(str, job.job_id)
+        enqueued: list[int] = []
         try:
             async with self._uow:
                 await self._event_publisher.publish(
@@ -110,16 +116,16 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
                         phase="started",
                         bulk_action=self.action,
                         job_id=job_id,
+                        status=job.status,
                         total=job.total,
                         ip_address=data.client_ip,
                     )
                 )
-                for lane in range(LANES):
-                    await self._uow.after_commit(
-                        partial(self._user_bulk_lane_dispatch.kiq, job_id=job_id, lane=lane)
-                    )
+                await self._uow.after_commit(partial(self._kick_lanes, job_id, enqueued))
         except Exception:
-            await release_bulk_slot(self._redis, job_id)
+            # a queued lane already runs the job: the slot stays with it
+            if not enqueued:
+                await release_bulk_slot(self._redis, job_id)
             raise
 
         logger.info(
@@ -128,14 +134,14 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
         return job
 
 
-class StartUsersBulkDeleteUseCase(_StartUserBulkJob):
+class StartUserBulkDeleteUseCase(_StartUserBulkJob):
     required_permission = Permission.USERS_BULK_DELETE
     action = UserBulkAction.DELETE
     item_permission = Permission.USERS_DELETE
     needs_filter = True
 
 
-class StartUsersBulkBlockUseCase(_StartUserBulkJob):
+class StartUserBulkBlockUseCase(_StartUserBulkJob):
     required_permission = Permission.USERS_BULK_BLOCK
     action = UserBulkAction.BLOCK
     item_permission = Permission.USERS_BLOCK
@@ -143,7 +149,7 @@ class StartUsersBulkBlockUseCase(_StartUserBulkJob):
     selects_blocked = False
 
 
-class StartUsersBulkUnblockUseCase(_StartUserBulkJob):
+class StartUserBulkUnblockUseCase(_StartUserBulkJob):
     required_permission = Permission.USERS_BULK_UNBLOCK
     action = UserBulkAction.UNBLOCK
     item_permission = Permission.USERS_UNBLOCK

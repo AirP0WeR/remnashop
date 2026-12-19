@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Optional
 
+from app.core.bulk_jobs import BulkJobStatus
 from app.core.events import ActorEvent, ActorTargetEvent, EventCategory, SystemEvent, UserEvent
 from app.modules.users.dto import CabinetSignInMethod, UserBulkAction
 
@@ -133,6 +134,7 @@ class UserBulkJobEvent(ActorEvent):
     phase: Literal["started", "finished"]
     bulk_action: UserBulkAction
     job_id: str
+    status: BulkJobStatus
     total: int
     done: int = 0
     skipped: int = 0

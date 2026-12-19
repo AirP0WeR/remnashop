@@ -100,8 +100,8 @@ from app.modules.subscriptions.usecases.set_subscription_enabled import (
 from app.modules.subscriptions.usecases.start_panel_sync_from import StartPanelSyncFromUseCase
 from app.modules.subscriptions.usecases.start_panel_sync_to import StartPanelSyncToUseCase
 from app.modules.subscriptions.usecases.start_subscription_bulk_job import (
-    StartBulkDeleteSubscriptionsUseCase,
-    StartBulkExtendSubscriptionsUseCase,
+    StartSubscriptionBulkDeleteUseCase,
+    StartSubscriptionBulkExtendUseCase,
 )
 from app.modules.subscriptions.usecases.sweep_expiry_disable import SweepExpiryDisableUseCase
 from app.modules.subscriptions.usecases.sweep_grace import SweepGraceUseCase
@@ -165,10 +165,10 @@ __all__ = [
     "RevokeBlockedTrialUseCase",
     "RunSubscriptionBulkLaneUseCase",
     "SetSubscriptionEnabledUseCase",
-    "StartBulkDeleteSubscriptionsUseCase",
-    "StartBulkExtendSubscriptionsUseCase",
     "StartPanelSyncFromUseCase",
     "StartPanelSyncToUseCase",
+    "StartSubscriptionBulkDeleteUseCase",
+    "StartSubscriptionBulkExtendUseCase",
     "SweepExpiryDisableUseCase",
     "SweepGraceUseCase",
     "SyncAllFromPanelUseCase",

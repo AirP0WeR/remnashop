@@ -12,6 +12,7 @@ from typing import Final, Optional, TypeVar
 from loguru import logger
 from pydantic import BaseModel
 from redis.asyncio import Redis
+from redis.asyncio.client import Pipeline
 
 from app.core.actor import Actor, SyntheticActor, restore_actor, snapshot_actor
 from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_7D
@@ -121,6 +122,17 @@ class BulkOutcomeResult:
     code: Optional[ErrorCode] = None
 
 
+BULK_DONE: Final[BulkOutcomeResult] = BulkOutcomeResult(outcome=BulkOutcome.DONE)
+
+
+class _PanelDownError(Exception):
+    """The panel stayed down mid-chunk; carries what the chunk got done and the rest as failed."""
+
+    def __init__(self, results: dict[int, BulkOutcomeResult]) -> None:
+        super().__init__()
+        self.results = results
+
+
 ItemHandler = Callable[[SyntheticActor, int, dict[str, object]], Awaitable[BulkOutcomeResult]]
 BatchHandler = Callable[
     [SyntheticActor, list[int], dict[str, object]], Awaitable[dict[int, BulkOutcomeResult]]
@@ -219,11 +231,17 @@ async def read_bulk_job(redis: Redis, scope: str, job_id: str) -> BulkJobDto:
     if not meta or meta["scope"] != scope:
         raise NotFoundError("Bulk job not found", code=ErrorCode.BULK_JOB_NOT_FOUND)
     failures = await redis.lrange(_failures_key(job_id), 0, -1)  # type: ignore[misc]
+    status = BulkJobStatus(meta["status"])
+    # a live job holds the slot: without it a lost lane chain would read RUNNING forever
+    if status in (BulkJobStatus.QUEUED, BulkJobStatus.RUNNING) and (
+        await redis.get(_SLOT_KEY) != job_id
+    ):
+        status = BulkJobStatus.FAILED
     return BulkJobDto(
         job_id=job_id,
         scope=meta["scope"],
         action=meta["action"],
-        status=BulkJobStatus(meta["status"]),
+        status=status,
         total=int(meta["total"]),
         done=int(meta["done"]),
         skipped=int(meta["skipped"]),
@@ -279,6 +297,23 @@ async def _handle_one(
         return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR)
 
 
+def _panel_down(error: RemnawavePanelUnavailableError) -> BulkOutcomeResult:
+    return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=error.code)
+
+
+def _queue_results(pipe: Pipeline, job_id: str, results: dict[int, BulkOutcomeResult]) -> None:
+    counts = dict.fromkeys(BulkOutcome, 0)
+    for item_id, result in results.items():
+        counts[result.outcome] += 1
+        if result.outcome is not BulkOutcome.DONE:
+            failure = BulkJobFailureDto(id=item_id, code=result.code or ErrorCode.INTERNAL_ERROR)
+            pipe.rpush(_failures_key(job_id), failure.model_dump_json())
+    pipe.ltrim(_failures_key(job_id), 0, _FAILURES_KEPT - 1)
+    pipe.expire(_failures_key(job_id), TTL_7D)
+    for outcome, count in counts.items():
+        pipe.hincrby(_job_key(job_id), outcome.value.lower(), count)
+
+
 async def _process(
     job_id: str,
     actor: SyntheticActor,
@@ -292,11 +327,19 @@ async def _process(
         if handle_batch is not None and fresh:
             try:
                 return await _with_panel_retry(partial(handle_batch, actor, fresh, params))
-            except RemnawavePanelUnavailableError:
-                raise
+            except RemnawavePanelUnavailableError as error:
+                raise _PanelDownError(dict.fromkeys(fresh, _panel_down(error))) from error
             except Exception:
                 logger.exception(f"Bulk job '{job_id}' batch failed, handling one by one")
-        return {item_id: await _handle_one(handle, actor, item_id, params) for item_id in fresh}
+        results: dict[int, BulkOutcomeResult] = {}
+        for item_id in fresh:
+            try:
+                results[item_id] = await _handle_one(handle, actor, item_id, params)
+            except RemnawavePanelUnavailableError as error:
+                unfinished = fresh[len(results) :]
+                results.update(dict.fromkeys(unfinished, _panel_down(error)))
+                raise _PanelDownError(results) from error
+        return results
     finally:
         BULK_JOB_ID.reset(token)
 
@@ -338,9 +381,12 @@ async def run_bulk_lane(
             handle,
             handle_batch,
         )
-    except RemnawavePanelUnavailableError:
+    except _PanelDownError as error:
         logger.warning(f"Bulk job '{job_id}' failed: Remnawave panel unavailable")
-        await _transition(
+        async with redis.pipeline(transaction=True) as pipe:
+            _queue_results(pipe, job_id, error.results)
+            await pipe.execute()
+        failed = await _transition(
             redis,
             job_id,
             BulkJobStatus.FAILED,
@@ -349,21 +395,11 @@ async def run_bulk_lane(
             BulkJobStatus.RUNNING,
         )
         await release_bulk_slot(redis, job_id)
-        return None
+        # only the lane that failed the job reports it
+        return await read_bulk_job(redis, meta["scope"], job_id) if failed else None
 
-    counts = dict.fromkeys(BulkOutcome, 0)
     async with redis.pipeline(transaction=True) as pipe:
-        for item_id, result in results.items():
-            counts[result.outcome] += 1
-            if result.outcome is not BulkOutcome.DONE:
-                failure = BulkJobFailureDto(
-                    id=item_id, code=result.code or ErrorCode.INTERNAL_ERROR
-                )
-                pipe.rpush(_failures_key(job_id), failure.model_dump_json())
-        pipe.ltrim(_failures_key(job_id), 0, _FAILURES_KEPT - 1)
-        pipe.expire(_failures_key(job_id), TTL_7D)
-        for outcome, count in counts.items():
-            pipe.hincrby(job_key, outcome.value.lower(), count)
+        _queue_results(pipe, job_id, results)
         pipe.eval(_ADVANCE_CURSOR, 1, job_key, f"cursor:{lane}", cursor + len(chunk))
         pipe.llen(lane_key)
         *_, new_cursor, lane_length = await pipe.execute()

@@ -92,9 +92,9 @@ from app.modules.users.usecases import (
     SetUserDiscountUseCase,
     SetUserMarkupUseCase,
     SetUserTrialAvailabilityUseCase,
-    StartUsersBulkBlockUseCase,
-    StartUsersBulkDeleteUseCase,
-    StartUsersBulkUnblockUseCase,
+    StartUserBulkBlockUseCase,
+    StartUserBulkDeleteUseCase,
+    StartUserBulkUnblockUseCase,
     UnbindTelegramIdUseCase,
     UnblockBlacklistMatchesUseCase,
     UnblockUserUseCase,
@@ -289,7 +289,7 @@ def _bulk_filter(value: Optional[UserBulkFilterRequest]) -> Optional[UserBulkFil
 async def bulk_delete_users(
     payload: UserBulkRequest,
     request: Request,
-    use_case: FromDishka[StartUsersBulkDeleteUseCase],
+    use_case: FromDishka[StartUserBulkDeleteUseCase],
     actor: Actor = Depends(require_admin),
 ) -> UserBulkJobResponse:
     job = await use_case(actor, _bulk_job(payload, request))
@@ -306,7 +306,7 @@ async def bulk_delete_users(
 async def bulk_block_users(
     payload: UserBulkRequest,
     request: Request,
-    use_case: FromDishka[StartUsersBulkBlockUseCase],
+    use_case: FromDishka[StartUserBulkBlockUseCase],
     actor: Actor = Depends(require_admin),
 ) -> UserBulkJobResponse:
     job = await use_case(actor, _bulk_job(payload, request))
@@ -323,7 +323,7 @@ async def bulk_block_users(
 async def bulk_unblock_users(
     payload: UserBulkRequest,
     request: Request,
-    use_case: FromDishka[StartUsersBulkUnblockUseCase],
+    use_case: FromDishka[StartUserBulkUnblockUseCase],
     actor: Actor = Depends(require_admin),
 ) -> UserBulkJobResponse:
     job = await use_case(actor, _bulk_job(payload, request))

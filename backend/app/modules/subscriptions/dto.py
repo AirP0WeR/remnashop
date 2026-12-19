@@ -402,10 +402,11 @@ class StartSubscriptionBulkJobDto:
     filter: Optional[SubscriptionBulkFilterDto] = None
     dry_run: bool = False
     days: Optional[int] = None
+    client_ip: str
 
 
 @dataclass(frozen=True, kw_only=True)
-class RunBulkLaneDto:
+class RunSubscriptionBulkLaneDto:
     job_id: str
     lane: int
 

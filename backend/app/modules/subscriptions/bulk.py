@@ -1,11 +1,12 @@
 from datetime import timedelta
 from typing import Final
 
+from loguru import logger
 from remnapy import RemnawaveSDK
 from remnapy.models import BulkExtendExpirationDateRequestDto
 
 from app.core.actor import Actor
-from app.core.bulk_jobs import BulkOutcome, BulkOutcomeResult, classify_bulk_error
+from app.core.bulk_jobs import BULK_DONE, BulkOutcome, BulkOutcomeResult, classify_bulk_error
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.error_codes import ErrorCode
@@ -29,8 +30,6 @@ from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.users import UserRepository
 
 SUBSCRIPTION_BULK_SCOPE: Final[str] = "subscriptions"
-
-_DONE: Final[BulkOutcomeResult] = BulkOutcomeResult(outcome=BulkOutcome.DONE)
 
 
 class _PanelExtendOutcomeUnknownError(Exception):
@@ -87,7 +86,7 @@ async def delete_subscription_batch(
                     subscription_id=subscription.id,
                 )
             )
-            results[subscription.id] = _DONE
+            results[subscription.id] = BULK_DONE
     return results
 
 
@@ -133,7 +132,12 @@ async def extend_subscription_batch(
                 )
             except RemnawavePanelUnavailableError as error:
                 # a batch retry would add the days twice; the one-by-one fallback
-                # pushes absolute dates
+                # pushes absolute dates, and a record it can't reach is failed
+                logger.warning(
+                    f"Bulk extend by {days} days got no answer from the panel, the days may "
+                    f"be added there: subscriptions {[s.id for s in extended]}, panel users "
+                    f"{[s.remnawave_user_id for s in extended]}"
+                )
                 raise _PanelExtendOutcomeUnknownError from error
 
         for subscription in extended:
@@ -157,5 +161,5 @@ async def extend_subscription_batch(
                     changed_fields=["expire_at"],
                 )
             )
-            results[subscription.id] = _DONE
+            results[subscription.id] = BULK_DONE
     return ExtendBatchResultDto(results=results, in_grace=in_grace)

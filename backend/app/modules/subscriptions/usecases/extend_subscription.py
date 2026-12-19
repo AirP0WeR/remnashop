@@ -32,6 +32,8 @@ from app.modules.users import UserRepository
 
 
 class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto]):
+    """Call outside an open unit of work: a caller's rollback can't undo the panel push."""
+
     required_permission = Permission.SUBSCRIPTIONS_UPDATE
 
     def __init__(

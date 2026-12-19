@@ -49,9 +49,14 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
     def _params(self, data: StartSubscriptionBulkJobDto) -> dict[str, object]:
         return {}
 
+    async def _kick_lanes(self, job_id: str, enqueued: list[int]) -> None:
+        for lane in range(LANES):
+            await self._subscription_bulk_lane_dispatch.kiq(job_id=job_id, lane=lane)
+            enqueued.append(lane)
+
     async def _execute(self, actor: Actor, data: StartSubscriptionBulkJobDto) -> BulkJobDto:
         PermissionPolicy.require(actor, self.item_permission)
-        params = self._params(data)
+        params = {"client_ip": data.client_ip, **self._params(data)}
         if data.ids is not None and data.filter is None:
             ids = data.ids
         elif data.filter is not None and data.ids is None:
@@ -83,6 +88,7 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
             params=params,
         )
         job_id = cast(str, job.job_id)
+        enqueued: list[int] = []
         try:
             async with self._uow:
                 await self._event_publisher.publish(
@@ -91,15 +97,15 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
                         phase="started",
                         bulk_action=self.action,
                         job_id=job_id,
+                        status=job.status,
                         total=job.total,
                     )
                 )
-                for lane in range(LANES):
-                    await self._uow.after_commit(
-                        partial(self._subscription_bulk_lane_dispatch.kiq, job_id=job_id, lane=lane)
-                    )
+                await self._uow.after_commit(partial(self._kick_lanes, job_id, enqueued))
         except Exception:
-            await release_bulk_slot(self._redis, job_id)
+            # a queued lane already runs the job: the slot stays with it
+            if not enqueued:
+                await release_bulk_slot(self._redis, job_id)
             raise
 
         logger.info(
@@ -109,14 +115,14 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
         return job
 
 
-class StartBulkDeleteSubscriptionsUseCase(_StartSubscriptionBulkJob):
+class StartSubscriptionBulkDeleteUseCase(_StartSubscriptionBulkJob):
     required_permission = Permission.SUBSCRIPTIONS_BULK_DELETE
     action = SubscriptionBulkAction.DELETE
     item_permission = Permission.SUBSCRIPTIONS_DELETE
     needs_filter = True
 
 
-class StartBulkExtendSubscriptionsUseCase(_StartSubscriptionBulkJob):
+class StartSubscriptionBulkExtendUseCase(_StartSubscriptionBulkJob):
     required_permission = Permission.SUBSCRIPTIONS_BULK_EXTEND
     action = SubscriptionBulkAction.EXTEND
     item_permission = Permission.SUBSCRIPTIONS_UPDATE

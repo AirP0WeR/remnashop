@@ -15,7 +15,7 @@ from app.modules.subscriptions.dto import (
     PlanSnapshot,
     ProcessRemnawaveWebhookDto,
     PurchaseSubscriptionDto,
-    RunBulkLaneDto,
+    RunSubscriptionBulkLaneDto,
     SyncFromPanelOptionsDto,
     SyncToPanelOptionsDto,
 )
@@ -113,7 +113,7 @@ async def apply_blacklist_subscription_action_task(
 async def run_subscription_bulk_lane_task(
     job_id: str, lane: int, use_case: FromDishka[RunSubscriptionBulkLaneUseCase]
 ) -> None:
-    await use_case.system(RunBulkLaneDto(job_id=job_id, lane=lane))
+    await use_case.system(RunSubscriptionBulkLaneDto(job_id=job_id, lane=lane))
 
 
 @broker.task

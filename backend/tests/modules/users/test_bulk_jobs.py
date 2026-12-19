@@ -44,9 +44,9 @@ from app.modules.users.usecases import (
     BlockUserUseCase,
     DeleteUserUseCase,
     RunUserBulkLaneUseCase,
-    StartUsersBulkBlockUseCase,
-    StartUsersBulkDeleteUseCase,
-    StartUsersBulkUnblockUseCase,
+    StartUserBulkBlockUseCase,
+    StartUserBulkDeleteUseCase,
+    StartUserBulkUnblockUseCase,
     UnblockUserUseCase,
     start_user_bulk_job,
 )
@@ -100,9 +100,9 @@ class _Env:
             self.lanes,
         )
         start_args = (redis, self.users, self.blacklist, self.uow, self.events, self.lanes)
-        self.delete = StartUsersBulkDeleteUseCase(*start_args)
-        self.block = StartUsersBulkBlockUseCase(*start_args)
-        self.unblock = StartUsersBulkUnblockUseCase(*start_args)
+        self.delete = StartUserBulkDeleteUseCase(*start_args)
+        self.block = StartUserBulkBlockUseCase(*start_args)
+        self.unblock = StartUserBulkUnblockUseCase(*start_args)
 
     async def drain(self) -> None:
         while self.lanes.messages:
@@ -230,9 +230,11 @@ async def test_bulk_delete_by_ids_anonymizes_customers_with_one_panel_call(env: 
         (owner.id, _IP, started.job_id)
     ] * 2
     phases = await env.events_of("UserBulkJobEvent")
-    assert [(e.payload["phase"], e.payload["bulk_action"]) for e in phases] == [
-        ("started", "delete"),
-        ("finished", "delete"),
+    assert [
+        (e.payload["phase"], e.payload["bulk_action"], e.payload["status"]) for e in phases
+    ] == [
+        ("started", "delete", "QUEUED"),
+        ("finished", "delete", "DONE"),
     ]
 
 

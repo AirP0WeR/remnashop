@@ -1,12 +1,12 @@
 from functools import partial
-from typing import Final, cast
+from typing import cast
 
 from loguru import logger
 from redis.asyncio import Redis
 
 from app.core.actor import Actor, SyntheticActor
 from app.core.bulk_jobs import (
-    BulkOutcome,
+    BULK_DONE,
     BulkOutcomeResult,
     ItemHandler,
     read_bulk_job,
@@ -17,6 +17,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.exceptions import NotFoundError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
+from app.modules.users.bulk import USER_BULK_SCOPE, delete_user_batch
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.dto import (
     BlockUserDto,
@@ -25,7 +26,6 @@ from app.modules.users.dto import (
     UnblockUserDto,
     UserBulkAction,
 )
-from app.modules.users.erase import USER_BULK_SCOPE, delete_user_batch
 from app.modules.users.events import UserBulkJobEvent
 from app.modules.users.ports import (
     PasskeyRevoker,
@@ -37,8 +37,6 @@ from app.modules.users.repository import UserRepository
 from app.modules.users.usecases.block_user import BlockUserUseCase
 from app.modules.users.usecases.delete_user import DeleteUserUseCase
 from app.modules.users.usecases.unblock_user import UnblockUserUseCase
-
-_DONE: Final[BulkOutcomeResult] = BulkOutcomeResult(outcome=BulkOutcome.DONE)
 
 
 def _client_ip(params: dict[str, object]) -> str:
@@ -108,6 +106,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
                     phase="finished",
                     bulk_action=action,
                     job_id=data.job_id,
+                    status=finished.status,
                     total=finished.total,
                     done=finished.done,
                     skipped=finished.skipped,
@@ -150,7 +149,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         await self._delete_user_use_case(
             actor, DeleteUserDto(user_id=user_id, client_ip=_client_ip(params))
         )
-        return _DONE
+        return BULK_DONE
 
     async def _block_one(
         self, actor: SyntheticActor, user_id: int, params: dict[str, object]
@@ -158,7 +157,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         await self._block_user_use_case(
             actor, BlockUserDto(user_id=user_id, client_ip=_client_ip(params))
         )
-        return _DONE
+        return BULK_DONE
 
     async def _unblock_one(
         self, actor: SyntheticActor, user_id: int, params: dict[str, object]
@@ -166,4 +165,4 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         await self._unblock_user_use_case(
             actor, UnblockUserDto(user_id=user_id, client_ip=_client_ip(params))
         )
-        return _DONE
+        return BULK_DONE
