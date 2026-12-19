@@ -11,6 +11,7 @@ from app.modules.subscriptions.credit_segment_repository import CreditSegmentRep
 from app.modules.subscriptions.domain import SubscriptionState
 from app.modules.subscriptions.dto import CreateCreditSegmentDto, CreditSegmentDto, SubscriptionDto
 from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
+from app.modules.subscriptions.paused_time import expiry_with_paused_time
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.unlimited import is_unlimited_expiry
 
@@ -66,11 +67,18 @@ class SubscriptionLifecycleService:
             and new_state.status is not SubscriptionStatus.DISABLED
         )
         if leaves_disabled and dto.is_switched_off:
+            now = datetime_now()
+            extended = expiry_with_paused_time(dto, dto.admin_hold, now)
             # a later switch-off, from the panel or an admin, has reasons of its own; a
             # claim in flight on a live row is left to the call that made it
             await self._subscription_repository.lift_all_switch_offs(
-                dto.id, lifted_by=lifted_by, now=datetime_now()
+                dto.id, lifted_by=lifted_by, now=now
             )
+            if extended is not None:
+                new_state = new_state.sync_expire_at(extended)
+                await self._leave_paused_term(dto)
+                # switched on in the panel, which still holds the old expiry
+                await self._subscription_repository.mark_panel_restore_due(dto.id, now)
         elif (
             dto.status is SubscriptionStatus.EXPIRED
             and new_state.status not in (SubscriptionStatus.EXPIRED, SubscriptionStatus.DISABLED)
@@ -105,6 +113,21 @@ class SubscriptionLifecycleService:
         await self._subscription_repository.apply_state(new_state)
         # moved from outside the shop: the next calendar term counts from the new day
         return await self._subscription_repository.set_term_anchor_day(subscription_id, None)
+
+    async def give_back_paused_time(
+        self, subscription_id: int, expire_at: datetime
+    ) -> SubscriptionDto:
+        """The admin's pause lifted with the time it held added to the term."""
+        dto = await self._subscription_repository.get_by_id_for_update(subscription_id)
+        await self._leave_paused_term(dto)
+        return await self.sync_expire_at(subscription_id, expire_at)
+
+    async def _leave_paused_term(self, dto: SubscriptionDto) -> None:
+        # the term runs on: a grace it fell into while paused is over
+        if dto.grace_until is not None:
+            await self._subscription_repository.set_grace_until(dto.id, None)
+        # moved from outside a purchase: the next calendar term counts from the new day
+        await self._subscription_repository.set_term_anchor_day(dto.id, None)
 
     async def credit_segments(self, subscription_id: int) -> list[CreditSegmentDto]:
         return await self._credit_segment_repository.list_for(subscription_id)

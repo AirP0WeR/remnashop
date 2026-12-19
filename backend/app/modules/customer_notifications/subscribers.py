@@ -253,6 +253,8 @@ async def _on_switch_off(event: SubscriptionSwitchOffEvent, entry: StoredEvent) 
             "comment": event.comment or "",
             "has_comment": _yes(bool(event.comment)),
             "expired": _yes(event.expired),
+            "extended_until": event.extended_until or "",
+            "has_extended": _yes(event.extended_until is not None),
         },
         subscription_id=event.subscription_id,
     )

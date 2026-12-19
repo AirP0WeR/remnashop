@@ -74,6 +74,7 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                 reason=data.reason,
                 comment=data.comment,
                 notify_customer=data.notify_customer,
+                return_days=data.return_days,
                 actor_id=actor_user_id(actor),
             )
             if subscription.status is SubscriptionStatus.DISABLED:
@@ -121,6 +122,7 @@ class PlaceSubscriptionHoldUseCase(UseCase[PlaceSubscriptionHoldDto, Subscriptio
                 reason=data.reason,
                 comment=data.comment,
                 notify_customer=data.notify_customer,
+                return_days=data.return_days,
             )
         )
 

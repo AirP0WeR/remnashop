@@ -1,3 +1,5 @@
+from typing import Optional
+
 from loguru import logger
 
 from app.core.actor import Actor
@@ -86,6 +88,8 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
                         reason=hold.reason,
                         comment=hold.comment,
                         notify_customer=hold.notify_customer,
+                        return_days=hold.return_days,
+                        extended_until=_extended_until(subscription, lifted),
                         lifted_by=SwitchOffLiftedBy.ADMIN,
                         restored=lifted.status is not SubscriptionStatus.DISABLED,
                         expired=lifted.expire_at <= now and lifted.grace_until is None,
@@ -113,3 +117,8 @@ class SetSubscriptionEnabledUseCase(UseCase[SetSubscriptionEnabledDto, Subscript
 
         logger.info(f"{actor.log} Set subscription '{subscription.id}' enabled")
         return updated
+
+
+def _extended_until(before: SubscriptionDto, lifted: SubscriptionDto) -> Optional[str]:
+    # only giving the pause's time back moves the expiry on while lifting it
+    return lifted.expire_at.isoformat() if lifted.expire_at > before.expire_at else None

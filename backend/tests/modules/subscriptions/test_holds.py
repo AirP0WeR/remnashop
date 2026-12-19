@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, Optional
 from uuid import uuid4
@@ -34,6 +34,7 @@ from app.modules.subscriptions.dto import (
     PurchaseSubscriptionDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
+    SyncSubscriptionStatusDto,
 )
 from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
@@ -1437,3 +1438,211 @@ async def test_lift_in_grace_is_not_reported_as_expired(
 
     events = await _hold_events(session, target.id)
     assert [e["expired"] for e in events] == [False, False]
+
+
+async def _paused_days_ago(
+    holds: _Holds, session: AsyncSession, subscription_id: int, days: int, **expire: Any
+) -> None:
+    """A hold that gives its time back, placed `days` ago; `expire` sets the row's expiry."""
+    await holds.place(
+        OWNER,
+        PlaceSubscriptionHoldDto(
+            subscription_id=subscription_id,
+            until=None,
+            reason=HoldReason.PAYMENT_REVIEW,
+            comment=None,
+            return_days=True,
+        ),
+    )
+    await session.execute(
+        update(SubscriptionSwitchOff)
+        .where(SubscriptionSwitchOff.subscription_id == subscription_id)
+        .values(created_at=datetime_now() - timedelta(days=days))
+    )
+    if expire:
+        await session.execute(
+            update(Subscription).where(Subscription.id == subscription_id).values(**expire)
+        )
+
+
+def _near(actual: Any, expected: Any) -> bool:
+    return abs(actual - expected) < timedelta(minutes=1)
+
+
+async def test_lift_gives_the_paused_time_back(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_141)
+    await _paused_days_ago(holds, session, target.id, 3)
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    expected = target.expire_at + timedelta(days=3)
+    assert panel.calls == ["update_user"]
+    assert lifted.status is SubscriptionStatus.ACTIVE
+    assert _near(lifted.expire_at, expected)
+    assert remnawave_store[7_141]["status"] == "ACTIVE"
+    assert _near(datetime.fromisoformat(remnawave_store[7_141]["expireAt"]), expected)
+    assert lifted.panel_restore_due_at is None
+    events = await _hold_events(session, target.id)
+    assert events[-1]["extended_until"] is not None
+    assert events[-1]["return_days"] is True
+
+
+async def test_lift_without_return_days_keeps_the_expiry(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_142)
+    await holds.place(OWNER, _hold(target.id))
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert lifted.expire_at == target.expire_at
+    events = await _hold_events(session, target.id)
+    assert events[-1]["extended_until"] is None
+
+
+async def test_lift_revives_a_term_that_ran_out_while_paused(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_143)
+    ran_out = datetime_now() - timedelta(days=1)
+    await _paused_days_ago(holds, session, target.id, 3, expire_at=ran_out)
+    await subscription_repository.add_switch_off(
+        target.id, SwitchOffSource.EXPIRY, now=datetime_now()
+    )
+
+    lifted = await holds.set_enabled(
+        OWNER, SetSubscriptionEnabledDto(subscription_id=target.id, enabled=True)
+    )
+
+    # two days were left when it was paused: two days from now
+    assert _near(lifted.expire_at, datetime_now() + timedelta(days=2))
+    assert lifted.switch_offs == []
+    assert lifted.status is SubscriptionStatus.ACTIVE
+    assert remnawave_store[7_143]["status"] == "ACTIVE"
+
+
+@pytest.mark.parametrize(
+    "expire_at",
+    [
+        pytest.param(timedelta(days=-5), id="over-before-the-pause"),
+        pytest.param(None, id="unlimited"),
+    ],
+)
+async def test_lift_gives_nothing_back_when_nothing_was_lost(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+    expire_at: Optional[timedelta],
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_144)
+    expiry = (
+        datetime_now() + expire_at if expire_at is not None else datetime_now().replace(year=2099)
+    )
+    await _paused_days_ago(holds, session, target.id, 3, expire_at=truncate_to_ms(expiry))
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert lifted.expire_at == truncate_to_ms(expiry)
+
+
+async def test_lift_with_another_reason_moves_the_expiry_and_queues_the_push(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_145)
+    await _paused_days_ago(holds, session, target.id, 2)
+    await subscription_repository.add_switch_off(
+        target.id, SwitchOffSource.BLACKLIST, now=datetime_now()
+    )
+    panel = _Panel(remnawave_sdk, monkeypatch)
+
+    lifted = await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    assert panel.calls == []
+    assert lifted.status is SubscriptionStatus.DISABLED
+    assert _sources(lifted) == [SwitchOffSource.BLACKLIST]
+    assert _near(lifted.expire_at, target.expire_at + timedelta(days=2))
+    assert lifted.panel_restore_due_at is not None
+
+
+async def test_lift_panel_refusal_gives_nothing_back(
+    holds: _Holds,
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_146)
+    await _paused_days_ago(holds, session, target.id, 3)
+
+    async def broken(*args: Any) -> Any:
+        raise RuntimeError("panel down")
+
+    monkeypatch.setattr(remnawave_sdk.users, "update_user", broken)
+
+    with pytest.raises(RuntimeError):
+        await holds.lift(OWNER, LiftSubscriptionHoldDto(subscription_id=target.id))
+
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.admin_hold is not None
+    assert after.expire_at == target.expire_at
+
+
+async def test_switched_on_in_the_panel_gives_the_paused_time_back(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    remnawave_sdk: RemnawaveSDK,
+) -> None:
+    target = await _on_panel(subscription_repository, user_repository, remnawave_store, 7_147)
+    holds = _holds(session, remnawave_sdk, uow, event_publisher)
+    await _paused_days_ago(holds, session, target.id, 4)
+    subscriptions = SubscriptionRepository(session)
+    lifecycle = SubscriptionLifecycleService(subscriptions, CreditSegmentRepository(session))
+    sync = SyncSubscriptionStatusUseCase(
+        subscriptions, uow, event_publisher, lifecycle, remnawave_sdk, SettingsRepository(session)
+    )
+    # the panel switched it on itself, with the expiry it had
+    await sync.system(
+        SyncSubscriptionStatusDto(
+            remnawave_user_id=7_147,
+            status=SubscriptionStatus.ACTIVE,
+            source="webhook",
+            expire_at=target.expire_at,
+        )
+    )
+
+    after = await subscription_repository.get_by_id(target.id)
+    assert after.status is SubscriptionStatus.ACTIVE
+    assert after.admin_hold is None
+    assert _near(after.expire_at, target.expire_at + timedelta(days=4))
+    assert after.panel_restore_due_at is not None

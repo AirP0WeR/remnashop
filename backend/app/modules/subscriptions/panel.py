@@ -223,10 +223,22 @@ async def drop_connections(remnawave_sdk: RemnawaveSDK, remnawave_user_id: int) 
 
 
 async def turn_on(
-    remnawave_sdk: RemnawaveSDK, subscription: SubscriptionDto, grace: GraceSettingsDto
+    remnawave_sdk: RemnawaveSDK,
+    subscription: SubscriptionDto,
+    grace: GraceSettingsDto,
+    *,
+    expire_at: Optional[datetime] = None,
 ) -> SubscriptionStatus:
-    """Switches a panel user back on; the status the panel now holds."""
+    """Switches a panel user back on; the status the panel now holds. `expire_at`: the
+    term moved on by the pause, which takes it out of grace."""
     users = remnawave_sdk.users
+    if expire_at is not None:
+        moved = subscription.model_copy(update={"expire_at": expire_at, "grace_until": None})
+        left_grace = grace if subscription.grace_until is not None else None
+        request = restore(moved, left_grace=left_grace).model_copy(
+            update={"status": UserStatus.ACTIVE}
+        )
+        return SubscriptionStatus((await users.update_user(request)).status)
     if subscription.grace_until is not None:
         # real expiry is past: the panel goes back to the grace config, the row stays EXPIRED
         # ponytail: grace_until already past but EndGrace not run yet (up to a minute) leaves

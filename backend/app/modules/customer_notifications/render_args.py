@@ -30,6 +30,7 @@ NAMES_PLAN: Final[frozenset[str]] = frozenset(
 _DATE_ARGS: Final[dict[str, str]] = {
     "grace_until": DATE_FORMAT,
     "disable_date": DATE_FORMAT,
+    "extended_until": DATE_FORMAT,
     "reset_date": DATE_FORMAT,
     "reset_at": DATETIME_FORMAT,
     "scheduled_at": DATETIME_FORMAT,

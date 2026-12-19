@@ -13518,6 +13518,11 @@
           "reason": {
             "$ref": "#/components/schemas/HoldReason"
           },
+          "return_days": {
+            "default": false,
+            "title": "Return Days",
+            "type": "boolean"
+          },
           "until": {
             "anyOf": [
               {
@@ -20274,6 +20279,10 @@
               }
             ]
           },
+          "return_days": {
+            "title": "Return Days",
+            "type": "boolean"
+          },
           "source": {
             "$ref": "#/components/schemas/SwitchOffSource"
           },
@@ -20296,6 +20305,7 @@
           "reason",
           "comment",
           "notify_customer",
+          "return_days",
           "actor_id",
           "created_at"
         ],

@@ -46,6 +46,7 @@ class SwitchOffResponse(ResponseModel):
     reason: Optional[HoldReason] = None
     comment: Optional[str] = None
     notify_customer: bool
+    return_days: bool
     actor_id: Optional[int] = None
     created_at: datetime
 
@@ -162,6 +163,8 @@ class PlaceSubscriptionHoldRequest(BaseModel):
     reason: HoldReason
     comment: Optional[str] = Field(None, max_length=500)
     notify_customer: bool = True
+    # lifting it moves the expiry on by the time it held
+    return_days: bool = False
 
 
 class ChangeSubscriptionPlanRequest(BaseModel):

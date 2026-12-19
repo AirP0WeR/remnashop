@@ -325,11 +325,14 @@ class SubscriptionSwitchOffEvent(ActorTargetEvent):
     reason: Optional[str] = None
     comment: Optional[str] = None
     notify_customer: bool = True
+    return_days: bool = False
     lifted_by: Optional[SwitchOffLiftedBy] = None
     # False: lifted with the panel left off by another reason, or never switched off
     restored: bool = True
     # lifted with the term already over: nothing to connect to until a renewal
     expired: bool = False
+    # lifted with the paused time given back: the new expiry
+    extended_until: Optional[str] = None
 
 
 @dataclass(frozen=True, kw_only=True)

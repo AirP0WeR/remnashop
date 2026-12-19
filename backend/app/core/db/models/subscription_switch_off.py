@@ -31,6 +31,7 @@ class SubscriptionSwitchOff(BaseSql):
         CheckConstraint(
             "source = 'ADMIN' OR (until IS NULL AND comment IS NULL)", name="terms_only_admin"
         ),
+        CheckConstraint("source = 'ADMIN' OR NOT return_days", name="return_days_only_admin"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -44,6 +45,8 @@ class SubscriptionSwitchOff(BaseSql):
     reason: Mapped[Optional[str]] = mapped_column(String(32))
     comment: Mapped[Optional[str]] = mapped_column(String(500))
     notify_customer: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # lifting the pause moves the expiry on by the time it held
+    return_days: Mapped[bool] = mapped_column(default=False, server_default="false")
     actor_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )

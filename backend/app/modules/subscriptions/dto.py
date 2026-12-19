@@ -219,6 +219,7 @@ class SwitchOffDto(BaseDto):
     reason: Optional[HoldReason] = None
     comment: Optional[str] = None
     notify_customer: bool = True
+    return_days: bool = False
     actor_id: Optional[int] = None
     created_at: datetime
 
@@ -822,6 +823,7 @@ class PlaceSubscriptionHoldDto:
     reason: HoldReason
     comment: Optional[str]
     notify_customer: bool = True
+    return_days: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

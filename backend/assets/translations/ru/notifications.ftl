@@ -735,7 +735,10 @@ ntf-customer-subscription-switch-off = { $has_plan_name ->
     } { $action ->
         [lift] { $expired ->
             [yes] снова включена, но её срок закончился — продлите её, чтобы вернуть доступ.
-           *[no] снова включена и работает.
+           *[no] снова включена и работает.{ $has_extended ->
+                [yes] {" "}Дни отключения вернули: подписка действует до { $extended_until }.
+               *[no] {""}
+            }
         }
        *[other] отключена{ $has_until ->
             [yes] {" "}до { $until }

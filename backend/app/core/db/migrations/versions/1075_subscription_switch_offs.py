@@ -53,6 +53,7 @@ def upgrade() -> None:
         sa.Column("reason", sa.String(length=32), nullable=True),
         sa.Column("comment", sa.String(length=500), nullable=True),
         sa.Column("notify_customer", sa.Boolean(), server_default="true", nullable=False),
+        sa.Column("return_days", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("actor_id", sa.Integer(), nullable=True),
         sa.Column(
             "created_at",
@@ -69,6 +70,10 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "source = 'ADMIN' OR (until IS NULL AND comment IS NULL)",
             name=op.f("ck_subscription_switch_offs_terms_only_admin"),
+        ),
+        sa.CheckConstraint(
+            "source = 'ADMIN' OR NOT return_days",
+            name=op.f("ck_subscription_switch_offs_return_days_only_admin"),
         ),
         sa.ForeignKeyConstraint(
             ["actor_id"],

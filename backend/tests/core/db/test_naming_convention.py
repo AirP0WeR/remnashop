@@ -22,6 +22,7 @@ _CHECK_NAMES: Final[frozenset[str]] = frozenset(
         "ck_plans_discount_purchase_limit_positive",
         "ck_referrals_level_range",
         "ck_subscription_switch_offs_reason_only_admin",
+        "ck_subscription_switch_offs_return_days_only_admin",
         "ck_subscription_switch_offs_terms_only_admin",
         "ck_transactions_paid_has_paid_at",
         "ck_users_bonus_days_non_negative",

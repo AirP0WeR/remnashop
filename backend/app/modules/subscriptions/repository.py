@@ -587,6 +587,7 @@ class SubscriptionRepository:
         reason: Optional[HoldReason] = None,
         comment: Optional[str] = None,
         notify_customer: bool = True,
+        return_days: bool = False,
         actor_id: Optional[int] = None,
     ) -> SubscriptionDto:
         row = await self._get_or_raise(subscription_id)
@@ -600,6 +601,7 @@ class SubscriptionRepository:
                     reason=reason.value if reason else None,
                     comment=comment,
                     notify_customer=notify_customer,
+                    return_days=return_days,
                     actor_id=actor_id,
                     created_at=now,
                 )
@@ -609,6 +611,7 @@ class SubscriptionRepository:
             active.reason = reason.value if reason else None
             active.comment = comment
             active.notify_customer = notify_customer
+            active.return_days = return_days
             active.actor_id = actor_id
         return await self._flushed_dto(row)
 

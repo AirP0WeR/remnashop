@@ -726,7 +726,10 @@ ntf-customer-subscription-switch-off = { $has_plan_name ->
     } { $action ->
         [lift] { $expired ->
             [yes] is on again, but its term has ended: renew it to get access back.
-           *[no] is on again and works.
+           *[no] is on again and works.{ $has_extended ->
+                [yes] {" "}The days it was off are given back: it now runs until { $extended_until }.
+               *[no] {""}
+            }
         }
        *[other] is disabled{ $has_until ->
             [yes] {" "}until { $until }

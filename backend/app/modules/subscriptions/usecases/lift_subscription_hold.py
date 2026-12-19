@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from loguru import logger
 
@@ -70,6 +71,8 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
                     reason=hold.reason,
                     comment=hold.comment,
                     notify_customer=hold.notify_customer,
+                    return_days=hold.return_days,
+                    extended_until=_extended_until(subscription, lifted),
                     lifted_by=lifted_by,
                     restored=lifted.status is not SubscriptionStatus.DISABLED,
                     # in grace it connects again; the grace notice already asked to renew
@@ -94,3 +97,8 @@ class LiftSubscriptionHoldUseCase(UseCase[LiftSubscriptionHoldDto, SubscriptionD
 def _liftable(hold: SwitchOffDto, data: LiftSubscriptionHoldDto, now: datetime) -> bool:
     # by timer: only a hold that has run out
     return not data.by_timer or (hold.until is not None and hold.until <= now)
+
+
+def _extended_until(before: SubscriptionDto, lifted: SubscriptionDto) -> Optional[str]:
+    # only giving the pause's time back moves the expiry on while lifting it
+    return lifted.expire_at.isoformat() if lifted.expire_at > before.expire_at else None

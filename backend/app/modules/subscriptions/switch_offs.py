@@ -13,6 +13,7 @@ from app.modules.subscriptions.dto import HoldReason, SubscriptionDto, SwitchOff
 from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import drop_connections, turn_on
+from app.modules.subscriptions.paused_time import expiry_with_paused_time
 from app.modules.subscriptions.repository import SubscriptionRepository
 
 # runs in the transaction that lifts, with the row as lifted: the caller's event goes there
@@ -41,6 +42,7 @@ async def carry_switch_offs(
             reason=off.reason,
             comment=off.comment,
             notify_customer=off.notify_customer,
+            return_days=off.return_days,
             actor_id=off.actor_id,
         )
     return new
@@ -73,6 +75,21 @@ async def switch_back_off(
     await drop_connections(remnawave_sdk, subscription.remnawave_user_id)
 
 
+def _with_paused_time(
+    current: SubscriptionDto,
+    hold: Optional[SwitchOffDto],
+    seen: list[SwitchOffDto],
+    now: datetime,
+) -> tuple[Optional[datetime], list[SwitchOffDto]]:
+    """The expiry lifting `hold` gives back, and the reasons to lift with it: a term given
+    back ends the expiry rule's switch-off, as a renewal does."""
+    extended = expiry_with_paused_time(current, hold, now)
+    expiry = current.switch_off(SwitchOffSource.EXPIRY)
+    if extended is not None and expiry is not None and expiry not in seen:
+        return extended, [*seen, expiry]
+    return extended, seen
+
+
 class SwitchOffService:
     """Puts and lifts the reasons a subscription is switched off; the panel comes back on
     only once the last one is gone."""
@@ -100,6 +117,7 @@ class SwitchOffService:
         reason: Optional[HoldReason] = None,
         comment: Optional[str] = None,
         notify_customer: bool = True,
+        return_days: bool = False,
         actor_id: Optional[int] = None,
     ) -> SubscriptionDto:
         """Committed before the caller switches the panel off, so the panel's echo finds
@@ -116,6 +134,7 @@ class SwitchOffService:
                 reason=reason,
                 comment=comment,
                 notify_customer=notify_customer,
+                return_days=return_days,
                 actor_id=actor_id,
             )
 
@@ -168,6 +187,9 @@ class SwitchOffService:
                 if (sources is None or off.source in sources)
                 and (expected is None or off == expected)
             ]
+            now = datetime_now()
+            hold = next((off for off in seen if off.source is SwitchOffSource.ADMIN), None)
+            extended, seen = _with_paused_time(current, hold, seen, now)
             bare = sources is None and current.status is SubscriptionStatus.DISABLED
             if not seen and not bare:
                 return current
@@ -176,14 +198,20 @@ class SwitchOffService:
                 or current.status is not SubscriptionStatus.DISABLED
             ):
                 # nothing to turn on: another reason keeps it off, or it never was
-                lifted = await self._lift(subscription_id, seen, lifted_by)
+                lifted = await self._settle_paused_time(
+                    await self._lift(subscription_id, seen, lifted_by),
+                    extended,
+                    now,
+                    given_back=True,
+                    panel_has_it=False,
+                )
                 if on_lifted is not None:
                     await on_lifted(lifted)
                 return lifted
             grace = await self._settings_repository.get_grace_settings()
 
         # a refusal here leaves every reason in place
-        panel_status = await turn_on(self._remnawave_sdk, current, grace)
+        panel_status = await turn_on(self._remnawave_sdk, current, grace, expire_at=extended)
 
         async with self._uow:
             locked = await self._subscription_repository.get_by_id_for_update(subscription_id)
@@ -198,10 +226,20 @@ class SwitchOffService:
                         subscription_id, seen, panel_status, lifted_by, on_lifted
                     )
                 # every reason it came for was put again: nothing lifted
-                lifted = locked
+                lifted = await self._settle_paused_time(
+                    locked, extended, now, given_back=False, panel_has_it=True
+                )
             else:
-                lifted = (
-                    await self._lift(subscription_id, unchanged, lifted_by) if unchanged else locked
+                lifted = await self._settle_paused_time(
+                    (
+                        await self._lift(subscription_id, unchanged, lifted_by)
+                        if unchanged
+                        else locked
+                    ),
+                    extended,
+                    now,
+                    given_back=hold in unchanged,
+                    panel_has_it=True,
                 )
                 if not lifted.is_switched_off:
                     lifted = await self._lifecycle_service.sync_status(
@@ -214,6 +252,25 @@ class SwitchOffService:
 
         # a reason put meanwhile wants it off
         await switch_back_off(self._remnawave_sdk, self._subscription_repository, self._uow, lifted)
+        return lifted
+
+    async def _settle_paused_time(
+        self,
+        lifted: SubscriptionDto,
+        extended: Optional[datetime],
+        now: datetime,
+        *,
+        given_back: bool,
+        panel_has_it: bool,
+    ) -> SubscriptionDto:
+        """The row takes the pause's time once its lift went through; where the panel's
+        expiry differs from the row's, the minute cron pushes the row's."""
+        if extended is None:
+            return lifted
+        if given_back is not panel_has_it:
+            await self._subscription_repository.mark_panel_restore_due(lifted.id, now)
+        if given_back:
+            return await self._lifecycle_service.give_back_paused_time(lifted.id, extended)
         return lifted
 
     async def _switch_successor_back_off(self, current: SubscriptionDto) -> None:
