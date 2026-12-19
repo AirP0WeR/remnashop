@@ -740,4 +740,4 @@ ntf-customer-subscription-switch-off = { $action ->
         }
     }
     .title = Subscription status
-    .emoji = 🔌
+    .emoji = 🚨
