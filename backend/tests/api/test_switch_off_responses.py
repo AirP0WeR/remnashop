@@ -55,3 +55,17 @@ def test_own_response_hold_only_from_admin() -> None:
         "see support",
     )
     assert not held.paused_by_channel_leave
+
+
+def test_own_response_keeps_a_silent_pause_comment_from_the_customer() -> None:
+    silent = _own(
+        _off(
+            SwitchOffSource.ADMIN,
+            reason=HoldReason.ABUSE,
+            comment="reseller?",
+            notify_customer=False,
+        )
+    )
+
+    assert silent.held
+    assert silent.hold_comment is None

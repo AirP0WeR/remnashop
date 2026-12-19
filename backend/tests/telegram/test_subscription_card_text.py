@@ -141,6 +141,7 @@ def test_card_hold_line_only_when_held() -> None:
             until=datetime(2026, 12, 5, 10, 30, tzinfo=timezone.utc),
             reason=HoldReason.TORRENT,
             comment="<b>call us</b>",
+            notify_customer=True,
         )
     )
 
@@ -160,7 +161,9 @@ def test_card_hold_without_end_says_why_in_the_customers_words() -> None:
     hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
     runner = hub.get_translator_by_locale(Locale.EN.value)
     held = SimpleNamespace(
-        admin_hold=SimpleNamespace(until=None, reason=HoldReason.PAYMENT_REVIEW, comment=None)
+        admin_hold=SimpleNamespace(
+            until=None, reason=HoldReason.PAYMENT_REVIEW, comment=None, notify_customer=False
+        )
     )
 
     plain = card_hold(runner, held).replace("\u2068", "").replace("\u2069", "")  # type: ignore[arg-type]
@@ -172,7 +175,22 @@ def test_card_hold_with_nothing_to_tell_is_left_out() -> None:
     hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
     runner = hub.get_translator_by_locale(Locale.EN.value)
     held = SimpleNamespace(
-        admin_hold=SimpleNamespace(until=None, reason=HoldReason.OTHER, comment=None)
+        admin_hold=SimpleNamespace(
+            until=None, reason=HoldReason.OTHER, comment=None, notify_customer=False
+        )
+    )
+
+    assert card_hold(runner, held) == ""  # type: ignore[arg-type]
+
+
+def test_card_hold_keeps_a_silent_pause_comment_from_the_customer() -> None:
+    text = (ASSETS_DIR / "translations" / "en" / "menu.ftl").read_text()
+    hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
+    runner = hub.get_translator_by_locale(Locale.EN.value)
+    held = SimpleNamespace(
+        admin_hold=SimpleNamespace(
+            until=None, reason=HoldReason.OTHER, comment="reseller?", notify_customer=False
+        )
     )
 
     assert card_hold(runner, held) == ""  # type: ignore[arg-type]

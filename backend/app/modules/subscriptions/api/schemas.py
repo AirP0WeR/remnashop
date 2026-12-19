@@ -303,7 +303,8 @@ class OwnSubscriptionResponse(ResponseModel):
                 "held": hold is not None,
                 "hold_until": hold.until if hold else None,
                 "hold_reason": hold.reason if hold else None,
-                "hold_comment": hold.comment if hold else None,
+                # a silent pause's comment is the admin's own note
+                "hold_comment": hold.comment if hold and hold.notify_customer else None,
                 "connect_signature": sign_subscription_url(subscription.url, secret),
             }
         )

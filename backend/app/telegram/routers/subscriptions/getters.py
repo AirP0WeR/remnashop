@@ -81,7 +81,9 @@ def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
         return ""
     # "other" has no words for the customer: its line drops
     reason = hold.reason.value if hold.reason and hold.reason is not HoldReason.OTHER else ""
-    if not (hold.until or reason or hold.comment):
+    # a silent pause's comment is the admin's own note
+    comment = hold.comment if hold.notify_customer else None
+    if not (hold.until or reason or comment):
         # the status above already says it is off
         return ""
     return TrustedHtml(
@@ -92,7 +94,7 @@ def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
             # no end: the line drops
             until=format_datetime(hold.until) if hold.until else "",
             reason=reason,
-            comment=hold.comment or "",
+            comment=comment or "",
         )
     )
 
