@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Final, Optional, Protocol, runtime_checkable
+from typing import Any, Final, Optional, Protocol, runtime_checkable
 
 from app.core.enums import Role
 
@@ -54,3 +54,33 @@ SYSTEM_ACTOR: Final[SyntheticActor] = SyntheticActor(
 def actor_user_id(actor: Actor) -> Optional[int]:
     # an API token (0) and SYSTEM (-1) have no users row to reference
     return actor.id if actor.id > 0 else None
+
+
+def snapshot_actor(actor: Actor) -> dict[str, object]:
+    # permissions.py imports this module at its top
+    from app.core.security.permissions import PermissionPolicy  # noqa: PLC0415
+
+    return {
+        "id": actor.id,
+        "role": actor.role.value,
+        "name": actor.name,
+        "is_privileged": actor.is_privileged,
+        "log": actor.log,
+        "permission_grants": sorted(PermissionPolicy.effective_permissions(actor)),
+        "permission_revokes": None,
+        "login": actor.login,
+        "email": actor.email,
+        "telegram_id": actor.telegram_id,
+        "username": actor.username,
+    }
+
+
+def restore_actor(data: dict[str, object]) -> SyntheticActor:
+    from app.core.security.permissions import Permission  # noqa: PLC0415
+
+    fields: dict[str, Any] = dict(data)
+    fields["role"] = Role(fields["role"])
+    # the role default still applies on top of grants: revoke the rest so the
+    # restored actor holds exactly the permissions it had at snapshot time
+    fields["permission_revokes"] = sorted(set(Permission) - set(fields["permission_grants"]))
+    return SyntheticActor(**fields)

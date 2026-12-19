@@ -5231,6 +5231,8 @@
     "BACKUP_S3_LIST_FAILED": "Не удалось получить список копий из S3. {{detail}}",
     "BACKUP_RESTORE_IN_PROGRESS": "Уже выполняется восстановление резервной копии.",
     "BACKUP_RESTORE_NOT_FOUND": "Задача восстановления не найдена.",
+    "BULK_JOB_NOT_FOUND": "Массовое действие не найдено.",
+    "BULK_JOB_RUNNING": "Массовое действие уже выполняется.",
     "BROADCAST_NOT_FOUND": "Рассылка не найдена.",
     "BROADCAST_INVALID_STATUS": "Это действие недоступно для рассылки в текущем статусе.",
     "BROADCAST_HTML_INVALID": "В тексте неверный или неподдерживаемый HTML.",

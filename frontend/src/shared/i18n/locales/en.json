@@ -5099,6 +5099,8 @@
     "BACKUP_S3_LIST_FAILED": "Could not list S3 backups. {{detail}}",
     "BACKUP_RESTORE_IN_PROGRESS": "A backup restore is already in progress.",
     "BACKUP_RESTORE_NOT_FOUND": "Restore job not found.",
+    "BULK_JOB_NOT_FOUND": "Bulk action not found.",
+    "BULK_JOB_RUNNING": "A bulk action is already running.",
     "BROADCAST_NOT_FOUND": "Broadcast not found.",
     "BROADCAST_INVALID_STATUS": "This action isn’t available for the broadcast in its current status.",
     "BROADCAST_HTML_INVALID": "The text has invalid or unsupported HTML.",
