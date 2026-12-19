@@ -158,6 +158,21 @@ async def test_window_text_drops_zero_stats() -> None:
     assert "<b>Bonus days</b>: 2" in text
 
 
+async def test_window_text_shows_the_cabinet_link_only_with_a_cabinet() -> None:
+    hub = build_translator_hub(
+        [Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN, "menu.ftl")}, Locale.EN
+    )
+
+    text = (await _render("ABC", Decimal("0"), 0, i18n=hub))["window_text"]
+    assert "<b>Telegram</b>: <code>https://t.me/shop_bot?start=ref_ABC</code>" in text
+    assert "Browser" not in text
+
+    text = (await _render("ABC", Decimal("0"), 0, i18n=hub, cabinet_url="https://my.shop"))[
+        "window_text"
+    ]
+    assert "<b>Browser</b>: <code>https://my.shop/?ref=ABC</code>" in text
+
+
 def _about(locale: Locale, **settings: Any) -> str:
     hub = seeded_hub(locale, "menu.ftl")
     runner = hub.get_translator_by_locale(locale.value)

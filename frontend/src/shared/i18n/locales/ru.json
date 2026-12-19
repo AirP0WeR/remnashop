@@ -3538,6 +3538,7 @@
       "subscription_is_unlimited": "Подписка бессрочная (1/0)",
       "subscription_block": "Блок подписки",
       "referral_url": "Реферальная ссылка",
+      "cabinet_referral_url": "Реферальная ссылка для браузера",
       "plan_name": "План",
       "status": "Статус",
       "expire_at": "Действует до",

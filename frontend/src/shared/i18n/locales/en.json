@@ -3438,6 +3438,7 @@
       "subscription_is_unlimited": "Subscription is unlimited (1/0)",
       "subscription_block": "Subscription block",
       "referral_url": "Referral link",
+      "cabinet_referral_url": "Referral link for a browser",
       "plan_name": "Plan",
       "status": "Status",
       "expire_at": "Expires",
