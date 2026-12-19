@@ -22,6 +22,7 @@ from app.modules.settings import GetCabinetAuthSettingsUseCase, GetShopSettingsU
 from app.modules.subscriptions import (
     DeviceDto,
     GetAvailableTrialUseCase,
+    HoldReason,
     ListDevicesUseCase,
     ListOwnSubscriptionsUseCase,
     SubscriptionDto,
@@ -78,6 +79,11 @@ def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
     hold = subscription.admin_hold
     if hold is None:
         return ""
+    # "other" has no words for the customer: its line drops
+    reason = hold.reason.value if hold.reason and hold.reason is not HoldReason.OTHER else ""
+    if not (hold.until or reason or hold.comment):
+        # the status above already says it is off
+        return ""
     return TrustedHtml(
         "\n"
         + render_window_text(
@@ -85,7 +91,7 @@ def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
             "frg-subscription-card-hold",
             # no end: the line drops
             until=format_datetime(hold.until) if hold.until else "",
-            reason=hold.reason.value if hold.reason else "",
+            reason=reason,
             comment=hold.comment or "",
         )
     )

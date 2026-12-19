@@ -734,13 +734,13 @@ ntf-customer-subscription-switch-off = { $has_plan_name ->
        *[other] is disabled{ $has_until ->
             [yes] {" "}until { $until }
            *[no] {""}
-        }. Reason: { $reason ->
-            [TORRENT] torrent traffic
-            [SHARING] sharing the subscription
-            [ABUSE] a rule violation
-            [PAYMENT_REVIEW] a payment review
-           *[other] other
-        }.{ $has_comment ->
+        }.{ $reason ->
+            [TORRENT] {" "}We noticed torrent traffic, which the service rules forbid.
+            [SHARING] {" "}We noticed the subscription in use on too many devices, getting around the device limit.
+            [ABUSE] {" "}We noticed a breach of the service rules.
+            [PAYMENT_REVIEW] {" "}We are reviewing your payment.
+           *[other] {""}
+        }{ $has_comment ->
             [yes] {" "}{ $comment }
            *[no] {""}
         }

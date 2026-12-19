@@ -743,13 +743,13 @@ ntf-customer-subscription-switch-off = { $has_plan_name ->
        *[other] отключена{ $has_until ->
             [yes] {" "}до { $until }
            *[no] {""}
-        }. Причина: { $reason ->
-            [TORRENT] торренты
-            [SHARING] передача подписки другим
-            [ABUSE] нарушение правил
-            [PAYMENT_REVIEW] проверка платежа
-           *[other] другое
-        }.{ $has_comment ->
+        }.{ $reason ->
+            [TORRENT] {" "}Мы заметили торрент-трафик — он запрещён правилами сервиса.
+            [SHARING] {" "}Мы заметили, что подписка используется на слишком большом числе устройств в обход ограничения.
+            [ABUSE] {" "}Мы заметили нарушение правил сервиса.
+            [PAYMENT_REVIEW] {" "}Мы проверяем ваш платёж.
+           *[other] {""}
+        }{ $has_comment ->
             [yes] {" "}{ $comment }
            *[no] {""}
         }

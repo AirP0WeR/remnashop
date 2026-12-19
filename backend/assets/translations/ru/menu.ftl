@@ -83,12 +83,12 @@ frg-subscription-card-grace = • <b>Льготный период</b>{ $grace_u
        *[other] {" "}до { $grace_until }
     }
 frg-subscription-card-hold = • <b>Отключена до</b>: { $until }
-    • <b>Причина отключения</b>: { $reason ->
-        [TORRENT] торренты
-        [SHARING] передача подписки другим
-        [ABUSE] нарушение правил
-        [PAYMENT_REVIEW] проверка платежа
-       *[other] другое
+    { $reason ->
+        [TORRENT] Мы заметили торрент-трафик — он запрещён правилами сервиса.
+        [SHARING] Мы заметили, что подписка используется на слишком большом числе устройств в обход ограничения.
+        [ABUSE] Мы заметили нарушение правил сервиса.
+        [PAYMENT_REVIEW] Мы проверяем ваш платёж.
+       *[other] { $reason }
     }
     <i>{ $comment }</i>
 frg-subscription-traffic-limit = { $traffic_limit } ГБ
