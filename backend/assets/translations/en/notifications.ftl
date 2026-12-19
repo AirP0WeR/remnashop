@@ -722,12 +722,12 @@ recurring-terms-text =
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
 ntf-customer-subscription-switch-off = { $action ->
         [lift] { $expired ->
-            [yes] The pause on your subscription has been lifted. Its term has ended: renew it to connect again.
-           *[no] The pause on your subscription has been lifted. It works again.
+            [yes] Your subscription has been unfrozen, but its term has ended: renew it to connect again.
+           *[no] Your subscription has been unfrozen and works again.
         }
-       *[other] Your subscription is paused { $has_until ->
-            [yes] until { $until }
-           *[no] with no end date
+       *[other] Your subscription is frozen{ $has_until ->
+            [yes] {" "}until { $until }
+           *[no] {""}
         }. Reason: { $reason ->
             [TORRENT] torrent traffic
             [SHARING] sharing the subscription
@@ -739,5 +739,5 @@ ntf-customer-subscription-switch-off = { $action ->
            *[no] {""}
         }
     }
-    .title = Subscription pause
-    .emoji = ⏸️
+    .title = Subscription freeze
+    .emoji = ❄️

@@ -148,13 +148,13 @@ def test_card_hold_line_only_when_held() -> None:
     line = card_hold(runner, held)  # type: ignore[arg-type]
     assert isinstance(line, TrustedHtml)
     plain = line.replace("\u2068", "").replace("\u2069", "")
-    assert "Paused</b>: until 05.12.2026" in plain
+    assert "Frozen</b> until 05.12.2026" in plain
     assert "torrent traffic" in plain
     assert "<i>&lt;b&gt;call us&lt;/b&gt;</i>" in plain
-    assert "• <b>Paused</b>" in _rendered(hold=line).replace("\u2068", "").replace("\u2069", "")
+    assert "• <b>Frozen</b>" in _rendered(hold=line).replace("\u2068", "").replace("\u2069", "")
 
 
-def test_card_hold_without_end_or_comment_says_no_end_date() -> None:
+def test_card_hold_without_end_or_comment_shows_no_end() -> None:
     text = (ASSETS_DIR / "translations" / "en" / "menu.ftl").read_text()
     hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
     runner = hub.get_translator_by_locale(Locale.EN.value)
@@ -163,5 +163,6 @@ def test_card_hold_without_end_or_comment_says_no_end_date() -> None:
     )
 
     plain = card_hold(runner, held).replace("\u2068", "").replace("\u2069", "")  # type: ignore[arg-type]
-    assert "with no end date" in plain
+    assert "Frozen</b>\n" in plain
+    assert "until" not in plain
     assert "<i>" not in plain
