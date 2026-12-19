@@ -4554,6 +4554,12 @@
       "error": "Failed to delete the device."
     },
     "actions": {
+      "showQr": "Show QR code",
+      "qrTitle": "Connection QR code",
+      "qrCopy": "Copy image",
+      "qrCopied": "QR code copied.",
+      "qrCopyFailed": "Failed to copy the QR code.",
+      "qrFailed": "Failed to build a QR code for this link.",
       "enable": "Enable",
       "disable": "Disable",
       "enabled": "Subscription enabled.",

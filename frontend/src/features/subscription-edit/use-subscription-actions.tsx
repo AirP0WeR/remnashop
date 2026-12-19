@@ -1,4 +1,4 @@
-import { Ban, CirclePlay, Link2, RefreshCw, RotateCcw } from "lucide-react";
+import { Ban, CirclePlay, Link2, QrCode, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,6 +14,7 @@ import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
 import type { ActionMenuItem } from "@shared/ui/ActionMenu";
 import { PanelSyncDialog } from "@features/subscription-edit/PanelSyncDialog";
+import { SubscriptionQrDialog } from "@features/subscription-edit/SubscriptionQrDialog";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 
 export function useSubscriptionActions(
@@ -24,6 +25,7 @@ export function useSubscriptionActions(
   const permissions = useAccountPermissions(subscription.user_id);
   const [isConfirmingReissue, setIsConfirmingReissue] = useState(false);
   const [isSyncingWithPanel, setIsSyncingWithPanel] = useState(false);
+  const [isShowingQr, setIsShowingQr] = useState(false);
 
   const run = async (action: () => Promise<SubscriptionListItem>, done: string) => {
     try {
@@ -36,6 +38,7 @@ export function useSubscriptionActions(
 
   const items: ActionMenuItem[] = [];
   if (subscription.status !== "DELETED") {
+    items.push({ label: t("subscriptions.actions.showQr"), icon: QrCode, onClick: () => setIsShowingQr(true) });
     if (permissions.includes("SUBSCRIPTIONS_STATUS_MANAGE")) {
       items.push(
         subscription.status === "DISABLED"
@@ -108,6 +111,7 @@ export function useSubscriptionActions(
       <>
         {confirm}
         {panelSync}
+        {isShowingQr && <SubscriptionQrDialog url={subscription.url} onClose={() => setIsShowingQr(false)} />}
       </>
     ),
   };
