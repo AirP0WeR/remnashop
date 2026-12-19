@@ -729,10 +729,7 @@ recurring-terms-text =
     - После отказа банка: повторы через { $retry_hours } ч. от первого отказа
     - При сбое кассы: повторы каждые { $retry_minutes } мин., не позднее { $overdue_hours } ч. после окончания подписки
     - Сохранённый способ оплаты удаляется через { $retention_days } дн. после отказа от автопродления
-ntf-customer-subscription-switch-off = { $has_plan_name ->
-        [yes] Ваша подписка «{ $plan_name }»
-       *[no] Ваша подписка
-    } { $action ->
+ntf-customer-subscription-switch-off = Ваша подписка { $action ->
         [lift] { $expired ->
             [yes] снова включена, но её срок закончился — продлите её, чтобы вернуть доступ.
            *[no] снова включена и работает.{ $has_extended ->
@@ -754,5 +751,8 @@ ntf-customer-subscription-switch-off = { $has_plan_name ->
            *[no] {""}
         }
     }
-    .title = Статус подписки
+    .title = { $has_plan_name ->
+        [yes] Статус подписки «{ $plan_name }»
+       *[no] Статус подписки
+    }
     .emoji = 🚨

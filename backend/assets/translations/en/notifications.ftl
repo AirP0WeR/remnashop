@@ -720,10 +720,7 @@ recurring-terms-text =
     - After a bank decline: retries at { $retry_hours } hours from the first failure
     - After a provider error: retries every { $retry_minutes } min., until { $overdue_hours } hours after expiry
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
-ntf-customer-subscription-switch-off = { $has_plan_name ->
-        [yes] Your subscription “{ $plan_name }”
-       *[no] Your subscription
-    } { $action ->
+ntf-customer-subscription-switch-off = Your subscription { $action ->
         [lift] { $expired ->
             [yes] is on again, but its term has ended: renew it to get access back.
            *[no] is on again and works.{ $has_extended ->
@@ -745,5 +742,8 @@ ntf-customer-subscription-switch-off = { $has_plan_name ->
            *[no] {""}
         }
     }
-    .title = Subscription status
+    .title = { $has_plan_name ->
+        [yes] Subscription status: “{ $plan_name }”
+       *[no] Subscription status
+    }
     .emoji = 🚨
