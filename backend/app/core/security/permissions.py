@@ -599,8 +599,9 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
 GRANTABLE_PERMISSIONS: Final[frozenset[Permission]] = frozenset(PERMISSION_METADATA)
 
 # A token is a bearer string living in a script: it can't take over a login,
-# the bot or the payment flow, can't wipe data in bulk, and isn't offered what
-# it can't call.
+# the bot or the payment flow, and isn't offered what it can't call. Nor what
+# can't be undone or overwrites everything at once, except USERS_DELETE and the
+# bulk actions on users and subscriptions, which scripts are given on purpose.
 _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
     {
         # login methods: an issuer of one's own logs in as any linked identity

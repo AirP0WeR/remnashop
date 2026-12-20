@@ -165,6 +165,7 @@ class StartUserBulkUnblockUseCase(_StartUserBulkJob):
     required_permission = Permission.USERS_BULK_UNBLOCK
     action = UserBulkAction.UNBLOCK
     item_permission = Permission.USERS_UNBLOCK
-    # unblocking every blocked customer is harmless to undo
+    # every blocked customer at once is a valid request, though their blacklist entries
+    # go with it, manual ones included
     needs_filter = False
     selects_blocked = True

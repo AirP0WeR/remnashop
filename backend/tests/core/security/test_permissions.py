@@ -394,8 +394,9 @@ def test_token_resource_scopes_follow_resource_and_kind() -> None:
     assert Permission.USERS_BLOCK not in reads
     everything = expand_token_scopes(["users:*"])
     assert {Permission.USERS_VIEW, Permission.USERS_BLOCK} <= everything
-    # excluded permissions never come back through a broader scope
+    # irreversible, yet a token may hold it
     assert Permission.USERS_DELETE in everything
+    # excluded permissions never come back through a broader scope
     assert Permission.OAUTH_SETTINGS_MANAGE not in expand_token_scopes(["*"])
 
 
