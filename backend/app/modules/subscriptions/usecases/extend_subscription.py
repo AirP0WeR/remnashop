@@ -1,18 +1,19 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Optional
 
 from loguru import logger
 from remnapy import RemnawaveSDK
+from remnapy.enums import UserStatus
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ValidationError
+from app.core.exceptions import AppError, RemnawavePanelUnavailableError, ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.core.utils.time import datetime_now
+from app.core.utils.time import datetime_now, truncate_to_ms
 from app.modules.settings import GraceSettingsDto, SettingsRepository
 from app.modules.subscriptions.dto import (
     ExtendSubscriptionDto,
@@ -26,9 +27,40 @@ from app.modules.subscriptions.eligibility import (
 )
 from app.modules.subscriptions.events import SubscriptionEditedEvent
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
-from app.modules.subscriptions.panel import panel_update, restore, revert_panel_to_owner
+from app.modules.subscriptions.panel import (
+    panel_update,
+    restore,
+    restore_expiry_switch_off,
+    revert_panel_to_owner,
+)
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserRepository
+
+
+class ExtendUnansweredError(RemnawavePanelUnavailableError):
+    """The panel may have taken the new expiry: a retry passes `counted_from` back, so
+    the days aren't added to an expiry that already has them."""
+
+    def __init__(self, counted_from: datetime) -> None:
+        super().__init__("The panel gave no answer to an extended expiry")
+        self.counted_from = counted_from
+
+
+def _counted_from(locked: SubscriptionDto, data: ExtendSubscriptionDto) -> datetime:
+    if data.counted_from is None:
+        return locked.expire_at
+    extended = data.counted_from + timedelta(days=data.days)
+    if truncate_to_ms(locked.expire_at) not in (
+        truncate_to_ms(data.counted_from),
+        # the panel took the days and a sync brought them into the row
+        truncate_to_ms(extended),
+    ):
+        # not a skip: whether the days are in the new expiry is unknown
+        raise AppError(
+            "The expiry changed while the panel gave no answer",
+            code=ErrorCode.REMNAWAVE_UNAVAILABLE,
+        )
+    return data.counted_from
 
 
 class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto]):
@@ -75,7 +107,8 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                         "An unlimited subscription can't be extended",
                         code=ErrorCode.SUBSCRIPTION_UNLIMITED,
                     )
-                expire_at = locked.expire_at + timedelta(days=data.days)
+                counted_from = _counted_from(locked, data)
+                expire_at = counted_from + timedelta(days=data.days)
                 # the panel refuses a past expireAt on update
                 if expire_at <= datetime_now():
                     raise ValidationError(
@@ -105,7 +138,16 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                     if grace is not None
                     else panel_update(id=subscription.remnawave_user_id, expire_at=expire_at)
                 )
-                panel_user = await self._remnawave_sdk.users.update_user(request)
+                if locked.disabled_by_expiry or (
+                    # the panel user may still be off: the push that turns it on failed
+                    locked.panel_restore_due_at is not None
+                    and locked.status is SubscriptionStatus.ACTIVE
+                ):
+                    request = request.model_copy(update={"status": UserStatus.ACTIVE})
+                try:
+                    panel_user = await self._remnawave_sdk.users.update_user(request)
+                except RemnawavePanelUnavailableError as error:
+                    raise ExtendUnansweredError(counted_from) from error
                 pushed = True
                 subscription = await self._lifecycle_service.sync_status(
                     subscription.id, SubscriptionStatus(panel_user.status)
@@ -124,6 +166,14 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                 await revert_panel_to_owner(
                     self._remnawave_sdk, self._subscription_repository, self._uow, locked, grace
                 )
+                if locked.disabled_by_expiry:
+                    await restore_expiry_switch_off(
+                        self._remnawave_sdk,
+                        self._subscription_repository,
+                        self._lifecycle_service,
+                        self._uow,
+                        locked,
+                    )
             raise
 
         logger.info(f"{actor.log} Extended subscription '{subscription.id}' by {data.days} days")

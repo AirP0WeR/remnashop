@@ -144,6 +144,7 @@ class _PanelDownError(Exception):
 
 
 ItemHandler = Callable[[SyntheticActor, int, dict[str, object]], Awaitable[BulkOutcomeResult]]
+# ids left out of its answer go one by one through the ItemHandler
 BatchHandler = Callable[
     [SyntheticActor, list[int], dict[str, object]], Awaitable[dict[int, BulkOutcomeResult]]
 ]
@@ -348,21 +349,22 @@ async def _process(
 ) -> dict[int, BulkOutcomeResult]:
     token = BULK_JOB_ID.set(job_id)
     try:
+        results: dict[int, BulkOutcomeResult] = {}
         if handle_batch is not None and fresh:
             try:
-                return await _with_panel_retry(partial(handle_batch, actor, fresh, params))
+                results = await _with_panel_retry(partial(handle_batch, actor, fresh, params))
             except RemnawavePanelUnavailableError as error:
                 raise _PanelDownError(dict.fromkeys(fresh, _panel_down(error))) from error
             except Exception:
                 logger.exception(f"Bulk job '{job_id}' batch failed, handling one by one")
-        results: dict[int, BulkOutcomeResult] = {}
         for item_id in fresh:
+            if item_id in results:
+                continue
             try:
                 results[item_id] = await _handle_one(handle, actor, item_id, params)
             except RemnawavePanelUnavailableError as error:
-                unfinished = fresh[len(results) :]
-                results.update(dict.fromkeys(unfinished, _panel_down(error)))
-                raise _PanelDownError(results) from error
+                unfinished = dict.fromkeys(fresh, _panel_down(error))
+                raise _PanelDownError(unfinished | results) from error
         return results
     finally:
         BULK_JOB_ID.reset(token)

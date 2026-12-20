@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from functools import partial
 from typing import cast
 
@@ -10,16 +11,13 @@ from remnapy import RemnawaveSDK
 from app.core.actor import Actor, SyntheticActor
 from app.core.bulk_jobs import (
     BULK_DONE,
-    BulkOutcome,
     BulkOutcomeResult,
-    classify_bulk_error,
     read_bulk_job,
     read_bulk_job_actor,
     run_bulk_lane,
 )
 from app.core.db.uow import UnitOfWork
-from app.core.error_codes import ErrorCode
-from app.core.exceptions import AppError, NotFoundError, RemnawavePanelUnavailableError
+from app.core.exceptions import NotFoundError
 from app.core.ports import EventPublisher
 from app.core.request_ip import REQUEST_CLIENT_IP
 from app.core.usecase import UseCase
@@ -35,7 +33,10 @@ from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.subscriptions.usecases.delete_subscription import DeleteSubscriptionUseCase
-from app.modules.subscriptions.usecases.extend_subscription import ExtendSubscriptionUseCase
+from app.modules.subscriptions.usecases.extend_subscription import (
+    ExtendSubscriptionUseCase,
+    ExtendUnansweredError,
+)
 from app.modules.users import UserRepository
 
 
@@ -97,12 +98,14 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
                 requeue=requeue,
             )
         else:
+            # expiries sent to the panel without a sure answer, for the retries of this run
+            counted_from: dict[int, datetime] = {}
             finished = await run_bulk_lane(
                 self._redis,
                 job_id=data.job_id,
                 lane=data.lane,
-                handle=self._extend_one,
-                handle_batch=self._extend_batch,
+                handle=partial(self._extend_one, counted_from),
+                handle_batch=partial(self._extend_batch, counted_from),
                 requeue=requeue,
             )
         if finished is None:
@@ -145,14 +148,18 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
         return BULK_DONE
 
     async def _extend_batch(
-        self, actor: SyntheticActor, ids: list[int], params: dict[str, object]
+        self,
+        counted_from: dict[int, datetime],
+        actor: SyntheticActor,
+        ids: list[int],
+        params: dict[str, object],
     ) -> dict[int, BulkOutcomeResult]:
-        days = cast(int, params["days"])
         with _started_from(params):
-            batch = await extend_subscription_batch(
+            return await extend_subscription_batch(
                 actor=actor,
                 ids=ids,
-                days=days,
+                days=cast(int, params["days"]),
+                counted_from=counted_from,
                 subscription_repository=self._subscription_repository,
                 user_repository=self._user_repository,
                 remnawave_sdk=self._remnawave_sdk,
@@ -160,33 +167,25 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
                 event_publisher=self._event_publisher,
                 uow=self._uow,
             )
-        results = dict(batch.results)
-        # after the batch committed: an error here must not reach the lane, which
-        # would run the whole chunk again and extend the committed rows twice
-        for subscription_id in batch.in_grace:
-            try:
-                results[subscription_id] = await self._extend_one(actor, subscription_id, params)
-            except RemnawavePanelUnavailableError as error:
-                results[subscription_id] = BulkOutcomeResult(
-                    outcome=BulkOutcome.FAILED, code=error.code
-                )
-            except AppError as error:
-                results[subscription_id] = classify_bulk_error(error)
-            except Exception:
-                logger.exception(f"Bulk extend of subscription '{subscription_id}' failed")
-                results[subscription_id] = BulkOutcomeResult(
-                    outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR
-                )
-        return results
 
     async def _extend_one(
-        self, actor: SyntheticActor, subscription_id: int, params: dict[str, object]
+        self,
+        counted_from: dict[int, datetime],
+        actor: SyntheticActor,
+        subscription_id: int,
+        params: dict[str, object],
     ) -> BulkOutcomeResult:
         with _started_from(params):
-            await self._extend_subscription_use_case(
-                actor,
-                ExtendSubscriptionDto(
-                    subscription_id=subscription_id, days=cast(int, params["days"])
-                ),
-            )
+            try:
+                await self._extend_subscription_use_case(
+                    actor,
+                    ExtendSubscriptionDto(
+                        subscription_id=subscription_id,
+                        days=cast(int, params["days"]),
+                        counted_from=counted_from.get(subscription_id),
+                    ),
+                )
+            except ExtendUnansweredError as error:
+                counted_from[subscription_id] = error.counted_from
+                raise
         return BULK_DONE

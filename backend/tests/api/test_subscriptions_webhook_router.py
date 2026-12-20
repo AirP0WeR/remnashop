@@ -448,6 +448,7 @@ async def test_a_webhook_built_before_a_bulk_extend_does_not_roll_it_back(
             actor=owner,
             ids=[subscription_id],
             days=30,
+            counted_from={},
             subscription_repository=subscription_repository,
             user_repository=user_repository,
             remnawave_sdk=RemnawaveSDK(client=panel),

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from loguru import logger
@@ -13,11 +13,7 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError, RemnawavePanelUnavailableError
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now
-from app.modules.subscriptions.dto import (
-    ExtendBatchResultDto,
-    SubscriptionDto,
-    UpdateSubscriptionDto,
-)
+from app.modules.subscriptions.dto import SubscriptionDto, UpdateSubscriptionDto
 from app.modules.subscriptions.eligibility import (
     get_manageable_subscription,
     lock_live_subscription,
@@ -38,6 +34,21 @@ class _PanelExtendOutcomeUnknownError(Exception):
 
 def _skipped(code: ErrorCode) -> BulkOutcomeResult:
     return BulkOutcomeResult(outcome=BulkOutcome.SKIPPED, code=code)
+
+
+def _needs_own_push(subscription: SubscriptionDto) -> bool:
+    """The panel doesn't hold the row's expiry, so days can't be added to it, or the
+    expiry rule switched the panel user off and more days switch it back on."""
+    return (
+        subscription.grace_until is not None
+        # the panel refuses a past expiry, so after grace it keeps the grace end
+        or (
+            subscription.grace_ended_at is not None
+            and subscription.grace_ended_at > subscription.expire_at
+        )
+        or subscription.panel_restore_due_at is not None
+        or subscription.disabled_by_expiry
+    )
 
 
 async def _lock_manageable(
@@ -95,15 +106,18 @@ async def extend_subscription_batch(
     actor: Actor,
     ids: list[int],
     days: int,
+    counted_from: dict[int, datetime],
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     remnawave_sdk: RemnawaveSDK,
     lifecycle_service: SubscriptionLifecycleService,
     event_publisher: EventPublisher,
     uow: UnitOfWork,
-) -> ExtendBatchResultDto:
+) -> dict[int, BulkOutcomeResult]:
+    """Rows the panel can't extend by days are left out of the answer. `counted_from`
+    gets the expiries sent to the panel: if this batch fails after that, it may have
+    added the days already."""
     results: dict[int, BulkOutcomeResult] = {}
-    in_grace: list[int] = []
     extended: list[SubscriptionDto] = []
     now = datetime_now()
     async with uow:
@@ -114,15 +128,13 @@ async def extend_subscription_batch(
                 results[subscription.id] = _skipped(ErrorCode.SUBSCRIPTION_UNLIMITED)
             elif subscription.expire_at + timedelta(days=days) <= now:
                 results[subscription.id] = _skipped(ErrorCode.SUBSCRIPTION_EXPIRE_AT_IN_PAST)
-            elif subscription.grace_until is not None:
-                # the panel holds its grace expiry, not the row's: days can't be added to it
-                in_grace.append(subscription.id)
-            else:
+            elif not _needs_own_push(subscription):
                 extended.append(subscription)
 
         if extended:
             # under the row locks: a purchase or renewal racing this batch waits, so
             # the panel and the rows move by the same days
+            counted_from.update({row.id: row.expire_at for row in extended})
             try:
                 await remnawave_sdk.users_bulk_actions.bulk_extend_expiration_date(
                     BulkExtendExpirationDateRequestDto(
@@ -162,4 +174,4 @@ async def extend_subscription_batch(
                 )
             )
             results[subscription.id] = BULK_DONE
-    return ExtendBatchResultDto(results=results, in_grace=in_grace)
+    return results
