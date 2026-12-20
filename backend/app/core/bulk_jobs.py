@@ -26,9 +26,11 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
     RemnawavePanelUnavailableError,
+    RetryableTaskError,
     ValidationError,
 )
 from app.core.resilient_transport import RECOVERY_TIMEOUT_S
+from app.core.security.permissions import Permission
 from app.core.utils.time import datetime_now
 
 BULK_JOB_ID: Final[ContextVar[Optional[str]]] = ContextVar("bulk_job_id", default=None)
@@ -161,6 +163,8 @@ ItemHandler = Callable[[SyntheticActor, int, dict[str, object]], Awaitable[BulkO
 BatchHandler = Callable[
     [SyntheticActor, list[int], dict[str, object]], Awaitable[dict[int, BulkOutcomeResult]]
 ]
+# whether the initiator still holds these permissions, as of now
+AuthorityCheck = Callable[[SyntheticActor, list[Permission]], Awaitable[bool]]
 
 
 def _job_key(job_id: str) -> str:
@@ -214,13 +218,14 @@ async def create_bulk_job(
     action: str,
     ids: list[int],
     actor: Actor,
+    permissions: list[Permission],
     params: dict[str, object],
 ) -> BulkJobDto:
     job_id = uuid.uuid4().hex
     try:
         if not await redis.set(_SLOT_KEY, job_id, nx=True, ex=TTL_1H):
             raise ConflictError("A bulk job is already running", code=ErrorCode.BULK_JOB_RUNNING)
-        await _write_job(redis, job_id, scope, action, ids, actor, params)
+        await _write_job(redis, job_id, scope, action, ids, actor, permissions, params)
         return await read_bulk_job(redis, scope, job_id)
     except Exception:
         # only its own slot goes, another job's stays
@@ -236,6 +241,7 @@ async def _write_job(
     action: str,
     ids: list[int],
     actor: Actor,
+    permissions: list[Permission],
     params: dict[str, object],
 ) -> None:
     async with redis.pipeline(transaction=True) as pipe:
@@ -251,6 +257,7 @@ async def _write_job(
                 "failed": 0,
                 "lanes_left": LANES,
                 "actor": json.dumps(snapshot_actor(actor)),
+                "permissions": json.dumps(permissions),
                 "params": json.dumps(params),
             },
         )
@@ -474,11 +481,22 @@ async def _process(
         BULK_JOB_ID.reset(token)
 
 
+async def _still_authorized(
+    holds_authority: AuthorityCheck, actor: SyntheticActor, permissions: list[Permission]
+) -> bool:
+    try:
+        return await holds_authority(actor, permissions)
+    except Exception as error:
+        # an unanswered check is no refusal, and no id of the chunk is taken yet
+        raise RetryableTaskError(f"Couldn't check the initiator {actor.log}") from error
+
+
 async def run_bulk_lane(
     redis: Redis,
     *,
     job_id: str,
     lane: int,
+    holds_authority: AuthorityCheck,
     handle: ItemHandler,
     requeue: Callable[[], Awaitable[object]],
     handle_batch: Optional[BatchHandler] = None,
@@ -489,6 +507,7 @@ async def run_bulk_lane(
             redis,
             job_id=job_id,
             lane=lane,
+            holds_authority=holds_authority,
             handle=handle,
             requeue=requeue,
             handle_batch=handle_batch,
@@ -500,6 +519,7 @@ async def _run_chunk(
     *,
     job_id: str,
     lane: int,
+    holds_authority: AuthorityCheck,
     handle: ItemHandler,
     requeue: Callable[[], Awaitable[object]],
     handle_batch: Optional[BatchHandler],
@@ -510,6 +530,11 @@ async def _run_chunk(
         return None
     if not await redis.eval(_RENEW_SLOT, 1, _SLOT_KEY, job_id, TTL_1H):  # type: ignore[misc]
         logger.warning(f"Bulk job '{job_id}' lost its slot, lane {lane} stops")
+        return await _fail_job(redis, meta["scope"], job_id)
+    actor = restore_actor(json.loads(meta["actor"]))
+    permissions = [Permission(value) for value in json.loads(meta["permissions"])]
+    if not await _still_authorized(holds_authority, actor, permissions):
+        logger.warning(f"{actor.log} no longer may run bulk job '{job_id}', lane {lane} stops")
         return await _fail_job(redis, meta["scope"], job_id)
     await _transition(redis, job_id, BulkJobStatus.RUNNING, "started_at", BulkJobStatus.QUEUED)
 
@@ -534,7 +559,7 @@ async def _run_chunk(
     try:
         results = await _process(
             job_id,
-            restore_actor(json.loads(meta["actor"])),
+            actor,
             fresh,
             json.loads(meta["params"]),
             handle,

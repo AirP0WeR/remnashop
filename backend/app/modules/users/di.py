@@ -4,6 +4,7 @@ from dishka import Provider, Scope, provide, provide_all
 
 from app.modules.blacklist import ReconcileBlacklistDispatch
 from app.modules.users.blacklist_repository import UserBlacklistRepository
+from app.modules.users.bulk_authority import BulkAuthority
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.repository import UserRepository
 from app.modules.users.stats_repository import UserStatsRepository
@@ -58,6 +59,7 @@ class UsersProvider(Provider):
         UserStatsRepository,
         UserBlacklistRepository,
     )
+    bulk_authority = provide(BulkAuthority)
     use_cases = provide_all(
         GetCurrentUserUseCase,
         ListAdminsUseCase,

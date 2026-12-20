@@ -29,6 +29,7 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 
 class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]):
     action: ClassVar[SubscriptionBulkAction]
+    required_permission: Permission
     # the single action's permission: each record goes through it in the worker
     item_permission: ClassVar[Permission]
     # an empty filter would select every subscription
@@ -82,6 +83,7 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
             action=self.action.value,
             ids=ids,
             actor=actor,
+            permissions=[self.required_permission, self.item_permission],
             params=params,
         )
         job_id = cast(str, job.job_id)

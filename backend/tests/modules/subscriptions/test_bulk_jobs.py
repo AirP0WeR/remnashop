@@ -26,6 +26,7 @@ from app.core.exceptions import (
 )
 from app.core.outbox_event_publisher import OutboxEventPublisher
 from app.core.utils.time import datetime_now, truncate_to_ms
+from app.modules.api_tokens import ApiTokenRepository
 from app.modules.settings import SettingsRepository
 from app.modules.settings.dto import UpdateGraceSettingsDto
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
@@ -47,6 +48,7 @@ from app.modules.subscriptions.usecases import (
     StartSubscriptionBulkDeleteUseCase,
     StartSubscriptionBulkExtendUseCase,
 )
+from app.modules.users import BulkAuthority
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.dispatch import RecordingDispatch
@@ -115,6 +117,7 @@ class _Env:
                 self.subscriptions, self.users, revoker, self.events, self.uow
             ),
             self.single_extend,
+            BulkAuthority(self.users, ApiTokenRepository(session), self.uow),
             self.lanes,
         )
         start_args = (redis, self.subscriptions, self.uow, self.events, self.lanes)

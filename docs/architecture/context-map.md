@@ -117,7 +117,7 @@ banners       -> translations
 legal         -> translations
 emoji_packs   -> settings
 event_log     -> notifications
-users         -> blacklist
+users         -> api_tokens, blacklist
 account_merge, announcements, gateways, saved_methods -> users
 backups      -> gateways
 api_tokens, blacklist, connect_guide, pricing, translations -> (nothing)

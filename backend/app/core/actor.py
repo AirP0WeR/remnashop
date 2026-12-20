@@ -40,6 +40,8 @@ class SyntheticActor:
     email: Optional[str] = None
     telegram_id: Optional[int] = None
     username: Optional[str] = None
+    # the API token behind the actor, whose id is always 0
+    token_id: Optional[int] = None
 
     @property
     def is_system(self) -> bool:
@@ -72,6 +74,7 @@ def snapshot_actor(actor: Actor) -> dict[str, object]:
         "email": actor.email,
         "telegram_id": actor.telegram_id,
         "username": actor.username,
+        "token_id": actor.token_id if isinstance(actor, SyntheticActor) else None,
     }
 
 

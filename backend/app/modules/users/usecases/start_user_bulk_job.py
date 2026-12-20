@@ -32,6 +32,7 @@ from app.modules.users.repository import UserRepository
 
 class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
     action: ClassVar[UserBulkAction]
+    required_permission: Permission
     # the single action's permission: each record goes through it in the worker
     item_permission: ClassVar[Permission]
     # an empty filter would select every customer
@@ -101,6 +102,7 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
             action=self.action.value,
             ids=ids,
             actor=actor,
+            permissions=[self.required_permission, self.item_permission],
             params={"client_ip": data.client_ip},
         )
         job_id = cast(str, job.job_id)

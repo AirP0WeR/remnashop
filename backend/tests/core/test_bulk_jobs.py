@@ -25,12 +25,21 @@ from app.core.bulk_jobs import (
 )
 from app.core.enums import Role
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ConflictError, NotFoundError, RemnawavePanelUnavailableError
+from app.core.exceptions import (
+    ConflictError,
+    NotFoundError,
+    RemnawavePanelUnavailableError,
+    RetryableTaskError,
+)
 from app.core.resilient_transport import RECOVERY_TIMEOUT_S
 from app.core.security.permissions import Permission, PermissionPolicy
 
 # read before the fixture below zeroes it
 _PANEL_RETRY_DELAY_S: Final[float] = bulk_jobs._PANEL_RETRY_DELAY_S
+_PERMISSIONS: Final[list[Permission]] = [
+    Permission.SUBSCRIPTIONS_BULK_DELETE,
+    Permission.SUBSCRIPTIONS_DELETE,
+]
 _SCOPE: Final[str] = "subscriptions"
 _DONE: Final[BulkOutcomeResult] = BulkOutcomeResult(outcome=BulkOutcome.DONE)
 
@@ -59,7 +68,13 @@ def _admin(revokes: Optional[list[str]] = None) -> SyntheticActor:
 
 async def _create(redis: Redis, ids: list[int]) -> str:
     job = await create_bulk_job(
-        redis, scope=_SCOPE, action="DELETE", ids=ids, actor=_admin(), params={"days": 3}
+        redis,
+        scope=_SCOPE,
+        action="DELETE",
+        ids=ids,
+        actor=_admin(),
+        permissions=_PERMISSIONS,
+        params={"days": 3},
     )
     assert job.job_id is not None
     return job.job_id
@@ -69,9 +84,18 @@ async def _noop_requeue() -> None:
     return None
 
 
+async def _authorized(actor: SyntheticActor, permissions: list[Permission]) -> bool:
+    return True
+
+
 async def _run(redis: Redis, job_id: str, lane: int, handle: ItemHandler) -> Optional[BulkJobDto]:
     return await run_bulk_lane(
-        redis, job_id=job_id, lane=lane, handle=handle, requeue=_noop_requeue
+        redis,
+        job_id=job_id,
+        lane=lane,
+        holds_authority=_authorized,
+        handle=handle,
+        requeue=_noop_requeue,
     )
 
 
@@ -95,6 +119,7 @@ async def _drain(
                 redis,
                 job_id=job_id,
                 lane=lane,
+                holds_authority=_authorized,
                 handle=handle,
                 requeue=requeue,
                 handle_batch=handle_batch,
@@ -151,7 +176,14 @@ async def test_a_requeue_is_retried_and_then_fails_the_job(
     ) -> BulkOutcomeResult:
         return _DONE
 
-    result = await run_bulk_lane(redis, job_id=job_id, lane=0, handle=done, requeue=flaky_requeue)
+    result = await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=0,
+        holds_authority=_authorized,
+        handle=done,
+        requeue=flaky_requeue,
+    )
 
     job = await read_bulk_job(redis, _SCOPE, job_id)
     assert (job.status, job.done) == (status, 50)
@@ -207,7 +239,14 @@ async def test_redelivered_chunk_skips_taken_ids(redis: Redis) -> None:
         return _DONE
 
     with pytest.raises(_WorkerDiedError):
-        await run_bulk_lane(redis, job_id=job_id, lane=1, handle=handle, requeue=_noop_requeue)
+        await run_bulk_lane(
+            redis,
+            job_id=job_id,
+            lane=1,
+            holds_authority=_authorized,
+            handle=handle,
+            requeue=_noop_requeue,
+        )
     finished = await _drain(redis, job_id, handle)
 
     # the whole chunk was marked taken before the crash: reported, not handled again
@@ -327,6 +366,7 @@ async def test_a_failing_batch_falls_back_to_one_by_one(redis: Redis) -> None:
         redis,
         job_id=job_id,
         lane=2,
+        holds_authority=_authorized,
         handle=handle,
         requeue=_noop_requeue,
         handle_batch=handle_batch,
@@ -352,9 +392,21 @@ async def test_panel_down_fails_the_job_and_stops_other_lanes(redis: Redis) -> N
         raise AssertionError("lane ran after the job failed")
 
     result = await run_bulk_lane(
-        redis, job_id=job_id, lane=1, handle=failing, requeue=_noop_requeue
+        redis,
+        job_id=job_id,
+        lane=1,
+        holds_authority=_authorized,
+        handle=failing,
+        requeue=_noop_requeue,
     )
-    await run_bulk_lane(redis, job_id=job_id, lane=2, handle=unreachable, requeue=_noop_requeue)
+    await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=2,
+        holds_authority=_authorized,
+        handle=unreachable,
+        requeue=_noop_requeue,
+    )
 
     assert result is not None
     assert (result.status, result.failed) == (BulkJobStatus.FAILED, 1)
@@ -385,6 +437,7 @@ async def test_panel_down_mid_chunk_counts_the_done_and_fails_the_rest(redis: Re
         redis,
         job_id=job_id,
         lane=5,
+        holds_authority=_authorized,
         handle=down_from_25,
         handle_batch=down_batch,
         requeue=_noop_requeue,
@@ -441,7 +494,14 @@ async def test_old_lanes_leave_the_slot_of_a_new_job_alone(redis: Redis, started
         raise AssertionError("an old lane ran beside the new job")
 
     if started:
-        await run_bulk_lane(redis, job_id=old_id, lane=0, handle=done, requeue=_noop_requeue)
+        await run_bulk_lane(
+            redis,
+            job_id=old_id,
+            lane=0,
+            holds_authority=_authorized,
+            handle=done,
+            requeue=_noop_requeue,
+        )
     await redis.delete(bulk_jobs._SLOT_KEY)
     new_id = await _create(redis, [1])
     await redis.expire(bulk_jobs._SLOT_KEY, 100)
@@ -468,10 +528,20 @@ async def test_a_slot_lost_during_the_last_chunk_fails_the_job(redis: Redis) -> 
 
     for lane in range(1, LANES):
         await run_bulk_lane(
-            redis, job_id=old_id, lane=lane, handle=losing_the_slot, requeue=_noop_requeue
+            redis,
+            job_id=old_id,
+            lane=lane,
+            holds_authority=_authorized,
+            handle=losing_the_slot,
+            requeue=_noop_requeue,
         )
     result = await run_bulk_lane(
-        redis, job_id=old_id, lane=0, handle=losing_the_slot, requeue=_noop_requeue
+        redis,
+        job_id=old_id,
+        lane=0,
+        holds_authority=_authorized,
+        handle=losing_the_slot,
+        requeue=_noop_requeue,
     )
 
     assert result is not None
@@ -504,7 +574,14 @@ async def test_failures_keep_ids_and_codes(redis: Redis) -> None:
             raise NotFoundError("gone", code=ErrorCode.USER_NOT_FOUND)
         return _DONE
 
-    await run_bulk_lane(redis, job_id=job_id, lane=3, handle=handle, requeue=_noop_requeue)
+    await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=3,
+        holds_authority=_authorized,
+        handle=handle,
+        requeue=_noop_requeue,
+    )
 
     job = await read_bulk_job(redis, _SCOPE, job_id)
     assert (job.done, job.skipped, job.failed) == (1, 1, 0)
@@ -540,7 +617,74 @@ async def test_handlers_run_inside_the_job_id_context(redis: Redis) -> None:
         seen.append(BULK_JOB_ID.get())
         return _DONE
 
-    await run_bulk_lane(redis, job_id=job_id, lane=4, handle=handle, requeue=_noop_requeue)
+    await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=4,
+        holds_authority=_authorized,
+        handle=handle,
+        requeue=_noop_requeue,
+    )
 
     assert seen == [job_id]
     assert BULK_JOB_ID.get() is None
+
+
+async def test_a_refused_initiator_fails_the_job_before_a_chunk_is_taken(redis: Redis) -> None:
+    job_id = await _create(redis, list(range(30)))
+    asked: list[tuple[int, list[Permission]]] = []
+
+    async def refused(actor: SyntheticActor, permissions: list[Permission]) -> bool:
+        asked.append((actor.id, permissions))
+        return False
+
+    async def unreachable(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        raise AssertionError("a chunk was taken")
+
+    results = [
+        await run_bulk_lane(
+            redis,
+            job_id=job_id,
+            lane=lane,
+            holds_authority=refused,
+            handle=unreachable,
+            requeue=_noop_requeue,
+        )
+        for lane in range(LANES)
+    ]
+
+    reported = [job for job in results if job is not None]
+    assert [(job.status, job.done, job.failed) for job in reported] == [
+        (BulkJobStatus.FAILED, 0, 0)
+    ]
+    assert asked == [(7, _PERMISSIONS)]
+    assert not await redis.exists(bulk_jobs._taken_key(job_id))
+    await _create(redis, [1])  # slot is free
+
+
+async def test_an_authority_check_without_an_answer_is_retried_not_refused(redis: Redis) -> None:
+    job_id = await _create(redis, [1])
+
+    async def database_down(actor: SyntheticActor, permissions: list[Permission]) -> bool:
+        raise ConnectionError("database down")
+
+    async def done(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        return _DONE
+
+    with pytest.raises(RetryableTaskError):
+        await run_bulk_lane(
+            redis,
+            job_id=job_id,
+            lane=0,
+            holds_authority=database_down,
+            handle=done,
+            requeue=_noop_requeue,
+        )
+
+    assert (await read_bulk_job(redis, _SCOPE, job_id)).status is BulkJobStatus.QUEUED
+    finished = await _drain(redis, job_id, done)
+    assert [(job.status, job.done) for job in finished] == [(BulkJobStatus.DONE, 1)]

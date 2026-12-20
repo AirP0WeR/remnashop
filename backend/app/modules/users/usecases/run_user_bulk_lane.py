@@ -20,6 +20,7 @@ from app.core.usecase import UseCase
 from app.modules.blacklist import BlacklistRepository
 from app.modules.users.block import blacklist_entries, block_user, unblock_user
 from app.modules.users.bulk import USER_BULK_SCOPE, delete_user_batch, publish_bulk_finished
+from app.modules.users.bulk_authority import BulkAuthority
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.dto import (
     BlockUserDto,
@@ -61,6 +62,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         block_user_use_case: BlockUserUseCase,
         unblock_user_use_case: UnblockUserUseCase,
         blacklist_repository: BlacklistRepository,
+        bulk_authority: BulkAuthority,
         user_bulk_lane_dispatch: UserBulkLaneDispatch,
     ) -> None:
         self._redis = redis
@@ -75,6 +77,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         self._block_user_use_case = block_user_use_case
         self._unblock_user_use_case = unblock_user_use_case
         self._blacklist_repository = blacklist_repository
+        self._bulk_authority = bulk_authority
         self._user_bulk_lane_dispatch = user_bulk_lane_dispatch
 
     async def _execute(self, actor: Actor, data: RunUserBulkLaneDto) -> None:
@@ -94,6 +97,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
             self._redis,
             job_id=data.job_id,
             lane=data.lane,
+            holds_authority=self._bulk_authority.holds,
             handle=handle,
             handle_batch=handle_batch,
             requeue=partial(self._user_bulk_lane_dispatch.kiq, job_id=data.job_id, lane=data.lane),

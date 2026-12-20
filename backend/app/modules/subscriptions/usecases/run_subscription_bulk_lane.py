@@ -37,7 +37,7 @@ from app.modules.subscriptions.usecases.extend_subscription import (
     ExtendSubscriptionUseCase,
     ExtendUnansweredError,
 )
-from app.modules.users import UserRepository
+from app.modules.users import BulkAuthority, UserRepository
 
 
 @contextmanager
@@ -65,6 +65,7 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
         uow: UnitOfWork,
         delete_subscription_use_case: DeleteSubscriptionUseCase,
         extend_subscription_use_case: ExtendSubscriptionUseCase,
+        bulk_authority: BulkAuthority,
         subscription_bulk_lane_dispatch: SubscriptionBulkLaneDispatch,
     ) -> None:
         self._redis = redis
@@ -77,6 +78,7 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
         self._uow = uow
         self._delete_subscription_use_case = delete_subscription_use_case
         self._extend_subscription_use_case = extend_subscription_use_case
+        self._bulk_authority = bulk_authority
         self._subscription_bulk_lane_dispatch = subscription_bulk_lane_dispatch
 
     async def _execute(self, actor: Actor, data: RunSubscriptionBulkLaneDto) -> None:
@@ -93,6 +95,7 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
                 self._redis,
                 job_id=data.job_id,
                 lane=data.lane,
+                holds_authority=self._bulk_authority.holds,
                 handle=self._delete_one,
                 handle_batch=self._delete_batch,
                 requeue=requeue,
@@ -104,6 +107,7 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
                 self._redis,
                 job_id=data.job_id,
                 lane=data.lane,
+                holds_authority=self._bulk_authority.holds,
                 handle=partial(self._extend_one, counted_from),
                 handle_batch=partial(self._extend_batch, counted_from),
                 requeue=requeue,

@@ -1,3 +1,4 @@
+import secrets
 from collections import Counter
 from datetime import timedelta
 from typing import Final, Optional
@@ -21,6 +22,8 @@ from app.core.exceptions import ValidationError
 from app.core.outbox_event_publisher import OutboxEventPublisher
 from app.core.security.permissions import expand_token_scopes
 from app.core.utils.time import datetime_now, truncate_to_ms
+from app.modules.api_tokens import ApiTokenRepository
+from app.modules.api_tokens.dto import CreateApiTokenDto
 from app.modules.auth.repository import SessionRepository
 from app.modules.blacklist import BlacklistKind, BlacklistRepository
 from app.modules.event_log.outbox_repository import EventOutboxRepository
@@ -31,6 +34,7 @@ from app.modules.saved_methods import SavedMethodRepository
 from app.modules.subscriptions.dto import CreateSubscriptionDto
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
+from app.modules.users import BulkAuthority
 from app.modules.users.dto import (
     BlacklistMatchOrigin,
     CreateUserDto,
@@ -75,6 +79,7 @@ class _Env:
         self.users = UserRepository(session)
         self.subscriptions = SubscriptionRepository(session)
         self.blacklist = BlacklistRepository(session)
+        self.tokens = ApiTokenRepository(session)
         self.uow = UnitOfWork(session)
         self.outbox_kicks = RecordingDispatch()
         self.events = OutboxEventPublisher(self.uow, self.outbox_kicks)
@@ -98,6 +103,7 @@ class _Env:
             BlockUserUseCase(self.users, self.blacklist, self.uow, self.events, sessions, passkeys),
             UnblockUserUseCase(self.users, self.blacklist, self.uow, self.events),
             self.blacklist,
+            BulkAuthority(self.users, self.tokens, self.uow),
             self.lanes,
         )
         start_args = (redis, self.users, self.blacklist, self.uow, self.events, self.lanes)
@@ -136,6 +142,27 @@ class _Env:
         )
         await self.session.commit()
         return user
+
+    async def token(self, *scopes: str) -> SyntheticActor:
+        token = await self.tokens.create(
+            CreateApiTokenDto(
+                name="bulk",
+                scopes=list(scopes),
+                token_hash=secrets.token_hex(32),
+                created_by_user_id=None,
+                expires_at=None,
+            )
+        )
+        await self.session.commit()
+        return SyntheticActor(
+            id=0,
+            role=Role.USER,
+            name="API Token: bulk",
+            is_privileged=True,
+            log="[api_token:bulk]",
+            permission_grants=[p.value for p in expand_token_scopes(list(scopes))],
+            token_id=token.id,
+        )
 
     async def subscription_for(self, user: UserDto, panel_id: int) -> int:
         expire_at = truncate_to_ms(datetime_now() + timedelta(days=30))
@@ -187,17 +214,6 @@ def env(session: AsyncSession, redis: Redis) -> _Env:
 def _one_lane(monkeypatch: pytest.MonkeyPatch) -> None:
     # one lane: the chunk holds every id of the job
     monkeypatch.setattr(bulk_jobs, "LANES", 1)
-
-
-def _token(*scopes: str) -> SyntheticActor:
-    return SyntheticActor(
-        id=0,
-        role=Role.USER,
-        name="API Token: bulk",
-        is_privileged=True,
-        log="[api_token:bulk]",
-        permission_grants=[p.value for p in expand_token_scopes(list(scopes))],
-    )
 
 
 async def test_bulk_delete_by_ids_anonymizes_customers_with_one_panel_call(env: _Env) -> None:
@@ -277,8 +293,7 @@ async def test_a_failing_delete_batch_rolls_back_and_retries_one_by_one(
 
 
 async def test_bulk_delete_skips_staff_and_self(env: _Env) -> None:
-    # a customer-role actor holding the grants is the one way to reach "self"
-    actor = await env.user("Self", grants=["USERS_BULK_DELETE", "USERS_DELETE"])
+    actor = await env.user("Self", Role.ADMIN, grants=["USERS_BULK_DELETE", "USERS_DELETE"])
     admin = await env.user("Admin", Role.ADMIN)
 
     started = await env.delete(actor, StartUserBulkJobDto(ids=[actor.id, admin.id], client_ip=_IP))
@@ -288,7 +303,7 @@ async def test_bulk_delete_skips_staff_and_self(env: _Env) -> None:
     assert (job.done, job.skipped) == (0, 2)
     assert sorted((f.id, f.code) for f in job.failures) == sorted(
         [
-            (actor.id, ErrorCode.CANNOT_DELETE_SELF),
+            (actor.id, ErrorCode.USER_NOT_DELETABLE),
             (admin.id, ErrorCode.USER_NOT_DELETABLE),
         ]
     )
@@ -492,7 +507,7 @@ async def test_a_batch_takes_the_permission_of_the_single_action(
     start = env.block if blocking else env.unblock
 
     started = await start(
-        _token(f"USERS_BULK_{action.upper()}"),
+        await env.token(f"USERS_BULK_{action.upper()}"),
         StartUserBulkJobDto(ids=[target.id], client_ip=_IP),
     )
     await env.drain()
@@ -503,12 +518,47 @@ async def test_a_batch_takes_the_permission_of_the_single_action(
     assert (await env.stored(target.id)).is_blocked is not blocking
 
 
+@pytest.mark.parametrize("initiator", ["token", "staff"])
+async def test_a_revoked_initiator_stops_the_job_at_the_next_chunk(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, initiator: str
+) -> None:
+    monkeypatch.setattr(bulk_jobs, "_LANE_CHUNK", 1)
+    targets = [await env.user(f"Customer{i}") for i in range(3)]
+    actor = (
+        await env.token("USERS_BULK_BLOCK", "USERS_BLOCK")
+        if initiator == "token"
+        else await env.user("Admin", Role.ADMIN, grants=["USERS_BULK_BLOCK", "USERS_BLOCK"])
+    )
+
+    started = await env.block(
+        actor, StartUserBulkJobDto(ids=[t.id for t in targets], client_ip=_IP)
+    )
+    await env.lane.system(RunUserBulkLaneDto(**env.lanes.messages.pop(0)))
+    if initiator == "token":
+        (listed,) = await env.tokens.list_not_revoked()
+        await env.tokens.revoke_by_id(listed.id)
+    else:
+        await env.users.demote_from_admin(actor.id)
+    await env.session.commit()
+    await env.drain()
+
+    job = await env.job(started.job_id)
+    assert (job.status, job.done, job.failed) == (BulkJobStatus.FAILED, 1, 0)
+    assert [(await env.stored(t.id)).is_blocked for t in targets] == [True, False, False]
+    assert await env.redis.get(bulk_jobs._SLOT_KEY) is None
+    phases = await env.events_of("UserBulkJobEvent")
+    assert [(e.payload["phase"], e.payload["status"]) for e in phases] == [
+        ("started", "QUEUED"),
+        ("finished", "FAILED"),
+    ]
+
+
 async def test_a_staff_id_in_a_block_batch_falls_back_and_skips_only_it(env: _Env) -> None:
     customers = [await env.user(f"Customer{i}", telegram_id=98_800 + i) for i in range(3)]
     admin = await env.user("Admin", Role.ADMIN, telegram_id=98_899, email="staff@example.com")
     ids = [customers[0].id, customers[1].id, admin.id, customers[2].id]
 
-    started = await env.block(_token("*"), StartUserBulkJobDto(ids=ids, client_ip=_IP))
+    started = await env.block(await env.token("*"), StartUserBulkJobDto(ids=ids, client_ip=_IP))
     await env.drain()
 
     job = await env.job(started.job_id)
@@ -527,7 +577,9 @@ async def test_a_staff_id_in_a_block_batch_falls_back_and_skips_only_it(env: _En
 async def test_token_bulk_block_skips_staff_by_id(env: _Env) -> None:
     admin = await env.user("Admin", Role.ADMIN)
 
-    started = await env.block(_token("*"), StartUserBulkJobDto(ids=[admin.id], client_ip=_IP))
+    started = await env.block(
+        await env.token("*"), StartUserBulkJobDto(ids=[admin.id], client_ip=_IP)
+    )
     await env.drain()
 
     job = await env.job(started.job_id)
