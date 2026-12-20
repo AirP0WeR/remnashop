@@ -1,7 +1,8 @@
 import asyncio
 import json
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,7 +13,8 @@ from typing import Final, Optional, TypeVar
 from loguru import logger
 from pydantic import BaseModel
 from redis.asyncio import Redis
-from redis.asyncio.client import Pipeline
+from redis.asyncio.lock import Lock
+from redis.exceptions import LockError, RedisError
 
 from app.core.actor import Actor, SyntheticActor, restore_actor, snapshot_actor
 from app.core.constants import REDIS_KEY_PREFIX, TTL_1H, TTL_7D
@@ -26,6 +28,7 @@ from app.core.exceptions import (
     RemnawavePanelUnavailableError,
     ValidationError,
 )
+from app.core.resilient_transport import RECOVERY_TIMEOUT_S
 from app.core.utils.time import datetime_now
 
 BULK_JOB_ID: Final[ContextVar[Optional[str]]] = ContextVar("bulk_job_id", default=None)
@@ -33,8 +36,13 @@ BULK_JOB_ID: Final[ContextVar[Optional[str]]] = ContextVar("bulk_job_id", defaul
 LANES: Final[int] = 10
 _LANE_CHUNK: Final[int] = 50
 _FAILURES_KEPT: Final[int] = 100
-_PANEL_RETRIES: Final[int] = 3
-_PANEL_RETRY_DELAY_S: Final[float] = 5.0
+_TRIES: Final[int] = 3
+# past the panel breaker's cooldown: a retry inside it is refused without a request
+_PANEL_RETRY_DELAY_S: Final[float] = RECOVERY_TIMEOUT_S + 5.0
+_QUEUE_RETRY_DELAY_S: Final[float] = 1.0
+# a dead worker's message comes back after minutes, its lease is long gone by then
+_LANE_LEASE_S: Final[float] = 60.0
+_LANE_LEASE_RENEW_S: Final[float] = 20.0
 
 _SLOT_KEY: Final[str] = f"{REDIS_KEY_PREFIX}bulk:slot"
 
@@ -69,13 +77,18 @@ redis.call('HSET', KEYS[1], 'status', status, 'finished_at', ARGV[2])
 return 1
 """
 
-# absolute, never past what is already recorded: two chains of one lane reading
-# the same cursor must not push it a chunk too far
-_ADVANCE_CURSOR: Final[str] = """
-local current = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
-local target = tonumber(ARGV[2])
-if target > current then redis.call('HSET', KEYS[1], ARGV[1], target) end
-return math.max(current, target)
+# results and cursor move together and only from the cursor the chunk was read at: a
+# chunk is counted once, whichever chain of the lane gets here first
+_RECORD_CHUNK: Final[str] = """
+if tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0') ~= tonumber(ARGV[2]) then return 0 end
+redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
+redis.call('HINCRBY', KEYS[1], 'done', ARGV[4])
+redis.call('HINCRBY', KEYS[1], 'skipped', ARGV[5])
+redis.call('HINCRBY', KEYS[1], 'failed', ARGV[6])
+for i = 9, #ARGV do redis.call('RPUSH', KEYS[2], ARGV[i]) end
+redis.call('LTRIM', KEYS[2], 0, ARGV[7] - 1)
+redis.call('EXPIRE', KEYS[2], ARGV[8])
+return 1
 """
 
 # only the owner renews: a lane waking up after its slot expired must not extend
@@ -204,9 +217,27 @@ async def create_bulk_job(
     params: dict[str, object],
 ) -> BulkJobDto:
     job_id = uuid.uuid4().hex
-    if not await redis.set(_SLOT_KEY, job_id, nx=True, ex=TTL_1H):
-        raise ConflictError("A bulk job is already running", code=ErrorCode.BULK_JOB_RUNNING)
+    try:
+        if not await redis.set(_SLOT_KEY, job_id, nx=True, ex=TTL_1H):
+            raise ConflictError("A bulk job is already running", code=ErrorCode.BULK_JOB_RUNNING)
+        await _write_job(redis, job_id, scope, action, ids, actor, params)
+        return await read_bulk_job(redis, scope, job_id)
+    except Exception:
+        # only its own slot goes, another job's stays
+        with suppress(RedisError):
+            await release_bulk_slot(redis, job_id)
+        raise
 
+
+async def _write_job(
+    redis: Redis,
+    job_id: str,
+    scope: str,
+    action: str,
+    ids: list[int],
+    actor: Actor,
+    params: dict[str, object],
+) -> None:
     async with redis.pipeline(transaction=True) as pipe:
         pipe.hset(
             _job_key(job_id),
@@ -230,7 +261,6 @@ async def create_bulk_job(
                 pipe.rpush(_lane_key(job_id, lane), *lane_ids)
                 pipe.expire(_lane_key(job_id, lane), TTL_7D)
         await pipe.execute()
-    return await read_bulk_job(redis, scope, job_id)
 
 
 async def release_bulk_slot(redis: Redis, job_id: str) -> None:
@@ -299,13 +329,72 @@ async def _fail_job(redis: Redis, scope: str, job_id: str) -> Optional[BulkJobDt
     return await read_bulk_job(redis, scope, job_id) if failed else None
 
 
-async def _with_panel_retry(call: Callable[[], Awaitable[T]]) -> T:
-    for _ in range(_PANEL_RETRIES - 1):
+async def _retried(
+    call: Callable[[], Awaitable[T]], error_type: type[Exception], delay_s: float
+) -> T:
+    for _ in range(_TRIES - 1):
         try:
             return await call()
-        except RemnawavePanelUnavailableError:
-            await asyncio.sleep(_PANEL_RETRY_DELAY_S)
+        except error_type as error:
+            logger.warning(f"Bulk job step failed, trying again in {delay_s:g}s: {error!r}")
+        await asyncio.sleep(delay_s)
     return await call()
+
+
+async def _with_panel_retry(call: Callable[[], Awaitable[T]]) -> T:
+    return await _retried(call, RemnawavePanelUnavailableError, _PANEL_RETRY_DELAY_S)
+
+
+async def queue_bulk_lanes(
+    redis: Redis,
+    *,
+    scope: str,
+    job_id: str,
+    kick: Callable[..., Awaitable[object]],
+    report: Callable[[BulkJobDto], Awaitable[None]],
+) -> None:
+    try:
+        for lane in range(LANES):
+            await _retried(partial(kick, job_id=job_id, lane=lane), Exception, _QUEUE_RETRY_DELAY_S)
+    except Exception:
+        # ids of a lane that isn't queued would never be handled; the queued ones stop
+        # by the job's status
+        try:
+            failed = await _fail_job(redis, scope, job_id)
+            if failed is not None:
+                await report(failed)
+        except Exception:
+            logger.exception(f"Bulk job '{job_id}' failed to start and wasn't reported")
+        raise
+
+
+async def _renew_lease(lock: Lock) -> None:
+    while True:
+        await asyncio.sleep(_LANE_LEASE_RENEW_S)
+        try:
+            await lock.reacquire()
+        except LockError:
+            logger.warning("Bulk lane lost its lease")
+            return
+        except RedisError:
+            logger.exception("Failed to renew a bulk lane's lease")
+
+
+@asynccontextmanager
+async def _lane_lease(redis: Redis, job_id: str, lane: int) -> AsyncIterator[None]:
+    """One chain of a lane at a time, a second one waits: an id taken but not recorded
+    is then left by a crash, never still being handled."""
+    lock = redis.lock(f"{_lane_key(job_id, lane)}:lease", timeout=_LANE_LEASE_S)
+    await lock.acquire()
+    renewal = asyncio.create_task(_renew_lease(lock))
+    try:
+        yield
+    finally:
+        renewal.cancel()
+        try:
+            await lock.release()
+        except RedisError:
+            logger.warning(f"Lease of lane {lane} of bulk job '{job_id}' was not released")
 
 
 async def _handle_one(
@@ -326,17 +415,32 @@ def _panel_down(error: RemnawavePanelUnavailableError) -> BulkOutcomeResult:
     return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=error.code)
 
 
-def _queue_results(pipe: Pipeline, job_id: str, results: dict[int, BulkOutcomeResult]) -> None:
+async def _record_chunk(
+    redis: Redis, job_id: str, lane: int, cursor: int, results: dict[int, BulkOutcomeResult]
+) -> bool:
     counts = dict.fromkeys(BulkOutcome, 0)
+    failures: list[str] = []
     for item_id, result in results.items():
         counts[result.outcome] += 1
         if result.outcome is not BulkOutcome.DONE:
             failure = BulkJobFailureDto(id=item_id, code=result.code or ErrorCode.INTERNAL_ERROR)
-            pipe.rpush(_failures_key(job_id), failure.model_dump_json())
-    pipe.ltrim(_failures_key(job_id), 0, _FAILURES_KEPT - 1)
-    pipe.expire(_failures_key(job_id), TTL_7D)
-    for outcome, count in counts.items():
-        pipe.hincrby(_job_key(job_id), outcome.value.lower(), count)
+            failures.append(failure.model_dump_json())
+    recorded = await redis.eval(  # type: ignore[misc]
+        _RECORD_CHUNK,
+        2,
+        _job_key(job_id),
+        _failures_key(job_id),
+        f"cursor:{lane}",
+        cursor,
+        cursor + len(results),
+        counts[BulkOutcome.DONE],
+        counts[BulkOutcome.SKIPPED],
+        counts[BulkOutcome.FAILED],
+        _FAILURES_KEPT,
+        TTL_7D,
+        *failures,
+    )
+    return bool(recorded)
 
 
 async def _process(
@@ -379,6 +483,27 @@ async def run_bulk_lane(
     requeue: Callable[[], Awaitable[object]],
     handle_batch: Optional[BatchHandler] = None,
 ) -> Optional[BulkJobDto]:
+    """Handles the lane's next chunk; the job comes back to the one lane that ended it."""
+    async with _lane_lease(redis, job_id, lane):
+        return await _run_chunk(
+            redis,
+            job_id=job_id,
+            lane=lane,
+            handle=handle,
+            requeue=requeue,
+            handle_batch=handle_batch,
+        )
+
+
+async def _run_chunk(
+    redis: Redis,
+    *,
+    job_id: str,
+    lane: int,
+    handle: ItemHandler,
+    requeue: Callable[[], Awaitable[object]],
+    handle_batch: Optional[BatchHandler],
+) -> Optional[BulkJobDto]:
     job_key = _job_key(job_id)
     meta = await redis.hgetall(job_key)  # type: ignore[misc]
     if not meta or meta["status"] in (BulkJobStatus.DONE, BulkJobStatus.FAILED):
@@ -399,6 +524,12 @@ async def run_bulk_lane(
         pipe.expire(_taken_key(job_id), TTL_7D)
         added = await pipe.execute()
     fresh = [item_id for item_id, new in zip(chunk, added, strict=False) if new]
+    # taken by a run that died before recording them: handling one again could extend it
+    # twice
+    lost = dict.fromkeys(
+        (item_id for item_id in chunk if item_id not in fresh),
+        BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR),
+    )
 
     try:
         results = await _process(
@@ -411,19 +542,19 @@ async def run_bulk_lane(
         )
     except _PanelDownError as error:
         logger.warning(f"Bulk job '{job_id}' failed: Remnawave panel unavailable")
-        async with redis.pipeline(transaction=True) as pipe:
-            _queue_results(pipe, job_id, error.results)
-            await pipe.execute()
+        await _record_chunk(redis, job_id, lane, cursor, lost | error.results)
         return await _fail_job(redis, meta["scope"], job_id)
 
-    async with redis.pipeline(transaction=True) as pipe:
-        _queue_results(pipe, job_id, results)
-        pipe.eval(_ADVANCE_CURSOR, 1, job_key, f"cursor:{lane}", cursor + len(chunk))
-        pipe.llen(lane_key)
-        *_, new_cursor, lane_length = await pipe.execute()
+    if not await _record_chunk(redis, job_id, lane, cursor, lost | results):
+        logger.warning(f"Bulk job '{job_id}' lane {lane}: another run recorded this chunk")
+        return None
 
-    if new_cursor < lane_length:
-        await requeue()
+    if cursor + len(chunk) < await redis.llen(lane_key):  # type: ignore[misc]
+        try:
+            await _retried(requeue, Exception, _QUEUE_RETRY_DELAY_S)
+        except Exception:
+            logger.exception(f"Bulk job '{job_id}' failed: lane {lane} can't be queued")
+            return await _fail_job(redis, meta["scope"], job_id)
         return None
 
     finished = await redis.eval(  # type: ignore[misc]

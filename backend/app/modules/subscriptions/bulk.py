@@ -1,12 +1,20 @@
 from datetime import datetime, timedelta
-from typing import Final
+from typing import Final, cast
 
 from loguru import logger
+from redis.asyncio import Redis
 from remnapy import RemnawaveSDK
 from remnapy.models import BulkExtendExpirationDateRequestDto
 
 from app.core.actor import Actor
-from app.core.bulk_jobs import BULK_DONE, BulkOutcome, BulkOutcomeResult, classify_bulk_error
+from app.core.bulk_jobs import (
+    BULK_DONE,
+    BulkJobDto,
+    BulkOutcome,
+    BulkOutcomeResult,
+    classify_bulk_error,
+    read_bulk_job_actor,
+)
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.error_codes import ErrorCode
@@ -19,13 +27,38 @@ from app.modules.subscriptions.eligibility import (
     lock_live_subscription,
     subscription_owner,
 )
-from app.modules.subscriptions.events import SubscriptionEditedEvent
+from app.modules.subscriptions.events import (
+    SubscriptionBulkAction,
+    SubscriptionBulkJobEvent,
+    SubscriptionEditedEvent,
+)
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.users import UserRepository
 
 SUBSCRIPTION_BULK_SCOPE: Final[str] = "subscriptions"
+
+
+async def publish_bulk_finished(
+    job: BulkJobDto, *, redis: Redis, event_publisher: EventPublisher, uow: UnitOfWork
+) -> None:
+    job_id = cast(str, job.job_id)
+    actor = await read_bulk_job_actor(redis, job_id)
+    async with uow:
+        await event_publisher.publish(
+            SubscriptionBulkJobEvent(
+                actor=actor,
+                phase="finished",
+                bulk_action=SubscriptionBulkAction(job.action),
+                job_id=job_id,
+                status=job.status,
+                total=job.total,
+                done=job.done,
+                skipped=job.skipped,
+                failed=job.failed,
+            )
+        )
 
 
 class _PanelExtendOutcomeUnknownError(Exception):

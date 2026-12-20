@@ -13,7 +13,6 @@ from app.core.bulk_jobs import (
     BULK_DONE,
     BulkOutcomeResult,
     read_bulk_job,
-    read_bulk_job_actor,
     run_bulk_lane,
 )
 from app.core.db.uow import UnitOfWork
@@ -25,10 +24,11 @@ from app.modules.subscriptions.bulk import (
     SUBSCRIPTION_BULK_SCOPE,
     delete_subscription_batch,
     extend_subscription_batch,
+    publish_bulk_finished,
 )
 from app.modules.subscriptions.dispatch import SubscriptionBulkLaneDispatch
 from app.modules.subscriptions.dto import ExtendSubscriptionDto, RunSubscriptionBulkLaneDto
-from app.modules.subscriptions.events import SubscriptionBulkAction, SubscriptionBulkJobEvent
+from app.modules.subscriptions.events import SubscriptionBulkAction
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
@@ -108,22 +108,12 @@ class RunSubscriptionBulkLaneUseCase(UseCase[RunSubscriptionBulkLaneDto, None]):
                 handle_batch=partial(self._extend_batch, counted_from),
                 requeue=requeue,
             )
-        if finished is None:
-            return
-
-        async with self._uow:
-            await self._event_publisher.publish(
-                SubscriptionBulkJobEvent(
-                    actor=await read_bulk_job_actor(self._redis, data.job_id),
-                    phase="finished",
-                    bulk_action=SubscriptionBulkAction(finished.action),
-                    job_id=data.job_id,
-                    status=finished.status,
-                    total=finished.total,
-                    done=finished.done,
-                    skipped=finished.skipped,
-                    failed=finished.failed,
-                )
+        if finished is not None:
+            await publish_bulk_finished(
+                finished,
+                redis=self._redis,
+                event_publisher=self._event_publisher,
+                uow=self._uow,
             )
 
     async def _delete_batch(

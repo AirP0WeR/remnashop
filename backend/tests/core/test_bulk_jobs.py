@@ -1,8 +1,11 @@
+import asyncio
 from collections import Counter
 from typing import Final, Optional
 
 import pytest
 from redis.asyncio import Redis
+from redis.asyncio.client import Pipeline
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core import bulk_jobs
 from app.core.actor import SyntheticActor, restore_actor, snapshot_actor
@@ -23,15 +26,19 @@ from app.core.bulk_jobs import (
 from app.core.enums import Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, RemnawavePanelUnavailableError
+from app.core.resilient_transport import RECOVERY_TIMEOUT_S
 from app.core.security.permissions import Permission, PermissionPolicy
 
+# read before the fixture below zeroes it
+_PANEL_RETRY_DELAY_S: Final[float] = bulk_jobs._PANEL_RETRY_DELAY_S
 _SCOPE: Final[str] = "subscriptions"
 _DONE: Final[BulkOutcomeResult] = BulkOutcomeResult(outcome=BulkOutcome.DONE)
 
 
 @pytest.fixture(autouse=True)
-def _no_panel_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bulk_jobs, "_PANEL_RETRY_DELAY_S", 0.0)
+    monkeypatch.setattr(bulk_jobs, "_QUEUE_RETRY_DELAY_S", 0.0)
 
 
 class _WorkerDiedError(BaseException):
@@ -60,6 +67,12 @@ async def _create(redis: Redis, ids: list[int]) -> str:
 
 async def _noop_requeue() -> None:
     return None
+
+
+async def _run(redis: Redis, job_id: str, lane: int, handle: ItemHandler) -> Optional[BulkJobDto]:
+    return await run_bulk_lane(
+        redis, job_id=job_id, lane=lane, handle=handle, requeue=_noop_requeue
+    )
 
 
 async def _drain(
@@ -100,6 +113,53 @@ def test_snapshot_round_trip_keeps_identity_and_effective_permissions() -> None:
     assert PermissionPolicy.has_permission(restored, Permission.USERS_VIEW) is False
     assert PermissionPolicy.has_permission(restored, Permission.SUBSCRIPTIONS_VIEW) is True
     assert restored.is_system is False
+
+
+def test_a_panel_retry_comes_after_the_breaker_lets_requests_through() -> None:
+    assert _PANEL_RETRY_DELAY_S > RECOVERY_TIMEOUT_S
+
+
+async def test_a_job_that_failed_to_be_written_frees_the_slot(
+    redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def down(*args: object, **kwargs: object) -> None:
+        raise RedisConnectionError("down")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Pipeline, "execute", down)
+        with pytest.raises(RedisConnectionError):
+            await _create(redis, [1])
+
+    await _create(redis, [1])  # slot is free
+
+
+@pytest.mark.parametrize(("broken_kicks", "status"), [(2, "RUNNING"), (3, "FAILED")])
+async def test_a_requeue_is_retried_and_then_fails_the_job(
+    redis: Redis, broken_kicks: int, status: str
+) -> None:
+    job_id = await _create(redis, list(range(1000)))  # 100 ids a lane, two chunks
+    kicks = 0
+
+    async def flaky_requeue() -> None:
+        nonlocal kicks
+        kicks += 1
+        if kicks <= broken_kicks:
+            raise ConnectionError("broker down")
+
+    async def done(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        return _DONE
+
+    result = await run_bulk_lane(redis, job_id=job_id, lane=0, handle=done, requeue=flaky_requeue)
+
+    job = await read_bulk_job(redis, _SCOPE, job_id)
+    assert (job.status, job.done) == (status, 50)
+    assert (result is not None) is (status == "FAILED")
+    if result is not None:
+        # the other lanes stop and don't report it again
+        assert await _drain(redis, job_id, done) == []
+        await _create(redis, [1])  # slot is free
 
 
 async def test_second_job_is_refused_while_one_runs(redis: Redis) -> None:
@@ -148,10 +208,16 @@ async def test_redelivered_chunk_skips_taken_ids(redis: Redis) -> None:
 
     with pytest.raises(_WorkerDiedError):
         await run_bulk_lane(redis, job_id=job_id, lane=1, handle=handle, requeue=_noop_requeue)
-    await run_bulk_lane(redis, job_id=job_id, lane=1, handle=handle, requeue=_noop_requeue)
+    finished = await _drain(redis, job_id, handle)
 
-    # the whole chunk was marked taken before the crash
-    assert calls == [1, 11, 21]
+    # the whole chunk was marked taken before the crash: reported, not handled again
+    assert [item_id for item_id in calls if item_id % 10 == 1] == [1, 11, 21]
+    assert len(finished) == 1
+    job = finished[0]
+    assert (job.status, job.done, job.failed) == (BulkJobStatus.DONE, 36, 4)
+    assert [(f.id, f.code) for f in job.failures] == [
+        (item_id, ErrorCode.INTERNAL_ERROR) for item_id in (1, 11, 21, 31)
+    ]
 
 
 async def test_an_unexpected_error_fails_the_item_and_the_lane_goes_on(redis: Redis) -> None:
@@ -173,27 +239,52 @@ async def test_an_unexpected_error_fails_the_item_and_the_lane_goes_on(redis: Re
     assert [(f.id, f.code) for f in job.failures] == [(2, "INTERNAL_ERROR")]
 
 
-async def test_two_chains_of_one_lane_lose_no_ids(redis: Redis) -> None:
+async def test_two_chains_of_one_lane_count_every_id_once(
+    redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bulk_jobs, "_LANE_LEASE_S", 0.3)
+    monkeypatch.setattr(bulk_jobs, "_LANE_LEASE_RENEW_S", 0.1)
     ids = list(range(1100))  # lane 0: 110 ids, three chunks
     job_id = await _create(redis, ids)
     seen: Counter[int] = Counter()
-    chained = False
+    copies: list[asyncio.Task[Optional[BulkJobDto]]] = []
 
     async def handle(
         actor: SyntheticActor, item_id: int, params: dict[str, object]
     ) -> BulkOutcomeResult:
-        nonlocal chained
-        if not chained:
-            chained = True
-            # a redelivered copy of this lane reads the same cursor mid-chunk
-            await run_bulk_lane(redis, job_id=job_id, lane=0, handle=handle, requeue=_noop_requeue)
+        if not copies:
+            # a redelivered copy of this lane arrives mid-chunk, which outlasts the lease
+            copies.append(asyncio.create_task(_run(redis, job_id, 0, handle)))
+            await asyncio.sleep(0.6)
         seen[item_id] += 1
         return _DONE
 
     finished = await _drain(redis, job_id, handle)
 
+    await asyncio.gather(*copies)
     assert seen == Counter(ids)
-    assert finished[0].done == 1100
+    assert (finished[0].done, finished[0].failed) == (1100, 0)
+
+
+async def test_a_chain_that_lost_its_lease_records_nothing_over_the_other(redis: Redis) -> None:
+    job_id = await _create(redis, list(range(20)))  # lane 1: 1, 11
+    stolen = False
+
+    async def handle(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        nonlocal stolen
+        if not stolen:
+            stolen = True
+            # the process hung past its lease and a copy took the chunk for a crashed one
+            await redis.delete(f"{bulk_jobs._lane_key(job_id, 1)}:lease")
+            await _run(redis, job_id, 1, handle)
+        return _DONE
+
+    await _run(redis, job_id, 1, handle)
+
+    job = await read_bulk_job(redis, _SCOPE, job_id)
+    assert job.done + job.skipped + job.failed == 2
 
 
 async def test_batch_handles_the_chunk_in_one_call(redis: Redis) -> None:

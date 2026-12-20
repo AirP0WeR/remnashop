@@ -1,15 +1,17 @@
+from contextlib import suppress
 from functools import partial
 from typing import ClassVar, Optional, cast
 
 from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.core.actor import Actor
 from app.core.bulk_jobs import (
-    LANES,
     BulkJobDto,
     create_bulk_job,
     dry_run_job,
+    queue_bulk_lanes,
     release_bulk_slot,
 )
 from app.core.db.uow import UnitOfWork
@@ -20,7 +22,7 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.modules.blacklist import BlacklistRepository
-from app.modules.users.bulk import USER_BULK_SCOPE
+from app.modules.users.bulk import USER_BULK_SCOPE, publish_bulk_finished
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.dto import StartUserBulkJobDto, UserBulkAction, UserBulkFilterDto
 from app.modules.users.events import UserBulkJobEvent
@@ -77,11 +79,6 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
                 identities=identities,
             )
 
-    async def _kick_lanes(self, job_id: str, enqueued: list[int]) -> None:
-        for lane in range(LANES):
-            await self._user_bulk_lane_dispatch.kiq(job_id=job_id, lane=lane)
-            enqueued.append(lane)
-
     async def _execute(self, actor: Actor, data: StartUserBulkJobDto) -> BulkJobDto:
         PermissionPolicy.require(actor, self.item_permission)
         if data.ids is not None and data.filter is None:
@@ -107,7 +104,6 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
             params={"client_ip": data.client_ip},
         )
         job_id = cast(str, job.job_id)
-        enqueued: list[int] = []
         try:
             async with self._uow:
                 await self._event_publisher.publish(
@@ -121,10 +117,24 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
                         ip_address=data.client_ip,
                     )
                 )
-                await self._uow.after_commit(partial(self._kick_lanes, job_id, enqueued))
+                await self._uow.after_commit(
+                    partial(
+                        queue_bulk_lanes,
+                        self._redis,
+                        scope=USER_BULK_SCOPE,
+                        job_id=job_id,
+                        kick=self._user_bulk_lane_dispatch.kiq,
+                        report=partial(
+                            publish_bulk_finished,
+                            redis=self._redis,
+                            event_publisher=self._event_publisher,
+                            uow=self._uow,
+                        ),
+                    )
+                )
         except Exception:
-            # a queued lane already runs the job: the slot stays with it
-            if not enqueued:
+            # no lane handles a job that isn't recorded or failed to queue
+            with suppress(RedisError):
                 await release_bulk_slot(self._redis, job_id)
             raise
 

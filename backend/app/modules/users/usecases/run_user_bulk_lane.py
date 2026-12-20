@@ -11,7 +11,6 @@ from app.core.bulk_jobs import (
     BulkOutcomeResult,
     ItemHandler,
     read_bulk_job,
-    read_bulk_job_actor,
     run_bulk_lane,
 )
 from app.core.db.uow import UnitOfWork
@@ -20,7 +19,7 @@ from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.modules.blacklist import BlacklistRepository
 from app.modules.users.block import blacklist_entries, block_user, unblock_user
-from app.modules.users.bulk import USER_BULK_SCOPE, delete_user_batch
+from app.modules.users.bulk import USER_BULK_SCOPE, delete_user_batch, publish_bulk_finished
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.dto import (
     BlockUserDto,
@@ -29,7 +28,6 @@ from app.modules.users.dto import (
     UnblockUserDto,
     UserBulkAction,
 )
-from app.modules.users.events import UserBulkJobEvent
 from app.modules.users.ports import (
     PasskeyRevoker,
     SavedMethodEraser,
@@ -100,22 +98,12 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
             handle_batch=handle_batch,
             requeue=partial(self._user_bulk_lane_dispatch.kiq, job_id=data.job_id, lane=data.lane),
         )
-        if finished is None:
-            return
-
-        async with self._uow:
-            await self._event_publisher.publish(
-                UserBulkJobEvent(
-                    actor=await read_bulk_job_actor(self._redis, data.job_id),
-                    phase="finished",
-                    bulk_action=action,
-                    job_id=data.job_id,
-                    status=finished.status,
-                    total=finished.total,
-                    done=finished.done,
-                    skipped=finished.skipped,
-                    failed=finished.failed,
-                )
+        if finished is not None:
+            await publish_bulk_finished(
+                finished,
+                redis=self._redis,
+                event_publisher=self._event_publisher,
+                uow=self._uow,
             )
 
     async def _delete_batch(

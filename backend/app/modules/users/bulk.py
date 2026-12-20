@@ -1,12 +1,21 @@
-from typing import Final
+from typing import Final, cast
+
+from redis.asyncio import Redis
 
 from app.core.actor import Actor
-from app.core.bulk_jobs import BULK_DONE, BulkOutcomeResult, classify_bulk_error
+from app.core.bulk_jobs import (
+    BULK_DONE,
+    BulkJobDto,
+    BulkOutcomeResult,
+    classify_bulk_error,
+    read_bulk_job_actor,
+)
 from app.core.db.uow import UnitOfWork
 from app.core.exceptions import AppError
 from app.core.ports import EventPublisher
-from app.modules.users.dto import UserDto
+from app.modules.users.dto import UserBulkAction, UserDto
 from app.modules.users.erase import check_deletable, erase_user
+from app.modules.users.events import UserBulkJobEvent
 from app.modules.users.ports import (
     PasskeyRevoker,
     SavedMethodEraser,
@@ -16,6 +25,27 @@ from app.modules.users.ports import (
 from app.modules.users.repository import UserRepository
 
 USER_BULK_SCOPE: Final[str] = "users"
+
+
+async def publish_bulk_finished(
+    job: BulkJobDto, *, redis: Redis, event_publisher: EventPublisher, uow: UnitOfWork
+) -> None:
+    job_id = cast(str, job.job_id)
+    actor = await read_bulk_job_actor(redis, job_id)
+    async with uow:
+        await event_publisher.publish(
+            UserBulkJobEvent(
+                actor=actor,
+                phase="finished",
+                bulk_action=UserBulkAction(job.action),
+                job_id=job_id,
+                status=job.status,
+                total=job.total,
+                done=job.done,
+                skipped=job.skipped,
+                failed=job.failed,
+            )
+        )
 
 
 async def delete_user_batch(

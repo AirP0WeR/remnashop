@@ -1,15 +1,17 @@
+from contextlib import suppress
 from functools import partial
 from typing import ClassVar, cast
 
 from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.core.actor import Actor
 from app.core.bulk_jobs import (
-    LANES,
     BulkJobDto,
     create_bulk_job,
     dry_run_job,
+    queue_bulk_lanes,
     release_bulk_slot,
 )
 from app.core.db.uow import UnitOfWork
@@ -18,7 +20,7 @@ from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
-from app.modules.subscriptions.bulk import SUBSCRIPTION_BULK_SCOPE
+from app.modules.subscriptions.bulk import SUBSCRIPTION_BULK_SCOPE, publish_bulk_finished
 from app.modules.subscriptions.dispatch import SubscriptionBulkLaneDispatch
 from app.modules.subscriptions.dto import StartSubscriptionBulkJobDto
 from app.modules.subscriptions.events import SubscriptionBulkAction, SubscriptionBulkJobEvent
@@ -48,11 +50,6 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
 
     def _params(self, data: StartSubscriptionBulkJobDto) -> dict[str, object]:
         return {}
-
-    async def _kick_lanes(self, job_id: str, enqueued: list[int]) -> None:
-        for lane in range(LANES):
-            await self._subscription_bulk_lane_dispatch.kiq(job_id=job_id, lane=lane)
-            enqueued.append(lane)
 
     async def _execute(self, actor: Actor, data: StartSubscriptionBulkJobDto) -> BulkJobDto:
         PermissionPolicy.require(actor, self.item_permission)
@@ -88,7 +85,6 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
             params=params,
         )
         job_id = cast(str, job.job_id)
-        enqueued: list[int] = []
         try:
             async with self._uow:
                 await self._event_publisher.publish(
@@ -101,10 +97,24 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
                         total=job.total,
                     )
                 )
-                await self._uow.after_commit(partial(self._kick_lanes, job_id, enqueued))
+                await self._uow.after_commit(
+                    partial(
+                        queue_bulk_lanes,
+                        self._redis,
+                        scope=SUBSCRIPTION_BULK_SCOPE,
+                        job_id=job_id,
+                        kick=self._subscription_bulk_lane_dispatch.kiq,
+                        report=partial(
+                            publish_bulk_finished,
+                            redis=self._redis,
+                            event_publisher=self._event_publisher,
+                            uow=self._uow,
+                        ),
+                    )
+                )
         except Exception:
-            # a queued lane already runs the job: the slot stays with it
-            if not enqueued:
+            # no lane handles a job that isn't recorded or failed to queue
+            with suppress(RedisError):
                 await release_bulk_slot(self._redis, job_id)
             raise
 

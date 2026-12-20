@@ -46,7 +46,6 @@ from app.modules.subscriptions.usecases import (
     RunSubscriptionBulkLaneUseCase,
     StartSubscriptionBulkDeleteUseCase,
     StartSubscriptionBulkExtendUseCase,
-    start_subscription_bulk_job,
 )
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
@@ -202,7 +201,6 @@ def env(session: AsyncSession, redis: Redis) -> _Env:
 
 def _lanes(monkeypatch: pytest.MonkeyPatch, count: int) -> None:
     monkeypatch.setattr(bulk_jobs, "LANES", count)
-    monkeypatch.setattr(start_subscription_bulk_job, "LANES", count)
 
 
 @pytest.fixture(autouse=True)
@@ -606,14 +604,19 @@ async def test_days_the_panel_took_without_an_answer_are_not_added_again(
             raise RemnawavePanelUnavailableError("read timeout")
         return answer
 
-    async def webhook_lands(delay: float) -> None:
-        # the panel's echo of the write arrives while the lane waits
-        async with env.uow:
-            await env.lifecycle.sync_status(target.id, SubscriptionStatus.ACTIVE)
-            await env.lifecycle.sync_expire_at(target.id, env.panel_expire_at(97_181))
+    real_extend_one = env.single_extend._execute
+
+    async def after_the_echo(*args: Any) -> SubscriptionDto:
+        # the panel's webhook about the write arrives while the lane waits
+        if unanswered:
+            async with env.uow:
+                await env.lifecycle.sync_status(target.id, SubscriptionStatus.ACTIVE)
+                await env.lifecycle.sync_expire_at(target.id, env.panel_expire_at(97_181))
+        return await real_extend_one(*args)
 
     monkeypatch.setattr(env.sdk.users, "update_user", applied_then_timed_out)
-    monkeypatch.setattr(bulk_jobs.asyncio, "sleep", webhook_lands)
+    monkeypatch.setattr(env.single_extend, "_execute", after_the_echo)
+    monkeypatch.setattr(bulk_jobs, "_PANEL_RETRY_DELAY_S", 0.0)
 
     started = await env.extend(
         owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=5)
@@ -813,18 +816,29 @@ class _FailingDispatch(RecordingDispatch):
         await super().kiq(**kwargs)
 
 
-@pytest.mark.parametrize(("fail_on", "slot_freed"), [(0, True), (1, False)])
-async def test_a_failed_lane_kick_frees_the_slot_only_when_no_lane_was_queued(
-    env: _Env, monkeypatch: pytest.MonkeyPatch, fail_on: int, slot_freed: bool
+@pytest.mark.parametrize("queued", [0, 1])
+async def test_a_failed_lane_kick_fails_the_job_and_reports_it_once(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, queued: int
 ) -> None:
     _lanes(monkeypatch, 2)
+    monkeypatch.setattr(bulk_jobs, "_QUEUE_RETRY_DELAY_S", 0.0)
     owner = await env.actor(Role.OWNER)
     target = await env.subscription(97_131, _future())
+    env.lanes = _FailingDispatch(queued)
     start = StartSubscriptionBulkDeleteUseCase(
-        env.redis, env.subscriptions, env.uow, env.events, _FailingDispatch(fail_on)
+        env.redis, env.subscriptions, env.uow, env.events, env.lanes
     )
 
     with pytest.raises(ConnectionError):
         await start(owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id]))
 
-    assert (await env.redis.get(bulk_jobs._SLOT_KEY) is None) is slot_freed
+    assert await env.redis.get(bulk_jobs._SLOT_KEY) is None
+    assert len(env.lanes.messages) == queued
+    # a lane that got queued stops by the job's status
+    await env.drain()
+    assert 97_131 in env.store
+    phases = await env.events_of("SubscriptionBulkJobEvent")
+    assert [(e.payload["phase"], e.payload["status"]) for e in phases] == [
+        ("started", "QUEUED"),
+        ("finished", "FAILED"),
+    ]

@@ -48,7 +48,6 @@ from app.modules.users.usecases import (
     StartUserBulkDeleteUseCase,
     StartUserBulkUnblockUseCase,
     UnblockUserUseCase,
-    start_user_bulk_job,
 )
 from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.events import RecordingEventPublisher
@@ -188,7 +187,6 @@ def env(session: AsyncSession, redis: Redis) -> _Env:
 def _one_lane(monkeypatch: pytest.MonkeyPatch) -> None:
     # one lane: the chunk holds every id of the job
     monkeypatch.setattr(bulk_jobs, "LANES", 1)
-    monkeypatch.setattr(start_user_bulk_job, "LANES", 1)
 
 
 def _token(*scopes: str) -> SyntheticActor:
