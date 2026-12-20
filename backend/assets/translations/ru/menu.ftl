@@ -99,6 +99,7 @@ msg-menu-device =
 msg-menu-device-rename = Отправьте новое имя для «{ $device_name }» — до { $device_name_max_length } символов.
 msg-menu-devices-confirm-delete = Удалить это устройство?
 msg-menu-devices-confirm-delete-all = Удалить все устройства? Ссылка подключения сменится, все устройства потеряют доступ — каждое придётся подключать заново по новой ссылке.
+msg-menu-devices-confirm-delete-all-keep-link = Удалить все устройства? Они отключатся, а ссылка подключения останется прежней. Чтобы подключиться снова, обновите подписку в приложении.
 msg-menu-devices-confirm-reissue = Перевыпустить ссылку подключения? Старая ссылка перестанет работать.
 
 btn-menu =

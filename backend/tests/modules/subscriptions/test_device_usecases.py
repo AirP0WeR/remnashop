@@ -278,6 +278,72 @@ async def test_deleting_all_devices_reissues_the_link(
     assert reloaded.device_all_reset_at is not None
 
 
+async def _keep_link(settings_repository: SettingsRepository) -> None:
+    await settings_repository.update_shop_settings(
+        UpdateShopSettingsDto(
+            device_all_reset_changes_link=False,
+            fields_set=frozenset({"device_all_reset_changes_link"}),
+        )
+    )
+
+
+async def test_deleting_all_devices_keeps_the_link_when_the_shop_says_so(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    remnawave_hwid_store: dict,
+    uow: UnitOfWork,
+) -> None:
+    actor = await user_repository.create(CreateUserDto(name="keep-link"))
+    panel_user = _user_payload(user_id=7015, username="keep-link-test", expire_at=datetime_now())
+    credentials = panel_user["vlessUuid"]
+    remnawave_store[7015] = panel_user
+    subscription = await _create_active_subscription(subscription_repository, actor.id, 7015)
+    await subscription_repository.set_url(subscription.id, panel_user["subscriptionUrl"])
+    remnawave_hwid_store[7015] = [_device("a", 7015)]
+    await _keep_link(settings_repository)
+    use_case = DeleteAllDevicesUseCase(
+        subscription_repository, remnawave_sdk, settings_repository, uow
+    )
+    url = panel_user["subscriptionUrl"]
+
+    await use_case(actor, SubscriptionRefDto(subscription_id=subscription.id))
+
+    reloaded = await subscription_repository.get_by_id(subscription.id)
+    assert reloaded.url == url
+    assert reloaded.device_all_reset_at is not None
+    assert remnawave_hwid_store[7015] == []
+    # the devices are cut off all the same
+    assert remnawave_store[7015]["vlessUuid"] != credentials
+    assert remnawave_store[7015]["droppedConnections"] == 1
+
+
+async def test_a_link_reissue_ignores_the_keep_link_setting(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+) -> None:
+    actor = await user_repository.create(CreateUserDto(name="keep-link-reissuer"))
+    panel_user = _user_payload(user_id=7016, username="keep-reissue", expire_at=datetime_now())
+    remnawave_store[7016] = panel_user
+    subscription = await _create_active_subscription(subscription_repository, actor.id, 7016)
+    url = panel_user["subscriptionUrl"]
+    await subscription_repository.set_url(subscription.id, url)
+    await _keep_link(settings_repository)
+    use_case = ReissueSubscriptionUseCase(
+        subscription_repository, remnawave_sdk, settings_repository, uow
+    )
+
+    await use_case(actor, SubscriptionRefDto(subscription_id=subscription.id))
+
+    assert (await subscription_repository.get_by_id(subscription.id)).url != url
+
+
 async def test_reissues_the_subscription_link(
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Gauge, Layers, Link2, MonitorSmartphone, Share2, ShoppingBag, Smartphone } from "lucide-react";
+import { ArrowLeftRight, Gauge, Layers, Link2, MonitorSmartphone, RefreshCw, Share2, ShoppingBag, Smartphone } from "lucide-react";
 import { useEffect, useState, type ComponentType, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -32,6 +32,7 @@ export function ShopSettingsForm() {
   const [deviceSingleResetCooldownHours, setDeviceSingleResetCooldownHours] = useState("0");
   const [deviceAllResetEnabled, setDeviceAllResetEnabled] = useState(true);
   const [deviceAllResetCooldownHours, setDeviceAllResetCooldownHours] = useState("0");
+  const [deviceAllResetChangesLink, setDeviceAllResetChangesLink] = useState(true);
   const [linkResetEnabled, setLinkResetEnabled] = useState(true);
   const [linkResetCooldownHours, setLinkResetCooldownHours] = useState("0");
   const [referralResetEnabled, setReferralResetEnabled] = useState(true);
@@ -49,6 +50,7 @@ export function ShopSettingsForm() {
     setDeviceSingleResetCooldownHours(String(state.data.device_single_reset_cooldown_hours));
     setDeviceAllResetEnabled(state.data.device_all_reset_enabled);
     setDeviceAllResetCooldownHours(String(state.data.device_all_reset_cooldown_hours));
+    setDeviceAllResetChangesLink(state.data.device_all_reset_changes_link);
     setLinkResetEnabled(state.data.link_reset_enabled);
     setLinkResetCooldownHours(String(state.data.link_reset_cooldown_hours));
     setReferralResetEnabled(state.data.referral_reset_enabled);
@@ -113,6 +115,7 @@ export function ShopSettingsForm() {
         device_single_reset_cooldown_hours: parsedSingleCooldown,
         device_all_reset_enabled: deviceAllResetEnabled,
         device_all_reset_cooldown_hours: parsedAllCooldown,
+        device_all_reset_changes_link: deviceAllResetChangesLink,
         link_reset_enabled: linkResetEnabled,
         link_reset_cooldown_hours: parsedLinkCooldown,
         referral_reset_enabled: referralResetEnabled,
@@ -138,6 +141,7 @@ export function ShopSettingsForm() {
       deviceSingleResetCooldownHours !== String(saved.device_single_reset_cooldown_hours) ||
       deviceAllResetEnabled !== saved.device_all_reset_enabled ||
       deviceAllResetCooldownHours !== String(saved.device_all_reset_cooldown_hours) ||
+      deviceAllResetChangesLink !== saved.device_all_reset_changes_link ||
       linkResetEnabled !== saved.link_reset_enabled ||
       linkResetCooldownHours !== String(saved.link_reset_cooldown_hours) ||
       referralResetEnabled !== saved.referral_reset_enabled ||
@@ -207,6 +211,17 @@ export function ShopSettingsForm() {
                 cooldownHours={deviceAllResetCooldownHours}
                 onCooldownChange={setDeviceAllResetCooldownHours}
               />
+              <Row
+                icon={RefreshCw}
+                label={t("settings.shop.deviceAllResetChangesLinkLabel")}
+                hint={t("settings.shop.deviceAllResetChangesLinkHint")}
+              >
+                <Switch
+                  checked={deviceAllResetChangesLink}
+                  onChange={setDeviceAllResetChangesLink}
+                  disabled={!deviceAllResetEnabled}
+                />
+              </Row>
               <ResetRow
                 icon={Link2}
                 label={t("settings.shop.linkResetLabel")}

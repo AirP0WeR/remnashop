@@ -224,15 +224,20 @@ def _handle_delete_all_hwid_devices(
     return httpx.Response(200, json={"response": {"total": 0, "devices": []}})
 
 
-def _handle_revoke_subscription(path: str, store: FakeUserStore) -> httpx.Response:
+def _handle_revoke_subscription(
+    request: httpx.Request, path: str, store: FakeUserStore
+) -> httpx.Response:
     user_id = int(path.split("/")[-3])
     payload = store.get(user_id)
     if payload is None:
         return httpx.Response(404, json={"message": f"user {user_id} not found"})
-    payload["shortUuid"] = uuid4().hex[:8]
-    payload["subscriptionUrl"] = (
-        f"https://fake-panel.test/sub/{payload['username']}-{payload['shortUuid']}"
-    )
+    body = json.loads(request.content) if request.content else None
+    if not (body or {}).get("revokeOnlyPasswords"):
+        payload["shortUuid"] = uuid4().hex[:8]
+        payload["subscriptionUrl"] = (
+            f"https://fake-panel.test/sub/{payload['username']}-{payload['shortUuid']}"
+        )
+    payload["vlessUuid"] = str(uuid4())
     payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
     return httpx.Response(200, json={"response": payload})
 
@@ -310,7 +315,7 @@ def _route_users(
     if path.endswith("/actions/reset-traffic") and request.method == "POST":
         return _handle_reset_traffic(path, store)
     if path.endswith("/actions/revoke") and request.method == "POST":
-        return _handle_revoke_subscription(path, store)
+        return _handle_revoke_subscription(request, path, store)
     if path.startswith("/api/users/") and request.method == "GET":
         return _handle_get_user(path, store)
     if path.startswith("/api/users/") and request.method == "DELETE":

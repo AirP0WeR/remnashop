@@ -29,6 +29,7 @@ from app.telegram.routers.subscriptions.getters import (
     DEVICE_HAS_NAME_KEY,
     DEVICE_TITLE_KEY,
     _auto_renew_block,
+    device_confirm_delete_all_getter,
     device_confirm_delete_getter,
     device_getter,
 )
@@ -201,6 +202,35 @@ async def test_device_confirm_getter_routes_message_text_through_resolve_variabl
     assert "user_name" in captured_kwargs
     # with_window_banner reads the text from window_text
     assert "window_text" in data
+
+
+@pytest.mark.parametrize(
+    ("changes_link", "expected"),
+    [
+        (True, "msg-menu-devices-confirm-delete-all"),
+        (False, "msg-menu-devices-confirm-delete-all-keep-link"),
+    ],
+)
+async def test_delete_all_confirm_says_what_happens_to_the_link(
+    monkeypatch: pytest.MonkeyPatch, changes_link: bool, expected: str
+) -> None:
+    monkeypatch.setattr(
+        "app.telegram.routers.subscriptions.getters.render_dialog_buttons",
+        AsyncMock(return_value=[]),
+    )
+    shop = MagicMock()
+    shop.system = AsyncMock(return_value=MagicMock(device_all_reset_changes_link=changes_link))
+    i18n = MagicMock()
+    i18n.get_translator_by_locale.return_value = MagicMock(get=lambda key, **_: key)
+
+    data = await device_confirm_delete_all_getter.__dishka_orig_func__(
+        dialog_manager=MagicMock(middleware_data={USER_KEY: _user()}),
+        get_shop_settings=shop,
+        i18n=i18n,
+        dialog_config_cache=MagicMock(),
+    )
+
+    assert data["window_text"] == expected
 
 
 @pytest.mark.parametrize(

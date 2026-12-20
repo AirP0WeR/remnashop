@@ -68,6 +68,7 @@ class ShopSettingsResponse(ResponseModel):
     device_single_reset_cooldown_hours: int
     device_all_reset_enabled: bool
     device_all_reset_cooldown_hours: int
+    device_all_reset_changes_link: bool
     link_reset_enabled: bool
     link_reset_cooldown_hours: int
     referral_reset_enabled: bool
@@ -96,6 +97,7 @@ class UpdateShopSettingsRequest(BaseModel):
     device_all_reset_cooldown_hours: Optional[int] = Field(
         default=None, ge=0, le=MAX_RESET_COOLDOWN_HOURS
     )
+    device_all_reset_changes_link: Optional[bool] = None
     link_reset_enabled: Optional[bool] = None
     link_reset_cooldown_hours: Optional[int] = Field(
         default=None, ge=0, le=MAX_RESET_COOLDOWN_HOURS
@@ -484,6 +486,7 @@ class CabinetSettingsResponse(ResponseModel):
     device_single_reset_enabled: bool
     device_all_reset_enabled: bool
     device_all_reset_cooldown_hours: int
+    device_all_reset_changes_link: bool
     link_reset_enabled: bool
     referral_reset_enabled: bool
     bot_username: Optional[str]
