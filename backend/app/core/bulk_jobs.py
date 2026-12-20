@@ -52,7 +52,8 @@ end
 return 0
 """
 
-# a redelivered final chunk must not count its lane twice
+# a redelivered final chunk must not count its lane twice; a job whose slot went
+# during its last chunk may have run beside another one and ends FAILED
 _FINISH_LANE: Final[str] = """
 local left
 if redis.call('SADD', KEYS[2], ARGV[1]) == 1 then
@@ -62,7 +63,9 @@ else
   left = tonumber(redis.call('HGET', KEYS[1], 'lanes_left'))
 end
 if left > 0 or redis.call('HGET', KEYS[1], 'status') ~= 'RUNNING' then return 0 end
-redis.call('HSET', KEYS[1], 'status', 'DONE', 'finished_at', ARGV[2])
+local status = 'FAILED'
+if redis.call('GET', KEYS[3]) == ARGV[4] then status = 'DONE' end
+redis.call('HSET', KEYS[1], 'status', status, 'finished_at', ARGV[2])
 return 1
 """
 
@@ -73,6 +76,13 @@ local current = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
 local target = tonumber(ARGV[2])
 if target > current then redis.call('HSET', KEYS[1], ARGV[1], target) end
 return math.max(current, target)
+"""
+
+# only the owner renews: a lane waking up after its slot expired must not extend
+# the slot of the job started since
+_RENEW_SLOT: Final[str] = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('EXPIRE', KEYS[1], ARGV[2]) end
+return 0
 """
 
 _RELEASE_SLOT: Final[str] = """
@@ -274,6 +284,20 @@ async def _transition(
     return bool(changed)
 
 
+async def _fail_job(redis: Redis, scope: str, job_id: str) -> Optional[BulkJobDto]:
+    failed = await _transition(
+        redis,
+        job_id,
+        BulkJobStatus.FAILED,
+        "finished_at",
+        BulkJobStatus.QUEUED,
+        BulkJobStatus.RUNNING,
+    )
+    await release_bulk_slot(redis, job_id)
+    # only the lane that failed the job reports it
+    return await read_bulk_job(redis, scope, job_id) if failed else None
+
+
 async def _with_panel_retry(call: Callable[[], Awaitable[T]]) -> T:
     for _ in range(_PANEL_RETRIES - 1):
         try:
@@ -357,8 +381,10 @@ async def run_bulk_lane(
     meta = await redis.hgetall(job_key)  # type: ignore[misc]
     if not meta or meta["status"] in (BulkJobStatus.DONE, BulkJobStatus.FAILED):
         return None
+    if not await redis.eval(_RENEW_SLOT, 1, _SLOT_KEY, job_id, TTL_1H):  # type: ignore[misc]
+        logger.warning(f"Bulk job '{job_id}' lost its slot, lane {lane} stops")
+        return await _fail_job(redis, meta["scope"], job_id)
     await _transition(redis, job_id, BulkJobStatus.RUNNING, "started_at", BulkJobStatus.QUEUED)
-    await redis.expire(_SLOT_KEY, TTL_1H)
 
     cursor = int(meta.get(f"cursor:{lane}", 0))
     lane_key = _lane_key(job_id, lane)
@@ -386,17 +412,7 @@ async def run_bulk_lane(
         async with redis.pipeline(transaction=True) as pipe:
             _queue_results(pipe, job_id, error.results)
             await pipe.execute()
-        failed = await _transition(
-            redis,
-            job_id,
-            BulkJobStatus.FAILED,
-            "finished_at",
-            BulkJobStatus.QUEUED,
-            BulkJobStatus.RUNNING,
-        )
-        await release_bulk_slot(redis, job_id)
-        # only the lane that failed the job reports it
-        return await read_bulk_job(redis, meta["scope"], job_id) if failed else None
+        return await _fail_job(redis, meta["scope"], job_id)
 
     async with redis.pipeline(transaction=True) as pipe:
         _queue_results(pipe, job_id, results)
@@ -409,10 +425,19 @@ async def run_bulk_lane(
         return None
 
     finished = await redis.eval(  # type: ignore[misc]
-        _FINISH_LANE, 2, job_key, _lanes_done_key(job_id), lane, datetime_now().isoformat(), TTL_7D
+        _FINISH_LANE,
+        3,
+        job_key,
+        _lanes_done_key(job_id),
+        _SLOT_KEY,
+        lane,
+        datetime_now().isoformat(),
+        TTL_7D,
+        job_id,
     )
     if not finished:
         return None
     await release_bulk_slot(redis, job_id)
-    logger.info(f"Bulk job '{job_id}' finished")
-    return await read_bulk_job(redis, meta["scope"], job_id)
+    job = await read_bulk_job(redis, meta["scope"], job_id)
+    logger.info(f"Bulk job '{job_id}' finished as {job.status.value}")
+    return job

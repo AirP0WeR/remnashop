@@ -315,6 +315,80 @@ async def test_a_running_job_without_the_slot_reads_as_failed(redis: Redis) -> N
     assert (await read_bulk_job(redis, _SCOPE, job_id)).status is BulkJobStatus.FAILED
 
 
+async def test_lanes_of_a_job_that_lost_its_slot_handle_nothing(redis: Redis) -> None:
+    job_id = await _create(redis, list(range(30)))
+    # the worker was down past the slot's TTL
+    await redis.delete(bulk_jobs._SLOT_KEY)
+
+    async def unreachable(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        raise AssertionError("a lane ran without the slot")
+
+    finished = await _drain(redis, job_id, unreachable)
+
+    assert [(job.status, job.done, job.failed) for job in finished] == [
+        (BulkJobStatus.FAILED, 0, 0)
+    ]
+    assert finished[0].finished_at is not None
+    assert await redis.hget(bulk_jobs._job_key(job_id), "status") == "FAILED"  # type: ignore[misc]
+    assert await redis.get(bulk_jobs._SLOT_KEY) is None
+
+
+@pytest.mark.parametrize("started", [False, True])
+async def test_old_lanes_leave_the_slot_of_a_new_job_alone(redis: Redis, started: bool) -> None:
+    old_id = await _create(redis, list(range(30)))
+
+    async def done(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        return _DONE
+
+    async def unreachable(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        raise AssertionError("an old lane ran beside the new job")
+
+    if started:
+        await run_bulk_lane(redis, job_id=old_id, lane=0, handle=done, requeue=_noop_requeue)
+    await redis.delete(bulk_jobs._SLOT_KEY)
+    new_id = await _create(redis, [1])
+    await redis.expire(bulk_jobs._SLOT_KEY, 100)
+
+    finished = await _drain(redis, old_id, unreachable)
+
+    assert [job.status for job in finished] == [BulkJobStatus.FAILED]
+    assert await redis.get(bulk_jobs._SLOT_KEY) == new_id
+    assert 0 < await redis.ttl(bulk_jobs._SLOT_KEY) <= 100
+    assert [job.status for job in await _drain(redis, new_id, done)] == [BulkJobStatus.DONE]
+
+
+async def test_a_slot_lost_during_the_last_chunk_fails_the_job(redis: Redis) -> None:
+    old_id = await _create(redis, [1])
+    new_ids: list[str] = []
+
+    async def losing_the_slot(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        await redis.delete(bulk_jobs._SLOT_KEY)
+        new_ids.append(await _create(redis, [2]))
+        await redis.expire(bulk_jobs._SLOT_KEY, 100)
+        return _DONE
+
+    for lane in range(1, LANES):
+        await run_bulk_lane(
+            redis, job_id=old_id, lane=lane, handle=losing_the_slot, requeue=_noop_requeue
+        )
+    result = await run_bulk_lane(
+        redis, job_id=old_id, lane=0, handle=losing_the_slot, requeue=_noop_requeue
+    )
+
+    assert result is not None
+    assert (result.status, result.done) == (BulkJobStatus.FAILED, 1)
+    assert await redis.get(bulk_jobs._SLOT_KEY) == new_ids[0]
+    assert 0 < await redis.ttl(bulk_jobs._SLOT_KEY) <= 100
+
+
 async def test_a_job_with_no_ids_finishes_and_frees_the_slot(redis: Redis) -> None:
     job_id = await _create(redis, [])
 
