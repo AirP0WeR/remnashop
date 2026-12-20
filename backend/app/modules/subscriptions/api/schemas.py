@@ -458,7 +458,12 @@ class SubscriptionBulkExtendRequest(SubscriptionBulkRequest):
 
 class SubscriptionBulkJobFailureResponse(ResponseModel):
     id: int
-    code: ErrorCode
+    code: ErrorCode = Field(
+        description=(
+            "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the "
+            "record before repeating the action. A repeated extend may add the days twice."
+        )
+    )
 
 
 class SubscriptionBulkJobResponse(ResponseModel):

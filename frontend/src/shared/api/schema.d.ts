@@ -6022,6 +6022,7 @@ export interface components {
         };
         /** SubscriptionBulkJobFailureResponse */
         SubscriptionBulkJobFailureResponse: {
+            /** @description INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the record before repeating the action. A repeated extend may add the days twice. */
             code: components["schemas"]["ErrorCode"];
             /** Id */
             id: number;
@@ -7175,6 +7176,7 @@ export interface components {
         };
         /** UserBulkJobFailureResponse */
         UserBulkJobFailureResponse: {
+            /** @description INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the record before repeating the action. */
             code: components["schemas"]["ErrorCode"];
             /** Id */
             id: number;

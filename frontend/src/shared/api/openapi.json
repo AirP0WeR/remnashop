@@ -19681,7 +19681,8 @@
       "SubscriptionBulkJobFailureResponse": {
         "properties": {
           "code": {
-            "$ref": "#/components/schemas/ErrorCode"
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the record before repeating the action. A repeated extend may add the days twice."
           },
           "id": {
             "title": "Id",
@@ -24493,7 +24494,8 @@
       "UserBulkJobFailureResponse": {
         "properties": {
           "code": {
-            "$ref": "#/components/schemas/ErrorCode"
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the record before repeating the action."
           },
           "id": {
             "title": "Id",

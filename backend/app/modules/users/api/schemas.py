@@ -238,7 +238,12 @@ class UserBulkRequest(BaseModel):
 
 class UserBulkJobFailureResponse(ResponseModel):
     id: int
-    code: ErrorCode
+    code: ErrorCode = Field(
+        description=(
+            "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the "
+            "record before repeating the action."
+        )
+    )
 
 
 class UserBulkJobResponse(ResponseModel):
