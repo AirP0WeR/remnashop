@@ -24,7 +24,7 @@ import { KpiTile } from "@shared/ui/KpiTile";
 import { Spinner } from "@shared/ui/Spinner";
 import { AttentionCard } from "@pages/dashboard/AttentionCard";
 import { ClientAppsCard } from "@pages/dashboard/ClientAppsCard";
-import { FollowHeight, PAIR_ROW_CLASS } from "@pages/dashboard/FollowHeight";
+import { FollowHeight, PairRow } from "@pages/dashboard/FollowHeight";
 import { NodesCard } from "@pages/dashboard/NodesCard";
 import { OnlineCard } from "@pages/dashboard/OnlineCard";
 import { RecentPaymentsCard } from "@pages/dashboard/RecentPaymentsCard";
@@ -185,17 +185,17 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className={`${PAIR_ROW_CLASS} max-md:*:order-3`}>
+      <PairRow className="max-md:*:order-3">
         <OnlineCard hourlyState={hourlyOnlineState} refreshKey={refreshKey} />
         {canViewNodes && (
           <FollowHeight>
             <NodesCard state={nodesState} />
           </FollowHeight>
         )}
-      </div>
+      </PairRow>
 
       {(showClientApps || recentPayments) && (
-        <div className={`${PAIR_ROW_CLASS} max-md:*:order-4`}>
+        <PairRow className="max-md:*:order-4">
           {showClientApps &&
             (recentPayments ? (
               <FollowHeight>
@@ -209,7 +209,7 @@ export function DashboardPage() {
               <RecentPaymentsCard payments={recentPayments} revenue={overview?.revenue_today ?? null} />
             </div>
           )}
-        </div>
+        </PairRow>
       )}
 
       {kpiState.kind === "ready" && (
