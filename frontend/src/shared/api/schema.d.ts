@@ -1466,6 +1466,8 @@ export interface components {
             bot_username: string | null;
             /** Channel Url */
             channel_url: string | null;
+            /** Device All Reset Changes Link */
+            device_all_reset_changes_link: boolean;
             /** Device All Reset Cooldown Hours */
             device_all_reset_cooldown_hours: number;
             /** Device All Reset Enabled */
@@ -5791,6 +5793,8 @@ export interface components {
         };
         /** ShopSettingsResponse */
         ShopSettingsResponse: {
+            /** Device All Reset Changes Link */
+            device_all_reset_changes_link: boolean;
             /** Device All Reset Cooldown Hours */
             device_all_reset_cooldown_hours: number;
             /** Device All Reset Enabled */
@@ -7021,6 +7025,8 @@ export interface components {
         };
         /** UpdateShopSettingsRequest */
         UpdateShopSettingsRequest: {
+            /** Device All Reset Changes Link */
+            device_all_reset_changes_link?: boolean | null;
             /** Device All Reset Cooldown Hours */
             device_all_reset_cooldown_hours?: number | null;
             /** Device All Reset Enabled */

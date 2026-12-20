@@ -109,6 +109,7 @@ class ShopSettingsDto(BaseDto, TimestampMixin):
     device_single_reset_cooldown_hours: int = 0
     device_all_reset_enabled: bool = True
     device_all_reset_cooldown_hours: int = 0
+    device_all_reset_changes_link: bool = True
     link_reset_enabled: bool = True
     link_reset_cooldown_hours: int = 0
     referral_reset_enabled: bool = True
@@ -157,6 +158,7 @@ class CabinetSettingsDto:
     device_single_reset_enabled: bool
     device_all_reset_enabled: bool
     device_all_reset_cooldown_hours: int
+    device_all_reset_changes_link: bool
     link_reset_enabled: bool
     referral_reset_enabled: bool
     bot_username: Optional[str]
@@ -177,6 +179,7 @@ class UpdateShopSettingsDto:
     device_single_reset_cooldown_hours: Optional[int] = None
     device_all_reset_enabled: Optional[bool] = None
     device_all_reset_cooldown_hours: Optional[int] = None
+    device_all_reset_changes_link: Optional[bool] = None
     link_reset_enabled: Optional[bool] = None
     link_reset_cooldown_hours: Optional[int] = None
     referral_reset_enabled: Optional[bool] = None
