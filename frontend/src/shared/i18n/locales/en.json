@@ -306,6 +306,20 @@
         "why": "The bot does not receive messages or button presses, and customers cannot use it.",
         "fix": "Check that the server is reachable from the internet over HTTPS on the APP_DOMAIN domain: the webhook URL is built from it. Restarting the bot usually helps."
       },
+      "panelWebhooksOff": {
+        "title": "Remnawave webhooks are off",
+        "sub": "The panel does not send events to the shop",
+        "what": "Sending webhooks is turned off in the Remnawave panel’s .env (WEBHOOK_ENABLED).",
+        "why": "The shop does not receive events about first connections, devices, reissued links, expired subscriptions, used-up traffic or lost nodes. Admins and customers are not notified of these events, and changes made in the panel are not applied to subscriptions.",
+        "fix": "In the panel’s .env, set WEBHOOK_ENABLED=true and WEBHOOK_URL=https://<APP_DOMAIN>/api/v1/remnawave, and copy the WEBHOOK_SECRET_HEADER value to REMNAWAVE_WEBHOOK_SECRET in the shop’s .env. Then run docker compose up -d in both the panel and shop folders."
+      },
+      "panelWebhookSecret": {
+        "title": "Remnawave webhook secret does not match",
+        "sub": "Webhooks rejected since {{since}}",
+        "what": "The shop rejects Remnawave webhooks because of an invalid signature. No correctly signed webhook has arrived since the first rejection.",
+        "why": "The shop does not receive events about first connections, devices, reissued links, expired subscriptions, used-up traffic or lost nodes. Admins and customers are not notified of these events, and changes made in the panel are not applied to subscriptions.",
+        "fix": "Copy the WEBHOOK_SECRET_HEADER value from the panel’s .env to REMNAWAVE_WEBHOOK_SECRET in the shop’s .env and run docker compose up -d in the shop folder. The item clears after the first accepted webhook. If the secrets match, the requests with an invalid signature come from a third party: the item clears a day after the last of them."
+      },
       "panelUsersMissing": {
         "title": "Subscriptions without a panel user",
         "sub_one": "{{formatted}} subscription was missing in the panel at the last sync",

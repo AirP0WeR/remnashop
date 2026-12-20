@@ -2150,6 +2150,8 @@
           "expiring_paid",
           "api_token_expiring",
           "bot_webhook",
+          "panel_webhooks_off",
+          "panel_webhook_secret",
           "plan_squads_missing",
           "unrated_anchor_amounts"
         ],

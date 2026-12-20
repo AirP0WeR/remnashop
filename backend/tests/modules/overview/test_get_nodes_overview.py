@@ -30,8 +30,18 @@ class _NodesStub:
         return self._nodes
 
 
-def _sdk(stub: _NodesStub) -> RemnawaveSDK:
-    return cast(RemnawaveSDK, SimpleNamespace(nodes=stub))
+class _SystemStub:
+    def __init__(self, *, webhook: bool = True, error: Optional[Exception] = None) -> None:
+        self._webhook, self._error = webhook, error
+
+    async def get_configuration(self) -> SimpleNamespace:
+        if self._error is not None:
+            raise self._error
+        return SimpleNamespace(notifications=SimpleNamespace(webhook=self._webhook))
+
+
+def _sdk(stub: _NodesStub, system: Optional[_SystemStub] = None) -> RemnawaveSDK:
+    return cast(RemnawaveSDK, SimpleNamespace(nodes=stub, system=system or _SystemStub()))
 
 
 def _node(

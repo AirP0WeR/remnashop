@@ -30,6 +30,7 @@ import {
   X,
   Gift,
   UserPlus,
+  Webhook,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
@@ -97,6 +98,8 @@ const KIND_ICON: Record<AttentionKind, ComponentType<{ className?: string }>> = 
   expiring_paid: CalendarClock,
   api_token_expiring: KeyRound,
   bot_webhook: BotOff,
+  panel_webhooks_off: Webhook,
+  panel_webhook_secret: Webhook,
   plan_squads_missing: Network,
   unrated_anchor_amounts: Coins,
 };
@@ -331,6 +334,16 @@ function itemText(item: AttentionItem, t: TFunction, language: string): { title:
           ? t("dashboard.attention.botWebhook.error", { error: item.subject })
           : t("dashboard.attention.botWebhook.noWebhook"),
       };
+    case "panel_webhooks_off":
+      return {
+        title: t("dashboard.attention.panelWebhooksOff.title"),
+        sub: t("dashboard.attention.panelWebhooksOff.sub"),
+      };
+    case "panel_webhook_secret":
+      return {
+        title: t("dashboard.attention.panelWebhookSecret.title"),
+        sub: t("dashboard.attention.panelWebhookSecret.sub", { since }),
+      };
     case "plan_squads_missing":
       return {
         title: t("dashboard.attention.planSquadsMissing.title", { name: item.subject ?? "" }),
@@ -378,6 +391,8 @@ const KIND_KEY: Record<AttentionKind, string> = {
   expiring_paid: "expiringPaid",
   api_token_expiring: "apiTokenExpiring",
   bot_webhook: "botWebhook",
+  panel_webhooks_off: "panelWebhooksOff",
+  panel_webhook_secret: "panelWebhookSecret",
   plan_squads_missing: "planSquadsMissing",
   unrated_anchor_amounts: "unratedAnchorAmounts",
 };
