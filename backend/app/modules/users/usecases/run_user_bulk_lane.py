@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 from app.core.actor import Actor, SyntheticActor
 from app.core.bulk_jobs import (
     BULK_DONE,
+    BatchHandler,
     BulkOutcomeResult,
     ItemHandler,
     read_bulk_job,
@@ -17,6 +18,8 @@ from app.core.db.uow import UnitOfWork
 from app.core.exceptions import NotFoundError
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
+from app.modules.blacklist import BlacklistRepository
+from app.modules.users.block import blacklist_entries, block_user, unblock_user
 from app.modules.users.bulk import USER_BULK_SCOPE, delete_user_batch
 from app.modules.users.dispatch import UserBulkLaneDispatch
 from app.modules.users.dto import (
@@ -59,6 +62,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         delete_user_use_case: DeleteUserUseCase,
         block_user_use_case: BlockUserUseCase,
         unblock_user_use_case: UnblockUserUseCase,
+        blacklist_repository: BlacklistRepository,
         user_bulk_lane_dispatch: UserBulkLaneDispatch,
     ) -> None:
         self._redis = redis
@@ -72,6 +76,7 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
         self._delete_user_use_case = delete_user_use_case
         self._block_user_use_case = block_user_use_case
         self._unblock_user_use_case = unblock_user_use_case
+        self._blacklist_repository = blacklist_repository
         self._user_bulk_lane_dispatch = user_bulk_lane_dispatch
 
     async def _execute(self, actor: Actor, data: RunUserBulkLaneDto) -> None:
@@ -81,19 +86,18 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
             logger.info(f"Bulk job '{data.job_id}' is gone, skipping its lane {data.lane}")
             return
         action = UserBulkAction(job.action)
-        handle: ItemHandler = {
-            UserBulkAction.DELETE: self._delete_one,
-            UserBulkAction.BLOCK: self._block_one,
-            UserBulkAction.UNBLOCK: self._unblock_one,
-        }[action]
+        handlers: dict[UserBulkAction, tuple[ItemHandler, BatchHandler]] = {
+            UserBulkAction.DELETE: (self._delete_one, self._delete_batch),
+            UserBulkAction.BLOCK: (self._block_one, self._block_batch),
+            UserBulkAction.UNBLOCK: (self._unblock_one, self._unblock_batch),
+        }
+        handle, handle_batch = handlers[action]
         finished = await run_bulk_lane(
             self._redis,
             job_id=data.job_id,
             lane=data.lane,
             handle=handle,
-            handle_batch=self._delete_batch
-            if action is UserBulkAction.DELETE
-            else partial(self._in_one_transaction, handle),
+            handle_batch=handle_batch,
             requeue=partial(self._user_bulk_lane_dispatch.kiq, job_id=data.job_id, lane=data.lane),
         )
         if finished is None:
@@ -130,18 +134,46 @@ class RunUserBulkLaneUseCase(UseCase[RunUserBulkLaneDto, None]):
             uow=self._uow,
         )
 
-    async def _in_one_transaction(
-        self,
-        handle: ItemHandler,
-        actor: SyntheticActor,
-        ids: list[int],
-        params: dict[str, object],
+    async def _block_batch(
+        self, actor: SyntheticActor, ids: list[int], params: dict[str, object]
     ) -> dict[int, BulkOutcomeResult]:
-        # the single usecases' own blocks nest and commit nothing: one commit and
-        # one outbox kick per chunk; any record failing rolls the chunk back and
-        # the lane goes one by one
+        self._block_user_use_case.check_permissions(actor)
+        # any record failing rolls the chunk back and the lane goes one by one
         async with self._uow:
-            return {user_id: await handle(actor, user_id, params) for user_id in ids}
+            targets = [
+                await block_user(
+                    user_id,
+                    actor=actor,
+                    client_ip=_client_ip(params),
+                    user_repository=self._user_repository,
+                    session_revoker=self._session_revoker,
+                    passkey_revoker=self._passkey_revoker,
+                    event_publisher=self._event_publisher,
+                )
+                for user_id in ids
+            ]
+            # one write per chunk, last: every write rewrites the whole list and
+            # holds its row until the commit
+            await self._blacklist_repository.add_entries(blacklist_entries(targets))
+        return dict.fromkeys(ids, BULK_DONE)
+
+    async def _unblock_batch(
+        self, actor: SyntheticActor, ids: list[int], params: dict[str, object]
+    ) -> dict[int, BulkOutcomeResult]:
+        self._unblock_user_use_case.check_permissions(actor)
+        async with self._uow:
+            targets = [
+                await unblock_user(
+                    user_id,
+                    actor=actor,
+                    client_ip=_client_ip(params),
+                    user_repository=self._user_repository,
+                    event_publisher=self._event_publisher,
+                )
+                for user_id in ids
+            ]
+            await self._blacklist_repository.remove_entries(blacklist_entries(targets))
+        return dict.fromkeys(ids, BULK_DONE)
 
     async def _delete_one(
         self, actor: SyntheticActor, user_id: int, params: dict[str, object]

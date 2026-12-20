@@ -54,6 +54,7 @@ from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.events import RecordingEventPublisher
 from tests.fakes.remnawave import FakeUserStore, _user_payload, make_fake_remnawave_transport
 from tests.modules.subscriptions.factories import make_plan_snapshot
+from tests.statements import record_statements
 
 _BULK_DELETE: Final[str] = "POST /api/users/bulk/delete"
 _IP: Final[str] = "10.0.0.7"
@@ -97,6 +98,7 @@ class _Env:
             ),
             BlockUserUseCase(self.users, self.blacklist, self.uow, self.events, sessions, passkeys),
             UnblockUserUseCase(self.users, self.blacklist, self.uow, self.events),
+            self.blacklist,
             self.lanes,
         )
         start_args = (redis, self.users, self.blacklist, self.uow, self.events, self.lanes)
@@ -433,9 +435,79 @@ async def test_bulk_unblock_unblocks_and_clears_blacklist_entries(env: _Env) -> 
     assert "blocked-bulk@example.com" not in origins.emails
 
 
+@pytest.mark.parametrize("action", ["block", "unblock"])
+async def test_a_batch_writes_the_blacklist_once(env: _Env, action: str) -> None:
+    owner = await env.user("Owner", Role.OWNER)
+    blocking = action == "block"
+    customers = [
+        await env.user(
+            f"Customer{i}",
+            telegram_id=98_600 + i,
+            email=f"batch-{i}@example.com",
+            is_blocked=not blocking,
+        )
+        for i in range(5)
+    ]
+    ids = [c.telegram_id for c in customers]
+    emails = [c.email for c in customers]
+    # blocking: one customer is listed already; unblocking: unrelated entries in between
+    listed = customers[2:3] if blocking else customers
+    for kind, values in (
+        (BlacklistKind.TELEGRAM_ID, ["2", *(str(c.telegram_id) for c in listed), "1"]),
+        (BlacklistKind.EMAIL, ["z@example.com", *(str(c.email) for c in listed), "a@example.com"]),
+    ):
+        for value in values:
+            await env.blacklist.add_entry(kind, value)
+    await env.session.commit()
+
+    start = env.block if blocking else env.unblock
+    started = await start(owner, StartUserBulkJobDto(ids=[c.id for c in customers], client_ip=_IP))
+    with record_statements(env.session) as statements:
+        await env.drain()
+
+    assert (await env.job(started.job_id)).done == 5
+    assert len([s for s in statements if s.startswith("UPDATE blacklist ")]) == 1
+    env.session.expire_all()
+    blacklist = await env.blacklist.get_blacklist()
+    if blocking:
+        assert blacklist.telegram_ids == [2, ids[2], 1, ids[0], ids[1], ids[3], ids[4]]
+        assert blacklist.emails == [
+            "z@example.com",
+            emails[2],
+            "a@example.com",
+            *(emails[i] for i in (0, 1, 3, 4)),
+        ]
+    else:
+        assert blacklist.telegram_ids == [2, 1]
+        assert blacklist.emails == ["z@example.com", "a@example.com"]
+
+
+@pytest.mark.parametrize("action", ["block", "unblock"])
+async def test_a_batch_takes_the_permission_of_the_single_action(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    blocking = action == "block"
+    # past the check at the start, so only the worker's own one is left
+    start_class = StartUserBulkBlockUseCase if blocking else StartUserBulkUnblockUseCase
+    monkeypatch.setattr(start_class, "item_permission", start_class.required_permission)
+    target = await env.user("Target", telegram_id=98_701, is_blocked=not blocking)
+    start = env.block if blocking else env.unblock
+
+    started = await start(
+        _token(f"USERS_BULK_{action.upper()}"),
+        StartUserBulkJobDto(ids=[target.id], client_ip=_IP),
+    )
+    await env.drain()
+
+    job = await env.job(started.job_id)
+    assert (job.done, job.skipped) == (0, 1)
+    assert [f.code for f in job.failures] == [ErrorCode.PERMISSION_DENIED]
+    assert (await env.stored(target.id)).is_blocked is not blocking
+
+
 async def test_a_staff_id_in_a_block_batch_falls_back_and_skips_only_it(env: _Env) -> None:
-    customers = [await env.user(f"Customer{i}") for i in range(3)]
-    admin = await env.user("Admin", Role.ADMIN)
+    customers = [await env.user(f"Customer{i}", telegram_id=98_800 + i) for i in range(3)]
+    admin = await env.user("Admin", Role.ADMIN, telegram_id=98_899, email="staff@example.com")
     ids = [customers[0].id, customers[1].id, admin.id, customers[2].id]
 
     started = await env.block(_token("*"), StartUserBulkJobDto(ids=ids, client_ip=_IP))
@@ -448,6 +520,8 @@ async def test_a_staff_id_in_a_block_batch_falls_back_and_skips_only_it(env: _En
         assert (await env.stored(customer.id)).is_blocked
     stored_admin = await env.stored(admin.id)
     assert (stored_admin.is_blocked, stored_admin.role) == (False, Role.ADMIN)
+    blacklist = await env.blacklist.get_blacklist()
+    assert (blacklist.telegram_ids, blacklist.emails) == ([98_800, 98_801, 98_802], [])
     blocks = await env.events_of("UserBlockChangedEvent")
     assert sorted(e.payload["target"]["id"] for e in blocks) == sorted(c.id for c in customers)
 

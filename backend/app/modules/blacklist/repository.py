@@ -1,6 +1,21 @@
-from typing import Any, Optional, Union
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any, Optional
 
-from sqlalchemy import any_, func, not_, or_, select, union_all, update
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    SQLColumnExpression,
+    Text,
+    any_,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+    union_all,
+    update,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, undefer
@@ -26,6 +41,21 @@ from app.modules.blacklist.dto import (
     UpdateBlacklistSettingsDto,
 )
 from app.modules.blacklist.normalize import normalize_identity, removal_key
+
+
+def _without(
+    items: SQLColumnExpression[Any], excluded: SQLColumnExpression[Any]
+) -> ColumnElement[Any]:
+    item = func.unnest(items).table_valued("item", with_ordinality="position").render_derived()
+    # correlated by hand: a FROM blacklist of its own would read the statement's
+    # snapshot, not the row a parallel writer has just committed
+    excluded_items = select(func.unnest(excluded)).correlate(Blacklist)
+    return func.array(
+        select(item.c.item)
+        .where(item.c.item.not_in(excluded_items))
+        .order_by(item.c.position)
+        .scalar_subquery()
+    )
 
 
 class BlacklistRepository:
@@ -74,37 +104,59 @@ class BlacklistRepository:
         )
 
     async def add_entry(self, kind: BlacklistKind, value: str) -> bool:
-        normalized = normalize_identity(kind, value)
-        if normalized is None:
-            return False
-        await self._get_or_create_row()
-        column, item = self._entry_column(kind, normalized)
-        # one statement: parallel writers each see the other's committed entry
-        result = await self.session.execute(
-            update(Blacklist)
-            .where(Blacklist.id == SINGLETON_ID, not_(any_(column) == item))
-            .values({column: func.array_append(column, item)})
-        )
-        return bool(result.rowcount)  # type: ignore[attr-defined]
+        return await self.add_entries({kind: [value]})
 
     async def remove_entry(self, kind: BlacklistKind, value: str) -> bool:
-        normalized = removal_key(kind, value)
-        if normalized is None:
+        return await self.remove_entries({kind: [value]})
+
+    async def add_entries(self, values: Mapping[BlacklistKind, Iterable[str]]) -> bool:
+        entries = self._entry_arrays(values, normalize_identity)
+        if not entries:
             return False
-        column, item = self._entry_column(kind, normalized)
+        await self._get_or_create_row()
+        # one statement: parallel writers each see the other's committed entries
         result = await self.session.execute(
             update(Blacklist)
-            .where(Blacklist.id == SINGLETON_ID, any_(column) == item)
-            .values({column: func.array_remove(column, item)})
+            .where(
+                Blacklist.id == SINGLETON_ID,
+                or_(*(not_(items.contained_by(column)) for column, items in entries)),
+            )
+            .values({column: column.concat(_without(items, column)) for column, items in entries})
         )
         return bool(result.rowcount)  # type: ignore[attr-defined]
 
-    def _entry_column(
-        self, kind: BlacklistKind, normalized: str
-    ) -> tuple[InstrumentedAttribute[Any], Union[int, str]]:
-        if kind is BlacklistKind.TELEGRAM_ID:
-            return Blacklist.blocked_telegram_ids, int(normalized)
-        return Blacklist.blocked_emails, normalized
+    async def remove_entries(self, values: Mapping[BlacklistKind, Iterable[str]]) -> bool:
+        entries = self._entry_arrays(values, removal_key)
+        if not entries:
+            return False
+        result = await self.session.execute(
+            update(Blacklist)
+            .where(
+                Blacklist.id == SINGLETON_ID,
+                or_(*(items.overlap(column) for column, items in entries)),
+            )
+            .values({column: _without(column, items) for column, items in entries})
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    def _entry_arrays(
+        self,
+        values: Mapping[BlacklistKind, Iterable[str]],
+        normalize: Callable[[BlacklistKind, str], Optional[str]],
+    ) -> list[tuple[InstrumentedAttribute[Any], ColumnElement[Any]]]:
+        entries: list[tuple[InstrumentedAttribute[Any], ColumnElement[Any]]] = []
+        for kind, raw in values.items():
+            normalized = dict.fromkeys(
+                key for value in raw if (key := normalize(kind, value)) is not None
+            )
+            if not normalized:
+                continue
+            if kind is BlacklistKind.TELEGRAM_ID:
+                ids = [int(value) for value in normalized]
+                entries.append((Blacklist.blocked_telegram_ids, literal(ids, ARRAY(BigInteger))))
+            else:
+                entries.append((Blacklist.blocked_emails, literal(list(normalized), ARRAY(Text))))
+        return entries
 
     async def list_sources(self) -> list[BlacklistSourceDto]:
         rows = (

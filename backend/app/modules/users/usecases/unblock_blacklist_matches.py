@@ -32,12 +32,12 @@ class UnblockBlacklistMatchesUseCase(UseCase[UnblockBlacklistMatchesDto, int]):
             manual_ids, manual_emails = await self._user_blacklist.matching_identities(
                 *identities_of(origins, BlacklistMatchOrigin.MANUAL), roles=BLACKLIST_MATCH_ROLES
             )
-            for telegram_id in manual_ids:
-                await self._blacklist_repository.remove_entry(
-                    BlacklistKind.TELEGRAM_ID, str(telegram_id)
-                )
-            for email in manual_emails:
-                await self._blacklist_repository.remove_entry(BlacklistKind.EMAIL, email)
+            await self._blacklist_repository.remove_entries(
+                {
+                    BlacklistKind.TELEGRAM_ID: map(str, manual_ids),
+                    BlacklistKind.EMAIL: manual_emails,
+                }
+            )
             count = await self._user_blacklist.unblock_matching(
                 *identities_of(origins), roles=BLACKLIST_MATCH_ROLES
             )
