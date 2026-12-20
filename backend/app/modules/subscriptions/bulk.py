@@ -71,7 +71,7 @@ def _skipped(code: ErrorCode) -> BulkOutcomeResult:
 
 def _needs_own_push(subscription: SubscriptionDto) -> bool:
     """The panel doesn't hold the row's expiry, so days can't be added to it, or the
-    expiry rule switched the panel user off and more days switch it back on."""
+    expiry rule switched the panel user off, or is about to, and more days switch it on."""
     return (
         subscription.grace_until is not None
         # the panel refuses a past expiry, so after grace it keeps the grace end
@@ -80,7 +80,7 @@ def _needs_own_push(subscription: SubscriptionDto) -> bool:
             and subscription.grace_ended_at > subscription.expire_at
         )
         or subscription.panel_restore_due_at is not None
-        or subscription.disabled_by_expiry
+        or subscription.expiry_disabled_at is not None
     )
 
 
@@ -165,8 +165,8 @@ async def extend_subscription_batch(
                 extended.append(subscription)
 
         if extended:
-            # under the row locks: a purchase or renewal racing this batch waits, so
-            # the panel and the rows move by the same days
+            # days, not dates: a renewal that wrote its expiry to the panel and waits for
+            # the row keeps its paid term there
             counted_from.update({row.id: row.expire_at for row in extended})
             try:
                 await remnawave_sdk.users_bulk_actions.bulk_extend_expiration_date(

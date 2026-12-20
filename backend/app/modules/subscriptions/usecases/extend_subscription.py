@@ -9,7 +9,12 @@ from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import AppError, RemnawavePanelUnavailableError, ValidationError
+from app.core.exceptions import (
+    AppError,
+    ConflictError,
+    RemnawavePanelUnavailableError,
+    ValidationError,
+)
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
@@ -55,12 +60,16 @@ def _counted_from(locked: SubscriptionDto, data: ExtendSubscriptionDto) -> datet
         # the panel took the days and a sync brought them into the row
         truncate_to_ms(extended),
     ):
-        # not a skip: whether the days are in the new expiry is unknown
-        raise AppError(
-            "The expiry changed while the panel gave no answer",
-            code=ErrorCode.REMNAWAVE_UNAVAILABLE,
-        )
+        raise _outcome_unknown()
     return data.counted_from
+
+
+def _outcome_unknown() -> AppError:
+    # not a skip: whether the days are in the new expiry is unknown
+    return AppError(
+        "The expiry changed while the panel gave no answer",
+        code=ErrorCode.REMNAWAVE_UNAVAILABLE,
+    )
 
 
 class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto]):
@@ -115,6 +124,7 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                         "The extended expiry is still in the past",
                         code=ErrorCode.SUBSCRIPTION_EXPIRE_AT_IN_PAST,
                     )
+                await self._check_no_renewal_in_flight(locked, data)
                 if locked.grace_until is not None:
                     grace = await self._settings_repository.get_grace_settings()
 
@@ -130,15 +140,16 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                     subscription.id, None
                 )
 
-                # under the row lock: a purchase or renewal racing this one waits, so
-                # the absolute expiry pushed here is the row's; absolute, so a retry
-                # after a rolled-back bulk extend lands on the same date
+                # absolute, so a retry after a rolled-back bulk extend lands on the same
+                # date
                 request = (
                     restore(subscription, left_grace=grace)
                     if grace is not None
                     else panel_update(id=subscription.remnawave_user_id, expire_at=expire_at)
                 )
-                if locked.disabled_by_expiry or (
+                # the rule's mark, not the status: it is set before the rule's panel call,
+                # while the row is still EXPIRED
+                if locked.expiry_disabled_at is not None or (
                     # the panel user may still be off: the push that turns it on failed
                     locked.panel_restore_due_at is not None
                     and locked.status is SubscriptionStatus.ACTIVE
@@ -166,7 +177,7 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                 await revert_panel_to_owner(
                     self._remnawave_sdk, self._subscription_repository, self._uow, locked, grace
                 )
-                if locked.disabled_by_expiry:
+                if locked.expiry_disabled_at is not None:
                     await restore_expiry_switch_off(
                         self._remnawave_sdk,
                         self._subscription_repository,
@@ -178,3 +189,28 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
 
         logger.info(f"{actor.log} Extended subscription '{subscription.id}' by {data.days} days")
         return subscription
+
+    async def _check_no_renewal_in_flight(
+        self, locked: SubscriptionDto, data: ExtendSubscriptionDto
+    ) -> None:
+        """A renewal writes its expiry to the panel before it locks the row: a panel ahead
+        of the locked row is a paid term an absolute date would overwrite. Known gap: a
+        renewal that writes between this read and the push."""
+        if locked.panel_restore_due_at is not None:
+            # the panel waits for the row's own configuration
+            return
+        panel_user = await self._remnawave_sdk.users.get_user_by_id(locked.remnawave_user_id)
+        panel_expire_at = truncate_to_ms(panel_user.expire_at)
+        ahead_by_design = [locked.grace_until, locked.grace_ended_at]
+        if data.counted_from is not None:
+            ahead_by_design.append(data.counted_from + timedelta(days=data.days))
+        if panel_expire_at <= truncate_to_ms(locked.expire_at) or panel_expire_at in (
+            truncate_to_ms(value) for value in ahead_by_design if value is not None
+        ):
+            return
+        if data.counted_from is not None:
+            raise _outcome_unknown()
+        raise ConflictError(
+            "The panel holds a later expiry than the subscription",
+            code=ErrorCode.PURCHASE_IN_PROGRESS,
+        )

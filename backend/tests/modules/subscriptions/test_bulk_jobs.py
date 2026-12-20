@@ -9,6 +9,7 @@ from loguru import logger
 from redis.asyncio import Redis
 from remnapy import RemnawaveSDK
 from remnapy.enums import TrafficLimitStrategy
+from remnapy.models import UpdateUserRequestDto
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +44,7 @@ from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.subscriptions.unlimited import expiry_after
 from app.modules.subscriptions.usecases import (
     DeleteSubscriptionUseCase,
+    DisableExpiredSubscriptionUseCase,
     ExtendSubscriptionUseCase,
     RunSubscriptionBulkLaneUseCase,
     StartSubscriptionBulkDeleteUseCase,
@@ -590,6 +592,154 @@ async def test_a_failed_switch_on_leaves_the_subscription_to_the_expiry_rule(
     assert stored.disabled_by_expiry
     assert stored.expire_at == target.expire_at
     assert env.store[97_171]["status"] == "DISABLED"
+
+
+async def _claimed(env: _Env, panel_id: int) -> SubscriptionDto:
+    """The expiry rule has marked the row and its panel call is on the way."""
+    subscription = await env.subscription(
+        panel_id, datetime_now() - timedelta(days=4), SubscriptionStatus.EXPIRED
+    )
+    await env.subscriptions.set_expiry_disabled_at(subscription.id, datetime_now())
+    await env.subscriptions.set_expiry_disable_handled_at(subscription.id, datetime_now())
+    await env.session.commit()
+    env.store[panel_id]["status"] = "DISABLED"
+    return subscription
+
+
+async def test_bulk_extend_switches_on_what_the_expiry_rule_is_switching_off(env: _Env) -> None:
+    owner = await env.actor(Role.OWNER)
+    target = await _claimed(env, 97_163)
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=10)
+    )
+    await env.drain()
+
+    assert (await env.job(started.job_id)).done == 1
+    stored = await env.subscriptions.get_by_id(target.id)
+    assert stored.status is SubscriptionStatus.ACTIVE
+    assert stored.expiry_disabled_at is None
+    assert env.store[97_163]["status"] == "ACTIVE"
+    assert env.panel_expire_at(97_163) == stored.expire_at == target.expire_at + timedelta(days=10)
+
+
+@pytest.mark.parametrize("off_lands_first", [True, False])
+async def test_the_expiry_rule_finishing_after_a_bulk_extend_leaves_it_on(
+    env: _Env, monkeypatch: pytest.MonkeyPatch, off_lands_first: bool
+) -> None:
+    owner = await env.actor(Role.OWNER)
+    settings = SettingsRepository(env.session)
+    await settings.update_grace_settings(
+        UpdateGraceSettingsDto(
+            expiry_disable_enabled=True,
+            expiry_disable_after_days=3,
+            fields_set=frozenset({"expiry_disable_enabled", "expiry_disable_after_days"}),
+        )
+    )
+    target = await env.subscription(
+        97_164, datetime_now() - timedelta(days=4), SubscriptionStatus.EXPIRED
+    )
+    real_disable = env.sdk.users.disable_user
+    jobs: list[Optional[str]] = []
+
+    async def extended_meanwhile(panel_id: int) -> Any:
+        answer = await real_disable(panel_id) if off_lands_first else None
+        started = await env.extend(
+            owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=10)
+        )
+        jobs.append(started.job_id)
+        await env.drain()
+        return answer or await real_disable(panel_id)
+
+    monkeypatch.setattr(env.sdk.users, "disable_user", extended_meanwhile)
+
+    await DisableExpiredSubscriptionUseCase(
+        env.subscriptions, settings, env.lifecycle, env.sdk, env.uow, env.events
+    ).system(target.id)
+
+    assert (await env.job(jobs[0])).done == 1
+    stored = await env.subscriptions.get_by_id(target.id)
+    assert stored.status is SubscriptionStatus.ACTIVE
+    assert stored.expire_at == target.expire_at + timedelta(days=10)
+    # an enable the panel refuses is left to the restore cron
+    assert env.store[97_164]["status"] == "ACTIVE"
+
+
+async def test_a_failed_extend_of_a_row_being_switched_off_leaves_it_off(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await env.actor(Role.OWNER)
+    target = await _claimed(env, 97_172)
+    # after the panel took the push
+    monkeypatch.setattr(env.lifecycle, "sync_status", _failing_once(env.lifecycle.sync_status))
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=10)
+    )
+    await env.drain()
+
+    assert (await env.job(started.job_id)).failed == 1
+    stored = await env.subscriptions.get_by_id(target.id)
+    assert stored.disabled_by_expiry
+    assert stored.expire_at == target.expire_at
+    assert env.store[97_172]["status"] == "DISABLED"
+
+
+async def _renewed_on_the_panel(env: _Env, target: SubscriptionDto) -> datetime:
+    """A paid renewal writes its expiry to the panel before it locks the row."""
+    paid_to = truncate_to_ms(_future(40))
+    await env.sdk.users.update_user(
+        UpdateUserRequestDto(id=target.remnawave_user_id, expire_at=paid_to)
+    )
+    return paid_to
+
+
+@pytest.mark.parametrize("kind", ["switched_off", "in_grace", "after_grace"])
+async def test_bulk_extend_leaves_a_renewal_in_flight_alone(env: _Env, kind: str) -> None:
+    owner = await env.actor(Role.OWNER)
+    target = await _switched_off(env, 97_201, by_rule=kind == "switched_off")
+    if kind != "switched_off":
+        await env.subscriptions.set_grace_until(target.id, _future(1))
+    if kind == "after_grace":
+        await env.subscriptions.end_grace(target.id)
+    await env.session.commit()
+    paid_to = await _renewed_on_the_panel(env, target)
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=5)
+    )
+    await env.drain()
+
+    job = await env.job(started.job_id)
+    assert (job.status, job.skipped) == (BulkJobStatus.DONE, 1)
+    assert [(f.id, f.code) for f in job.failures] == [
+        (target.id, ErrorCode.PURCHASE_IN_PROGRESS.value)
+    ]
+    assert env.panel_expire_at(97_201) == paid_to
+    stored = await env.subscriptions.get_by_id(target.id)
+    assert stored.expire_at == target.expire_at
+    assert stored.status is target.status
+
+
+async def test_days_added_to_a_renewal_in_flight_by_a_failed_batch_are_not_called_skipped(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await env.actor(Role.OWNER)
+    target = await env.subscription(97_202, _future())
+    paid_to = await _renewed_on_the_panel(env, target)
+    # the panel took the batch, the database write failed
+    monkeypatch.setattr(env.subscriptions, "update", _failing_once(env.subscriptions.update))
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=5)
+    )
+    await env.drain()
+
+    job = await env.job(started.job_id)
+    assert (job.done, job.skipped, job.failed) == (0, 0, 1)
+    assert [f.code for f in job.failures] == [ErrorCode.REMNAWAVE_UNAVAILABLE.value]
+    # relative days: on top of the paid term, not over it
+    assert env.panel_expire_at(97_202) == paid_to + timedelta(days=5)
 
 
 async def test_days_the_panel_took_without_an_answer_are_not_added_again(
