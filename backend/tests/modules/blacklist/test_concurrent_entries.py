@@ -3,9 +3,12 @@ from collections.abc import AsyncIterator
 from typing import Final
 
 import pytest
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from app.core.config import AppConfig
+from app.core.db.models.blacklist import Blacklist
+from app.core.db.singleton import SINGLETON_ID
 from app.modules.blacklist import BlacklistKind
 from app.modules.blacklist.repository import BlacklistRepository
 
@@ -19,6 +22,7 @@ async def engine_pair(config: AppConfig) -> AsyncIterator[tuple[AsyncEngine, Asy
     first = create_async_engine(config.database.dsn)
     second = create_async_engine(config.database.dsn)
     async with AsyncSession(first) as session:
+        existed = await session.get(Blacklist, SINGLETON_ID) is not None
         # an existing row: both writers read it before either one commits
         await BlacklistRepository(session)._get_or_create_row()
         await session.commit()
@@ -29,9 +33,17 @@ async def engine_pair(config: AppConfig) -> AsyncIterator[tuple[AsyncEngine, Asy
             repository = BlacklistRepository(session)
             for value in (_FIRST, _SECOND):
                 await repository.remove_entry(BlacklistKind.TELEGRAM_ID, str(value))
+            if not existed:
+                await session.execute(delete(Blacklist).where(Blacklist.id == SINGLETON_ID))
             await session.commit()
         await first.dispose()
         await second.dispose()
+
+
+async def _wait_until_blocked(engine: AsyncEngine, pid: int, by: int) -> None:
+    async with engine.connect() as observer, asyncio.timeout(10):
+        while by not in (await observer.scalar(select(func.pg_blocking_pids(pid))) or []):
+            await asyncio.sleep(0.01)
 
 
 async def _race(engines: tuple[AsyncEngine, AsyncEngine], *, add: bool) -> list[int]:
@@ -41,10 +53,13 @@ async def _race(engines: tuple[AsyncEngine, AsyncEngine], *, add: bool) -> list[
         write_first = first_repository.add_entry if add else first_repository.remove_entry
         write_second = second_repository.add_entry if add else second_repository.remove_entry
 
+        first_pid = await first.scalar(select(func.pg_backend_pid()))
+        second_pid = await second.scalar(select(func.pg_backend_pid()))
+        assert first_pid is not None and second_pid is not None
         assert await write_first(BlacklistKind.TELEGRAM_ID, str(_FIRST))
         # the second writer reads the row while the first still holds it uncommitted
         pending = asyncio.create_task(write_second(BlacklistKind.TELEGRAM_ID, str(_SECOND)))
-        await asyncio.sleep(0.3)
+        await _wait_until_blocked(engines[0], second_pid, by=first_pid)
         await first.commit()
         assert await pending
         await second.commit()
