@@ -46,7 +46,7 @@ interface HeaderProps {
 }
 
 export function Header({ onLogout }: HeaderProps) {
-  const [mobile, setMobile] = useState(() => window.matchMedia("(width < 768px)").matches);
+  const [mobile, setMobile] = useState(() => window.matchMedia("not all and (min-width: 768px)").matches);
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   // iOS snapshots the page for the back swipe when the route changes: navigate once the closed menu is painted
@@ -57,7 +57,7 @@ export function Header({ onLogout }: HeaderProps) {
     if (to) requestAnimationFrame(() => requestAnimationFrame(() => navigate(to)));
   };
   useEffect(() => {
-    const query = window.matchMedia("(width < 768px)");
+    const query = window.matchMedia("not all and (min-width: 768px)");
     const update = () => { setMobile(query.matches); setMenuOpen(false); };
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
