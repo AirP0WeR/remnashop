@@ -19588,6 +19588,7 @@
         "type": "string"
       },
       "SubscriptionBulkExtendRequest": {
+        "additionalProperties": false,
         "properties": {
           "days": {
             "maximum": 9999.0,
@@ -19636,6 +19637,7 @@
         "type": "object"
       },
       "SubscriptionBulkFilterRequest": {
+        "additionalProperties": false,
         "properties": {
           "search": {
             "anyOf": [
@@ -19776,6 +19778,7 @@
         "type": "object"
       },
       "SubscriptionBulkRequest": {
+        "additionalProperties": false,
         "properties": {
           "dry_run": {
             "default": false,
@@ -24391,6 +24394,7 @@
         "type": "string"
       },
       "UserBulkFilterRequest": {
+        "additionalProperties": false,
         "properties": {
           "blocked_by": {
             "anyOf": [
@@ -24586,6 +24590,7 @@
         "type": "object"
       },
       "UserBulkRequest": {
+        "additionalProperties": false,
         "properties": {
           "dry_run": {
             "default": false,

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 from remnapy.enums import TrafficLimitStrategy
 
 from app.core.bulk_jobs import BulkJobStatus
@@ -427,12 +427,17 @@ class UserPanelCandidatesResponse(ResponseModel):
 
 
 class SubscriptionBulkFilterRequest(BaseModel):
+    # a misspelled field must not turn into an empty filter or a run without dry_run
+    model_config = ConfigDict(extra="forbid")
+
     status: Optional[SubscriptionStatus] = None
     search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
     user_id: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
 
 
 class SubscriptionBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     ids: Optional[list[Annotated[int, Field(ge=1, le=INT32_MAX)]]] = Field(
         default=None, min_length=1, max_length=500
     )

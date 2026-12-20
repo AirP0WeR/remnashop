@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.bulk_jobs import BulkJobStatus
 from app.core.constants import INT32_MAX, LOGIN_PATTERN, MAX_MARKUP_PERCENT, SEARCH_MAX_LENGTH
@@ -206,6 +206,9 @@ class AdminListResponse(ResponseModel):
 
 
 class UserBulkFilterRequest(BaseModel):
+    # a misspelled field must not turn into an empty filter or a run without dry_run
+    model_config = ConfigDict(extra="forbid")
+
     search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
     is_blocked: Optional[bool] = None
     created_from: Optional[datetime] = None
@@ -217,6 +220,8 @@ class UserBulkFilterRequest(BaseModel):
 
 
 class UserBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     ids: Optional[list[Annotated[int, Field(ge=1, le=INT32_MAX)]]] = Field(
         default=None, min_length=1, max_length=500
     )

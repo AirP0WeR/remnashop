@@ -144,3 +144,27 @@ async def test_out_of_range_ids_are_422(
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("action", "payload"),
+    [
+        ("extend", {"ids": [1], "days": 1, "dryrun": True}),
+        ("extend", {"filter": {"userid": 1}, "days": 1}),
+        ("delete", {"filter": {"status": "ACTIVE", "user": 1}}),
+    ],
+)
+async def test_unknown_fields_are_422(
+    client: httpx.AsyncClient,
+    session: AsyncSession,
+    uow: UnitOfWork,
+    action: str,
+    payload: dict[str, object],
+) -> None:
+    headers = await _token(session, uow, ["*"])
+
+    response = await client.post(
+        f"{API_V1}/subscriptions/bulk/{action}", headers=headers, json=payload
+    )
+
+    assert response.status_code == 422
