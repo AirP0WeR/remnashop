@@ -545,7 +545,7 @@ async def test_a_revoked_initiator_stops_the_job_at_the_next_chunk(
     job = await env.job(started.job_id)
     assert (job.status, job.done, job.failed) == (BulkJobStatus.FAILED, 1, 0)
     assert [(await env.stored(t.id)).is_blocked for t in targets] == [True, False, False]
-    assert await env.redis.get(bulk_jobs._SLOT_KEY) is None
+    assert await bulk_jobs._take_slot(env.redis, "next")
     phases = await env.events_of("UserBulkJobEvent")
     assert [(e.payload["phase"], e.payload["status"]) for e in phases] == [
         ("started", "QUEUED"),

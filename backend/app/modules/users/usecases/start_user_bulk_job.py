@@ -11,8 +11,9 @@ from app.core.bulk_jobs import (
     BulkJobDto,
     create_bulk_job,
     dry_run_job,
+    fail_bulk_job,
     queue_bulk_lanes,
-    release_bulk_slot,
+    read_bulk_job,
 )
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
@@ -137,8 +138,11 @@ class _StartUserBulkJob(UseCase[StartUserBulkJobDto, BulkJobDto]):
         except Exception:
             # no lane handles a job that isn't recorded or failed to queue
             with suppress(RedisError):
-                await release_bulk_slot(self._redis, job_id)
+                await fail_bulk_job(self._redis, USER_BULK_SCOPE, job_id)
             raise
+        # lanes may have worked already and the job failed since: the answer names it anyway
+        with suppress(RedisError):
+            job = await read_bulk_job(self._redis, USER_BULK_SCOPE, job_id)
 
         logger.info(
             f"{actor.log} Started bulk {self.action.value} of {job.total} users as job '{job_id}'"

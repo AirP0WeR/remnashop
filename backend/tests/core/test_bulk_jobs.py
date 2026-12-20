@@ -1,6 +1,6 @@
 import asyncio
 from collections import Counter
-from typing import Final, Optional
+from typing import Any, Final, Optional
 
 import pytest
 from redis.asyncio import Redis
@@ -688,3 +688,119 @@ async def test_an_authority_check_without_an_answer_is_retried_not_refused(redis
     assert (await read_bulk_job(redis, _SCOPE, job_id)).status is BulkJobStatus.QUEUED
     finished = await _drain(redis, job_id, done)
     assert [(job.status, job.done) for job in finished] == [(BulkJobStatus.DONE, 1)]
+
+
+@pytest.mark.parametrize("failure", ["panel", "authority", "requeue"])
+async def test_no_job_starts_while_a_lane_of_the_failed_one_works(
+    redis: Redis, failure: str
+) -> None:
+    job_id = await _create(redis, list(range(1000)))  # 100 ids a lane, two chunks
+    working, go_on = asyncio.Event(), asyncio.Event()
+
+    async def slow(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        working.set()
+        await go_on.wait()
+        return _DONE
+
+    async def item(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        if failure == "panel":
+            raise RemnawavePanelUnavailableError("down")
+        return _DONE
+
+    async def authority(actor: SyntheticActor, permissions: list[Permission]) -> bool:
+        return failure != "authority"
+
+    async def broker_down() -> None:
+        raise ConnectionError("broker down")
+
+    busy = asyncio.create_task(_run(redis, job_id, 0, slow))
+    await working.wait()
+    failed = await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=1,
+        holds_authority=authority,
+        handle=item,
+        requeue=broker_down,
+    )
+
+    assert failed is not None
+    assert failed.status is BulkJobStatus.FAILED
+    with pytest.raises(ConflictError) as error:
+        await _create(redis, [1])
+    assert error.value.code == ErrorCode.BULK_JOB_RUNNING
+
+    go_on.set()
+    await busy
+    await _create(redis, [1])  # slot is free
+
+
+async def test_a_dead_worker_holds_a_failed_jobs_slot_only_for_its_lease(
+    redis: Redis,
+) -> None:
+    job_id = await _create(redis, [1])
+    await redis.set(f"{bulk_jobs._lane_key(job_id, 3)}:lease", "dead", px=200)
+    await bulk_jobs.fail_bulk_job(redis, _SCOPE, job_id)
+
+    with pytest.raises(ConflictError):
+        await _create(redis, [1])
+    await asyncio.sleep(0.3)
+    await _create(redis, [1])
+
+
+async def test_a_long_chunk_keeps_the_slot(redis: Redis, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bulk_jobs, "_LANE_LEASE_RENEW_S", 0.05)
+    job_id = await _create(redis, [1])
+
+    async def outlasting(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        await redis.pexpire(bulk_jobs._SLOT_KEY, 200)
+        await asyncio.sleep(0.4)
+        return _DONE
+
+    await _run(redis, job_id, 0, outlasting)
+
+    assert await redis.get(bulk_jobs._SLOT_KEY) == job_id
+
+
+async def test_a_chunk_whose_record_lost_its_answer_is_counted_once_and_goes_on(
+    redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = await _create(redis, list(range(1000)))
+    real_eval = redis.eval
+    lost: list[bool] = []
+    requeued: list[bool] = []
+
+    async def answer_lost_once(script: str, *args: Any) -> Any:
+        answer = await real_eval(script, *args)  # type: ignore[misc]
+        if script == bulk_jobs._RECORD_CHUNK and not lost:
+            lost.append(True)
+            raise RedisConnectionError("answer lost")
+        return answer
+
+    async def done(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        return _DONE
+
+    async def requeue() -> None:
+        requeued.append(True)
+
+    monkeypatch.setattr(redis, "eval", answer_lost_once)
+    await run_bulk_lane(
+        redis,
+        job_id=job_id,
+        lane=0,
+        holds_authority=_authorized,
+        handle=done,
+        requeue=requeue,
+    )
+
+    assert lost
+    assert (await read_bulk_job(redis, _SCOPE, job_id)).done == 50
+    assert requeued == [True]

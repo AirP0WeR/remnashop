@@ -819,29 +819,57 @@ class _FailingDispatch(RecordingDispatch):
         await super().kiq(**kwargs)
 
 
-@pytest.mark.parametrize("queued", [0, 1])
-async def test_a_failed_lane_kick_fails_the_job_and_reports_it_once(
-    env: _Env, monkeypatch: pytest.MonkeyPatch, queued: int
+async def test_a_start_that_queued_no_lane_is_an_error_and_frees_the_slot(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _lanes(monkeypatch, 2)
     monkeypatch.setattr(bulk_jobs, "_QUEUE_RETRY_DELAY_S", 0.0)
     owner = await env.actor(Role.OWNER)
     target = await env.subscription(97_131, _future())
-    env.lanes = _FailingDispatch(queued)
-    start = StartSubscriptionBulkDeleteUseCase(
-        env.redis, env.subscriptions, env.uow, env.events, env.lanes
+    data = StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=5)
+    start = StartSubscriptionBulkExtendUseCase(
+        env.redis, env.subscriptions, env.uow, env.events, _FailingDispatch(0)
     )
 
     with pytest.raises(ConnectionError):
-        await start(owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id]))
+        await start(owner, data)
 
-    assert await env.redis.get(bulk_jobs._SLOT_KEY) is None
-    assert len(env.lanes.messages) == queued
-    # a lane that got queued stops by the job's status
+    assert await _bulk_phases(env) == [("started", "QUEUED"), ("finished", "FAILED")]
+    assert (await env.extend(owner, data)).status is BulkJobStatus.QUEUED
+
+
+async def test_a_start_that_failed_after_a_lane_worked_answers_with_the_failed_job(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _lanes(monkeypatch, 3)
+    monkeypatch.setattr(bulk_jobs, "_QUEUE_RETRY_DELAY_S", 0.0)
+    owner = await env.actor(Role.OWNER)
+    targets = [await env.subscription(97_132 + i, _future()) for i in range(3)]
+
+    class _WorkedAtOnce(_FailingDispatch):
+        async def kiq(self, **kwargs: Any) -> None:
+            await super().kiq(**kwargs)
+            if kwargs["lane"] == 0:
+                await env.lane.system(RunSubscriptionBulkLaneDto(**kwargs))
+
+    env.lanes = _WorkedAtOnce(2)
+    start = StartSubscriptionBulkExtendUseCase(
+        env.redis, env.subscriptions, env.uow, env.events, env.lanes
+    )
+
+    job = await start(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[t.id for t in targets], days=5)
+    )
+    # the lane that got queued stops by the job's status
     await env.drain()
-    assert 97_131 in env.store
+
+    assert (job.status, job.total, job.done) == (BulkJobStatus.FAILED, 3, 1)
+    assert await env.job(job.job_id) == job
+    for target, days in zip(targets, (5, 0, 0), strict=True):
+        stored = await env.subscriptions.get_by_id(target.id)
+        assert stored.expire_at == target.expire_at + timedelta(days=days)
+    assert await _bulk_phases(env) == [("started", "QUEUED"), ("finished", "FAILED")]
+
+
+async def _bulk_phases(env: _Env) -> list[tuple[str, str]]:
     phases = await env.events_of("SubscriptionBulkJobEvent")
-    assert [(e.payload["phase"], e.payload["status"]) for e in phases] == [
-        ("started", "QUEUED"),
-        ("finished", "FAILED"),
-    ]
+    return [(e.payload["phase"], e.payload["status"]) for e in phases]
