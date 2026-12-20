@@ -72,6 +72,7 @@ class ProcessOutboxEntryUseCase(UseCase[int, None]):
                         payload=row.payload,
                         outbox_id=row.id,
                         target_id=_target_id(row.payload),
+                        bulk_job_id=row.bulk_job_id,
                     )
                 )
                 deleted_user_id = (

@@ -1,17 +1,14 @@
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
-from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.modules.blacklist import BlacklistKind, BlacklistRepository
+from app.modules.blacklist import BlacklistRepository
+from app.modules.users.block import blacklist_entries, block_user
 from app.modules.users.dto import BlockUserDto, UserListItemDto
-from app.modules.users.events import AdminChangedEvent, UserBlockChangedEvent
 from app.modules.users.listing import detail_roles
 from app.modules.users.ports import PasskeyRevoker, SessionRevoker
 from app.modules.users.repository import UserRepository
-from app.modules.users.visibility import assert_manageable, get_visible_target
 
 
 class BlockUserUseCase(UseCase[BlockUserDto, UserListItemDto]):
@@ -35,35 +32,14 @@ class BlockUserUseCase(UseCase[BlockUserDto, UserListItemDto]):
 
     async def _execute(self, actor: Actor, data: BlockUserDto) -> UserListItemDto:
         async with self._uow:
-            # staff are visible only with ADMINS_MANAGE, the same gate as a demotion
-            target = await get_visible_target(
-                self._user_repository, actor, data.user_id, for_update=True
+            target = await block_user(
+                data.user_id,
+                actor=actor,
+                client_ip=data.client_ip,
+                user_repository=self._user_repository,
+                session_revoker=self._session_revoker,
+                passkey_revoker=self._passkey_revoker,
+                event_publisher=self._event_publisher,
             )
-            assert_manageable(actor, target)
-
-            if target.is_admin:
-                # same teardown as DemoteAdminUseCase: otherwise unblocking would
-                # hand back a working admin login, passkeys and live sessions
-                await self._user_repository.demote_from_admin(data.user_id)
-                await self._passkey_revoker.delete_all_by_user(data.user_id)
-                await self._session_revoker.revoke_all_by_user(data.user_id)
-                await self._event_publisher.publish(
-                    AdminChangedEvent(
-                        actor=actor, action="demote", target=target, ip_address=data.client_ip
-                    )
-                )
-            updated = await self._user_repository.set_blocked(data.user_id, True)
-            if updated is None:
-                raise NotFoundError(f"User {data.user_id} not found", code=ErrorCode.USER_NOT_FOUND)
-            if target.telegram_id is not None:
-                await self._blacklist_repository.add_entry(
-                    BlacklistKind.TELEGRAM_ID, str(target.telegram_id)
-                )
-            if target.email is not None:
-                await self._blacklist_repository.add_entry(BlacklistKind.EMAIL, target.email)
-            await self._event_publisher.publish(
-                UserBlockChangedEvent(
-                    actor=actor, action="block", target=updated, ip_address=data.client_ip
-                )
-            )
-            return await self._user_repository.get_list_item(updated.id, detail_roles(actor))
+            await self._blacklist_repository.add_entries(blacklist_entries([target]))
+            return await self._user_repository.get_list_item(target.id, detail_roles(actor))

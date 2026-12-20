@@ -1,11 +1,16 @@
 from contextlib import suppress
+from typing import Final
 
 from loguru import logger
 from remnapy import RemnawaveSDK
 from remnapy.exceptions import NotFoundError as RemnawaveNotFoundError
+from remnapy.models import BulkDeleteUsersRequestDto
 
 from app.modules.subscriptions.dto import SubscriptionDto
 from app.modules.subscriptions.repository import SubscriptionRepository
+
+# the panel's cap on one bulk request
+_PANEL_BULK_MAX: Final[int] = 500
 
 
 class PanelSubscriptionRevoker:
@@ -32,3 +37,24 @@ class PanelSubscriptionRevoker:
     async def revoke_all_by_user(self, user_id: int) -> None:
         for subscription in await self._subscription_repository.get_live_by_user(user_id):
             await self.revoke(subscription)
+
+    async def revoke_many(self, subscriptions: list[SubscriptionDto]) -> None:
+        # panel first, as in revoke; the panel skips users it no longer has
+        for start in range(0, len(subscriptions), _PANEL_BULK_MAX):
+            chunk = subscriptions[start : start + _PANEL_BULK_MAX]
+            await self._remnawave_sdk.users_bulk_actions.bulk_delete_users(
+                BulkDeleteUsersRequestDto(
+                    user_ids=[subscription.remnawave_user_id for subscription in chunk]
+                )
+            )
+        for subscription in subscriptions:
+            await self._subscription_repository.mark_deleted(subscription.id)
+        logger.info(f"Revoked {len(subscriptions)} panel users in bulk")
+
+    async def revoke_all_by_users(self, user_ids: list[int]) -> None:
+        subscriptions = [
+            subscription
+            for user_id in user_ids
+            for subscription in await self._subscription_repository.get_live_by_user(user_id)
+        ]
+        await self.revoke_many(subscriptions)

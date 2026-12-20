@@ -40,6 +40,11 @@ _COMPANIONS = frozenset(
         "PreviewBroadcastAudienceUseCase",
         "PreviewBroadcastEmailUseCase",
         "PreviewPricingChangeUseCase",
+        # a narrower form of the expiry edit
+        "ExtendSubscriptionUseCase",
+        # a bulk job's progress, readable with the list it was selected from
+        "GetSubscriptionBulkJobUseCase",
+        "GetUserBulkJobUseCase",
     }
 )
 

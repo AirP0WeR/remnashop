@@ -485,3 +485,49 @@ class SetUserTrialAvailabilityDto:
 class UnblockUserDto:
     user_id: int
     client_ip: str
+
+
+class UserBulkAction(StrEnum):
+    DELETE = "delete"
+    BLOCK = "block"
+    UNBLOCK = "unblock"
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserBulkFilterDto:
+    search: Optional[str] = None
+    is_blocked: Optional[bool] = None
+    created_from: Optional[datetime] = None
+    created_to: Optional[datetime] = None
+    has_discount: Optional[bool] = None
+    has_subscription: Optional[bool] = None
+    is_trial_available: Optional[bool] = None
+    blocked_by: Optional[BlacklistMatchOrigin] = None
+
+    def is_empty(self) -> bool:
+        return not self.search and all(
+            value is None
+            for value in (
+                self.is_blocked,
+                self.created_from,
+                self.created_to,
+                self.has_discount,
+                self.has_subscription,
+                self.is_trial_available,
+                self.blocked_by,
+            )
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartUserBulkJobDto:
+    ids: Optional[list[int]] = None
+    filter: Optional[UserBulkFilterDto] = None
+    dry_run: bool = False
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunUserBulkLaneDto:
+    job_id: str
+    lane: int

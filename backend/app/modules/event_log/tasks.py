@@ -47,6 +47,15 @@ async def process_outbox_entry_task(
     await use_case.system(outbox_id)
 
 
+@broker.task
+@inject(patch_module=True)
+async def process_outbox_entries_task(
+    outbox_ids: list[int], use_case: FromDishka[ProcessOutboxEntryUseCase]
+) -> None:
+    for outbox_id in outbox_ids:
+        await use_case.system(outbox_id)
+
+
 @broker.task(schedule=[{"cron": "*/1 * * * *"}])
 @inject(patch_module=True)
 async def sweep_outbox_task(

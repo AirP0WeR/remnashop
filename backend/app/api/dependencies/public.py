@@ -70,6 +70,7 @@ async def _resolve_api_token_actor(
         is_privileged=True,
         log=f"[api_token:{token.name}]",
         permission_grants=[p.value for p in expand_token_scopes(token.scopes)],
+        token_id=token.id,
     )
 
 

@@ -16,6 +16,11 @@ class EventLogEntry(BaseSql):
         Index(
             "ix_event_log_entries_event_type_occurred_at", "event_type", text("occurred_at DESC")
         ),
+        Index(
+            "ix_event_log_entries_bulk_job_id",
+            "bulk_job_id",
+            postgresql_where=text("bulk_job_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -49,3 +54,6 @@ class EventLogEntry(BaseSql):
     target_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+
+    # set while a bulk job runs; the general log hides these rows
+    bulk_job_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
