@@ -25,6 +25,7 @@ from app.modules.subscriptions.dispatch import ProcessRemnawaveWebhookDispatch
 from app.modules.subscriptions.dto import CreateSubscriptionDto, ProcessRemnawaveWebhookDto
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import ProcessRemnawaveWebhookUseCase
+from app.modules.subscriptions.webhook_rejection import read_webhook_rejection
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.remnawave_webhook import sign_webhook, user_event_payload
@@ -176,6 +177,29 @@ async def test_invalid_signature_is_rejected(
     )
 
     assert response.status_code == 401
+
+
+async def test_a_bad_signature_is_remembered_until_a_valid_webhook(
+    webhook_client: httpx.AsyncClient, config: AppConfig, _clean_redis: None, redis: Redis
+) -> None:
+    url = f"{API_V1}{REMNAWAVE_WEBHOOK_PATH}"
+    secret = config.remnawave.webhook_secret.get_secret_value()  # type: ignore[union-attr]
+    payload = user_event_payload(event="user.limited", remnawave_user_id=81004, status="LIMITED")
+
+    # unsigned noise says nothing about the panel's secret
+    await webhook_client.post(url, content=b"{}")
+    assert await read_webhook_rejection(redis) is None
+
+    body, headers = sign_webhook(payload, "wrong-secret")
+    await webhook_client.post(url, content=body, headers=headers)
+    first = await read_webhook_rejection(redis)
+    assert first is not None
+    await webhook_client.post(url, content=body, headers=headers)
+    assert await read_webhook_rejection(redis) == first
+
+    body, headers = sign_webhook(payload, secret)
+    assert (await webhook_client.post(url, content=body, headers=headers)).status_code == 200
+    assert await read_webhook_rejection(redis) is None
 
 
 async def test_unknown_remnawave_user_id_is_a_noop_200(
