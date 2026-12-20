@@ -8,6 +8,7 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container, provid
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from redis.asyncio import Redis
+from remnapy import RemnawaveSDK
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,18 +16,24 @@ from app.api.app import get_app
 from app.core.config import AppConfig
 from app.core.constants import API_V1, REDIS_KEY_PREFIX, REMNAWAVE_WEBHOOK_PATH
 from app.core.db.models.subscription import Subscription
+from app.core.db.uow import UnitOfWork
 from app.core.di.providers import get_core_providers
-from app.core.enums import SubscriptionStatus
+from app.core.enums import Role, SubscriptionStatus
 from app.core.exceptions import RetryableTaskError
 from app.core.panel_writes import PanelWriteRecorder
 from app.core.utils.time import datetime_now
 from app.modules.providers import get_module_providers
+from app.modules.subscriptions.bulk import extend_subscription_batch
+from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dispatch import ProcessRemnawaveWebhookDispatch
 from app.modules.subscriptions.dto import CreateSubscriptionDto, ProcessRemnawaveWebhookDto
+from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import ProcessRemnawaveWebhookUseCase
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
+from tests.fakes.events import RecordingEventPublisher
+from tests.fakes.remnawave import _user_payload, make_fake_remnawave_transport
 from tests.fakes.remnawave_webhook import sign_webhook, user_event_payload
 from tests.modules.subscriptions.factories import make_plan_snapshot
 
@@ -415,6 +422,46 @@ async def test_event_built_before_our_own_write_does_not_roll_the_subscription_b
     assert response.status_code == 200
     refreshed = await subscription_repository.get_by_id(subscription_id)
     assert refreshed.status is SubscriptionStatus.ACTIVE
+
+
+async def test_a_webhook_built_before_a_bulk_extend_does_not_roll_it_back(
+    webhook_container: AsyncContainer,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    redis: Redis,
+) -> None:
+    subscription_id = await _subscription_for_webhook(
+        subscription_repository, user_repository, 81012
+    )
+    subscription = await subscription_repository.get_by_id(subscription_id)
+    owner = await user_repository.create(CreateUserDto(name="Owner", role=Role.OWNER))
+    payload = user_event_payload(event="user.expired", remnawave_user_id=81012, status="EXPIRED")
+    fake_panel, _, _ = make_fake_remnawave_transport(
+        {81012: _user_payload(user_id=81012, username="u", expire_at=subscription.expire_at)}
+    )
+    uow = UnitOfWork(subscription_repository.session)
+
+    async with httpx.AsyncClient(
+        transport=PanelWriteRecorder(fake_panel, redis), base_url="http://fake-panel.test/api"
+    ) as panel:
+        await extend_subscription_batch(
+            actor=owner,
+            ids=[subscription_id],
+            days=30,
+            subscription_repository=subscription_repository,
+            user_repository=user_repository,
+            remnawave_sdk=RemnawaveSDK(client=panel),
+            lifecycle_service=SubscriptionLifecycleService(
+                subscription_repository, CreditSegmentRepository(subscription_repository.session)
+            ),
+            event_publisher=RecordingEventPublisher(),
+            uow=uow,
+        )
+    await _process(webhook_container, payload)
+
+    refreshed = await subscription_repository.get_by_id(subscription_id)
+    assert refreshed.status is SubscriptionStatus.ACTIVE
+    assert refreshed.expire_at == subscription.expire_at + timedelta(days=30)
 
 
 async def _process(container: AsyncContainer, payload: dict[str, object]) -> None:

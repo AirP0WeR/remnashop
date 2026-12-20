@@ -1,7 +1,7 @@
 import json
 import re
 from datetime import datetime
-from typing import Final, Optional
+from typing import Final
 
 import httpx
 from loguru import logger
@@ -15,23 +15,35 @@ _KEY_PREFIX: Final[str] = f"{REDIS_KEY_PREFIX}panel_write:"
 # outlives the webhook freshness window: an older event is refused anyway
 WRITE_MARK_TTL_S: Final[int] = TTL_10M
 _WRITE_METHODS: Final[frozenset[str]] = frozenset({"POST", "PATCH", "DELETE"})
-# /users/{id}, /users/{id}/actions/<verb>; PATCH /users carries the id in its body
+# /users/{id}, /users/{id}/actions/<verb>; PATCH /users and the bulk writes carry ids in
+# their body
 _USER_PATH: Final[re.Pattern[str]] = re.compile(r"/users/(\d+)(?:/actions/[\w-]+)?$")
+_BULK_PATHS: Final[tuple[str, ...]] = (
+    "/users/bulk/extend-expiration-date",
+    "/users/bulk/delete",
+)
 
 
-def _written_user_id(request: httpx.Request) -> Optional[int]:
-    if request.method not in _WRITE_METHODS:
+def _body_field(request: httpx.Request, name: str) -> object:
+    try:
+        return json.loads(request.content).get(name)
+    except (ValueError, AttributeError):
         return None
+
+
+def _written_user_ids(request: httpx.Request) -> list[int]:
+    if request.method not in _WRITE_METHODS:
+        return []
     path = request.url.path
     if match := _USER_PATH.search(path):
-        return int(match.group(1))
+        return [int(match.group(1))]
     if request.method == "PATCH" and path.endswith("/users"):
-        try:
-            user_id = json.loads(request.content).get("id")
-        except (ValueError, AttributeError):
-            return None
-        return user_id if isinstance(user_id, int) else None
-    return None
+        user_id = _body_field(request, "id")
+        return [user_id] if isinstance(user_id, int) else []
+    if path.endswith(_BULK_PATHS):
+        user_ids = _body_field(request, "userIds")
+        return user_ids if isinstance(user_ids, list) else []
+    return []
 
 
 async def written_after(redis: Redis, user_id: int, moment: datetime) -> bool:
@@ -51,17 +63,20 @@ class PanelWriteRecorder(httpx.AsyncBaseTransport):
         self._redis = redis
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        user_id = _written_user_id(request)
+        user_ids = _written_user_ids(request)
         sent_at = datetime_now()
         response = await self._wrapped.handle_async_request(request)
-        if user_id is not None and response.status_code < 400:
+        if user_ids and response.status_code < 400:
             # the write itself went through: a lost mark must not turn it into an error
             try:
-                await self._redis.set(
-                    f"{_KEY_PREFIX}{user_id}", sent_at.isoformat(), ex=WRITE_MARK_TTL_S
-                )
+                async with self._redis.pipeline(transaction=False) as pipe:
+                    for user_id in user_ids:
+                        pipe.set(
+                            f"{_KEY_PREFIX}{user_id}", sent_at.isoformat(), ex=WRITE_MARK_TTL_S
+                        )
+                    await pipe.execute()
             except RedisError:
-                logger.exception(f"Failed to mark a write to panel user {user_id}")
+                logger.exception(f"Failed to mark a write to panel users {user_ids}")
         return response
 
     async def aclose(self) -> None:
