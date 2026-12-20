@@ -46,6 +46,20 @@ async def test_staff_hold_authority_by_their_current_row(
     assert await authority.holds(initiator, _PERMISSIONS) is held
 
 
+async def test_a_demoted_owner_does_not_go_on_as_an_owner(
+    session: AsyncSession, authority: BulkAuthority
+) -> None:
+    users = UserRepository(session)
+    user = await users.create(
+        CreateUserDto(name="Staff", login="staff", role=Role.ADMIN, permission_grants=_GRANTS)
+    )
+    as_owner = SyntheticActor(
+        id=user.id, role=Role.OWNER, name="Staff", is_privileged=True, log="[staff]"
+    )
+
+    assert not await authority.holds(as_owner, _PERMISSIONS)
+
+
 async def test_a_missing_account_holds_nothing(authority: BulkAuthority) -> None:
     gone = SyntheticActor(
         id=2_000_000_000, role=Role.OWNER, name="Gone", is_privileged=True, log="[gone]"

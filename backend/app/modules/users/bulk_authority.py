@@ -28,7 +28,11 @@ class BulkAuthority:
                 user = await self._user_repository.find_by_id(initiator.id)
                 held = (
                     PermissionPolicy.effective_permissions(user)
-                    if user is not None and user.is_privileged and not user.is_blocked
+                    if user is not None
+                    and user.is_privileged
+                    and not user.is_blocked
+                    # the job reaches other staff by the role it was started with
+                    and user.role >= initiator.role
                     else set()
                 )
         return held.issuperset(permissions)
