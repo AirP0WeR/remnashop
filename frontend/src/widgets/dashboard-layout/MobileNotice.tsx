@@ -10,7 +10,7 @@ import { Modal } from "@shared/ui/Modal";
 import { useModalClose } from "@shared/ui/modal-hooks";
 
 const DISMISSED_KEY = "dashboard-mobile-notice-dismissed";
-const MOBILE_QUERY = "(width < 768px)";
+const MOBILE_QUERY = "not all and (min-width: 768px)";
 
 export function MobileNotice() {
   const [dismissed, setDismissed] = useState(() => readStorage(DISMISSED_KEY, "session") === "1");

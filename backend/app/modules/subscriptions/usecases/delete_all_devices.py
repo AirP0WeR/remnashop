@@ -54,7 +54,11 @@ class DeleteAllDevicesUseCase(UseCase[SubscriptionRefDto, None, UserDto]):
 
         try:
             await reissue_link(
-                self._remnawave_sdk, self._subscription_repository, self._uow, subscription
+                self._remnawave_sdk,
+                self._subscription_repository,
+                self._uow,
+                subscription,
+                keep_link=not shop_settings.device_all_reset_changes_link,
             )
         except Exception:
             async with self._uow:

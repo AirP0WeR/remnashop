@@ -4660,6 +4660,10 @@
             ],
             "title": "Channel Url"
           },
+          "device_all_reset_changes_link": {
+            "title": "Device All Reset Changes Link",
+            "type": "boolean"
+          },
           "device_all_reset_cooldown_hours": {
             "title": "Device All Reset Cooldown Hours",
             "type": "integer"
@@ -4727,6 +4731,7 @@
           "device_single_reset_enabled",
           "device_all_reset_enabled",
           "device_all_reset_cooldown_hours",
+          "device_all_reset_changes_link",
           "link_reset_enabled",
           "referral_reset_enabled",
           "bot_username",
@@ -18960,6 +18965,10 @@
       },
       "ShopSettingsResponse": {
         "properties": {
+          "device_all_reset_changes_link": {
+            "title": "Device All Reset Changes Link",
+            "type": "boolean"
+          },
           "device_all_reset_cooldown_hours": {
             "title": "Device All Reset Cooldown Hours",
             "type": "integer"
@@ -19055,6 +19064,7 @@
           "device_single_reset_cooldown_hours",
           "device_all_reset_enabled",
           "device_all_reset_cooldown_hours",
+          "device_all_reset_changes_link",
           "link_reset_enabled",
           "link_reset_cooldown_hours",
           "referral_reset_enabled",
@@ -24082,6 +24092,17 @@
       },
       "UpdateShopSettingsRequest": {
         "properties": {
+          "device_all_reset_changes_link": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device All Reset Changes Link"
+          },
           "device_all_reset_cooldown_hours": {
             "anyOf": [
               {

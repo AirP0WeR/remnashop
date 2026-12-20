@@ -32,6 +32,7 @@ class GetCabinetSettingsUseCase(UseCase[None, CabinetSettingsDto, UserDto]):
             device_single_reset_enabled=shop.device_single_reset_enabled,
             device_all_reset_enabled=shop.device_all_reset_enabled,
             device_all_reset_cooldown_hours=shop.device_all_reset_cooldown_hours,
+            device_all_reset_changes_link=shop.device_all_reset_changes_link,
             link_reset_enabled=shop.link_reset_enabled,
             referral_reset_enabled=shop.referral_reset_enabled,
             bot_username=username,

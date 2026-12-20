@@ -343,7 +343,7 @@ export function TranslationsEditorForm() {
                       onClick={() => {
                         setPickedKey(key);
                         // phone: the editor sits under the list, out of sight; bring it up once it has rendered
-                        if (window.matchMedia("(width < 768px)").matches) {
+                        if (window.matchMedia("not all and (min-width: 768px)").matches) {
                           requestAnimationFrame(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
                         }
                       }}

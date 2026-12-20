@@ -122,7 +122,7 @@ export function KpiTile({
     <div
       className={`flex min-w-0 flex-col gap-1.5 ${
         panel
-          ? "glass-panel h-full rounded-3xl p-4"
+          ? "glass-panel rounded-3xl p-4"
           : `border ${glass ? "h-full rounded-xl p-3.5" : "rounded-2xl max-md:rounded-card px-[18px] py-4"} ${
               highlighted ? "border-primary/25 bg-accent/60" : "border-tint/[0.08] bg-tint/[0.03]"
             }`
