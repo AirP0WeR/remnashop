@@ -1024,6 +1024,7 @@ async def test_a_start_that_failed_after_a_lane_worked_answers_with_the_failed_j
 async def test_a_start_that_failed_is_marked_failed_past_a_redis_blip(
     env: _Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _lanes(monkeypatch, 3)
     monkeypatch.setattr(bulk_jobs, "_QUEUE_RETRY_DELAY_S", 0.0)
     owner = await env.actor(Role.OWNER)
     target = await env.subscription(97_141, _future())
