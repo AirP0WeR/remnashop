@@ -407,7 +407,9 @@ async def queue_bulk_lanes(
         # ids of a lane that isn't queued would never be handled; the queued ones stop
         # by the job's status
         try:
-            failed = await fail_bulk_job(redis, scope, job_id)
+            failed = await _retried(
+                partial(fail_bulk_job, redis, scope, job_id), RedisError, _QUEUE_RETRY_DELAY_S
+            )
             if failed is not None:
                 await report(failed)
         except Exception:

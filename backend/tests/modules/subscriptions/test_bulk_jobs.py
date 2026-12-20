@@ -7,6 +7,7 @@ import httpx
 import pytest
 from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from remnapy import RemnawaveSDK
 from remnapy.enums import TrafficLimitStrategy
 from remnapy.models import UpdateUserRequestDto
@@ -1017,6 +1018,32 @@ async def test_a_start_that_failed_after_a_lane_worked_answers_with_the_failed_j
     for target, days in zip(targets, (5, 0, 0), strict=True):
         stored = await env.subscriptions.get_by_id(target.id)
         assert stored.expire_at == target.expire_at + timedelta(days=days)
+    assert await _bulk_phases(env) == [("started", "QUEUED"), ("finished", "FAILED")]
+
+
+async def test_a_start_that_failed_is_marked_failed_past_a_redis_blip(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bulk_jobs, "_QUEUE_RETRY_DELAY_S", 0.0)
+    owner = await env.actor(Role.OWNER)
+    target = await env.subscription(97_141, _future())
+    fail, calls = bulk_jobs.fail_bulk_job, 0
+
+    async def refused_once(*args: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RedisConnectionError("redis down")
+        return await fail(*args)
+
+    monkeypatch.setattr(bulk_jobs, "fail_bulk_job", refused_once)
+    start = StartSubscriptionBulkExtendUseCase(
+        env.redis, env.subscriptions, env.uow, env.events, _FailingDispatch(2)
+    )
+
+    job = await start(owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=5))
+
+    assert job.status is BulkJobStatus.FAILED
     assert await _bulk_phases(env) == [("started", "QUEUED"), ("finished", "FAILED")]
 
 
