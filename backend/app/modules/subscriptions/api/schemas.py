@@ -474,6 +474,8 @@ class SubscriptionBulkJobResponse(ResponseModel):
     done: int
     skipped: int
     failed: int
-    failures: list[SubscriptionBulkJobFailureResponse]
+    failures: list[SubscriptionBulkJobFailureResponse] = Field(
+        description="Every failed id, and the first 100 skipped ones; `skipped` counts them all."
+    )
     started_at: Optional[datetime]
     finished_at: Optional[datetime]

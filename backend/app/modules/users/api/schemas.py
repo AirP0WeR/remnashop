@@ -254,6 +254,8 @@ class UserBulkJobResponse(ResponseModel):
     done: int
     skipped: int
     failed: int
-    failures: list[UserBulkJobFailureResponse]
+    failures: list[UserBulkJobFailureResponse] = Field(
+        description="Every failed id, and the first 100 skipped ones; `skipped` counts them all."
+    )
     started_at: Optional[datetime]
     finished_at: Optional[datetime]

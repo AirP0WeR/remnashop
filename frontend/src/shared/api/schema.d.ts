@@ -6038,7 +6038,10 @@ export interface components {
             done: number;
             /** Failed */
             failed: number;
-            /** Failures */
+            /**
+             * Failures
+             * @description Every failed id, and the first 100 skipped ones; `skipped` counts them all.
+             */
             failures: components["schemas"]["SubscriptionBulkJobFailureResponse"][];
             /** Finished At */
             finished_at: string | null;
@@ -7194,7 +7197,10 @@ export interface components {
             done: number;
             /** Failed */
             failed: number;
-            /** Failures */
+            /**
+             * Failures
+             * @description Every failed id, and the first 100 skipped ones; `skipped` counts them all.
+             */
             failures: components["schemas"]["UserBulkJobFailureResponse"][];
             /** Finished At */
             finished_at: string | null;

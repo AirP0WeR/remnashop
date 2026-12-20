@@ -21,6 +21,7 @@ from app.core.bulk_jobs import (
     create_bulk_job,
     read_bulk_job,
     read_bulk_job_actor,
+    read_bulk_job_for_client,
     run_bulk_lane,
 )
 from app.core.enums import Role
@@ -588,6 +589,26 @@ async def test_failures_keep_ids_and_codes(redis: Redis) -> None:
     assert [(f.id, f.code) for f in job.failures] == [(13, "USER_NOT_FOUND")]
 
 
+async def test_every_failed_id_is_kept_and_only_the_first_skipped_ones(redis: Redis) -> None:
+    ids = list(range(1000))
+    job_id = await _create(redis, ids)
+
+    async def handle(
+        actor: SyntheticActor, item_id: int, params: dict[str, object]
+    ) -> BulkOutcomeResult:
+        if item_id % 2:
+            return BulkOutcomeResult(outcome=BulkOutcome.FAILED, code=ErrorCode.INTERNAL_ERROR)
+        raise NotFoundError("gone", code=ErrorCode.USER_NOT_FOUND)
+
+    await _drain(redis, job_id, handle)
+
+    job = await read_bulk_job(redis, _SCOPE, job_id)
+    assert (job.skipped, job.failed) == (500, 500)
+    by_code = Counter(f.code for f in job.failures)
+    assert by_code == {ErrorCode.INTERNAL_ERROR: 500, ErrorCode.USER_NOT_FOUND: 100}
+    assert {f.id for f in job.failures if f.code is ErrorCode.INTERNAL_ERROR} == set(ids[1::2])
+
+
 async def test_job_actor_is_the_initiator(redis: Redis) -> None:
     job_id = await _create(redis, [1])
 
@@ -733,10 +754,34 @@ async def test_no_job_starts_while_a_lane_of_the_failed_one_works(
     with pytest.raises(ConflictError) as error:
         await _create(redis, [1])
     assert error.value.code == ErrorCode.BULK_JOB_RUNNING
+    # its counters still change: a client repeating the job now would repeat lane 0's ids
+    seen = await read_bulk_job_for_client(redis, _SCOPE, job_id)
+    assert (seen.status, seen.finished_at) == (BulkJobStatus.RUNNING, None)
 
     go_on.set()
     await busy
+    seen = await read_bulk_job_for_client(redis, _SCOPE, job_id)
+    assert seen.status is BulkJobStatus.FAILED
+    assert seen.finished_at is not None
+    assert seen.done >= 50
     await _create(redis, [1])  # slot is free
+
+
+async def test_a_client_gets_the_counters_of_a_lane_that_ended_between_the_reads(
+    redis: Redis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = await _create(redis, [0, 1])
+    await bulk_jobs.fail_bulk_job(redis, _SCOPE, job_id)
+    exists = redis.exists
+
+    async def ended_before_the_check(*keys: str) -> int:
+        await redis.hincrby(bulk_jobs._job_key(job_id), "done", 1)  # type: ignore[misc]
+        return int(await exists(*keys))
+
+    monkeypatch.setattr(redis, "exists", ended_before_the_check)
+    seen = await read_bulk_job_for_client(redis, _SCOPE, job_id)
+
+    assert (seen.status, seen.done) == (BulkJobStatus.FAILED, 1)
 
 
 async def test_a_dead_worker_holds_a_failed_jobs_slot_only_for_its_lease(

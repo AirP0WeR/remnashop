@@ -19722,6 +19722,7 @@
             "type": "integer"
           },
           "failures": {
+            "description": "Every failed id, and the first 100 skipped ones; `skipped` counts them all.",
             "items": {
               "$ref": "#/components/schemas/SubscriptionBulkJobFailureResponse"
             },
@@ -24546,6 +24547,7 @@
             "type": "integer"
           },
           "failures": {
+            "description": "Every failed id, and the first 100 skipped ones; `skipped` counts them all.",
             "items": {
               "$ref": "#/components/schemas/UserBulkJobFailureResponse"
             },

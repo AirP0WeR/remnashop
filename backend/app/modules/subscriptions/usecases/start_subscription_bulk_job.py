@@ -13,7 +13,7 @@ from app.core.bulk_jobs import (
     dry_run_job,
     fail_bulk_job,
     queue_bulk_lanes,
-    read_bulk_job,
+    read_bulk_job_for_client,
 )
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
@@ -122,7 +122,7 @@ class _StartSubscriptionBulkJob(UseCase[StartSubscriptionBulkJobDto, BulkJobDto]
             raise
         # lanes may have worked already and the job failed since: the answer names it anyway
         with suppress(RedisError):
-            job = await read_bulk_job(self._redis, SUBSCRIPTION_BULK_SCOPE, job_id)
+            job = await read_bulk_job_for_client(self._redis, SUBSCRIPTION_BULK_SCOPE, job_id)
 
         logger.info(
             f"{actor.log} Started bulk {self.action.value} of {job.total} subscriptions "
