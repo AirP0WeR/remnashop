@@ -6,7 +6,6 @@ from app.modules.cabinet_auth.dto import BotSignInGrantDto, BotSignInLinkDto, Te
 
 # a fragment, not a query: it never reaches a proxy log or a Referer
 _SIGNIN_PATH: Final[str] = "/login/bot#token="
-_LINK_PATH: Final[str] = "/link/bot#token="
 
 
 class IssueBotSignInLinkUseCase:
@@ -23,17 +22,14 @@ class IssueBotSignInLinkUseCase:
         if not cabinet_url:
             return None
         ticket = await self._store.take_start(start_token)
-        # a link confirmed in the bot never turns into a URL
-        if ticket is None or ticket.confirm_in_bot:
+        # a link is always confirmed in the bot, never through a URL
+        if ticket is None or ticket.confirm_in_bot or ticket.link_user_id is not None:
             return None
         token = await self._store.issue_signin(
             BotSignInGrantDto(
                 profile=profile,
                 codes=ticket.codes,
-                link_user_id=ticket.link_user_id,
                 binding_hash=ticket.binding_hash,
             )
         )
-        is_link = ticket.link_user_id is not None
-        path = _LINK_PATH if is_link else _SIGNIN_PATH
-        return BotSignInLinkDto(url=f"{cabinet_url}{path}{token}", is_link=is_link)
+        return BotSignInLinkDto(url=f"{cabinet_url}{_SIGNIN_PATH}{token}")

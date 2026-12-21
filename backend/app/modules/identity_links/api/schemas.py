@@ -63,14 +63,6 @@ class LinkResultResponse(ResponseModel):
     other: Optional[IdentityMergePreviewResponse] = None
 
 
-class LinkTelegramSignInRequest(BaseModel):
-    token: str = Field(max_length=128)
-
-
-class LinkTelegramDeeplinkRequest(BaseModel):
-    confirm_in_bot: bool = False
-
-
 class LinkDeeplinkResponse(ResponseModel):
     bot_url: str
     # the start token the tab polls with when the bot confirms

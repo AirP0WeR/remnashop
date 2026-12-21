@@ -135,15 +135,7 @@ class VerifyLinkEmailCodeDto:
 
 
 @dataclass(frozen=True, kw_only=True)
-class TelegramLinkSignInDto:
-    token: str
-    client_ip: str
-
-
-@dataclass(frozen=True, kw_only=True)
 class RequestTelegramLinkDto:
-    # the bot asks to confirm and this tab polls; without it, the old /link/bot button
-    confirm_in_bot: bool = False
     # a staff member's own Telegram, for the bot and notifications: no cabinet switch applies
     from_dashboard: bool = False
 

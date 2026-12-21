@@ -3209,19 +3209,6 @@ export interface components {
         LinkTelegramCheckResponse: {
             result: components["schemas"]["LinkResultResponse"] | null;
         };
-        /** LinkTelegramDeeplinkRequest */
-        LinkTelegramDeeplinkRequest: {
-            /**
-             * Confirm In Bot
-             * @default false
-             */
-            confirm_in_bot?: boolean;
-        };
-        /** LinkTelegramSignInRequest */
-        LinkTelegramSignInRequest: {
-            /** Token */
-            token: string;
-        };
         /** LinkedConnectGuideResponse */
         LinkedConnectGuideResponse: {
             guide: components["schemas"]["ConnectGuideDetailResponse"];

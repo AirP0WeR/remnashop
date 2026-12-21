@@ -10435,31 +10435,6 @@
         "title": "LinkTelegramCheckResponse",
         "type": "object"
       },
-      "LinkTelegramDeeplinkRequest": {
-        "properties": {
-          "confirm_in_bot": {
-            "default": false,
-            "title": "Confirm In Bot",
-            "type": "boolean"
-          }
-        },
-        "title": "LinkTelegramDeeplinkRequest",
-        "type": "object"
-      },
-      "LinkTelegramSignInRequest": {
-        "properties": {
-          "token": {
-            "maxLength": 128,
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "LinkTelegramSignInRequest",
-        "type": "object"
-      },
       "LinkedConnectGuideResponse": {
         "properties": {
           "guide": {
