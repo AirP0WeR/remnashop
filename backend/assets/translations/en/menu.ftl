@@ -802,7 +802,6 @@ btn-cabinet-login =
     .decline-icon = ❌
 
 ntf-cabinet-link =
-    .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
     .confirm-title = 🔗 Link request
     .confirm = Someone wants to link this Telegram to a cabinet account. If it's you, tap “Link”.
     .confirm-staff = Someone wants to link this Telegram to a dashboard account. If it's you, tap “Link”.
@@ -816,8 +815,6 @@ ntf-cabinet-link =
     .expired = ⚠️ This link request has expired. Request a new one in the cabinet.
 
 btn-cabinet-link =
-    .open = Link to cabinet
-    .open-icon = 🔗
     .confirm = Link
     .confirm-icon = ✅
     .decline = Cancel

@@ -217,7 +217,7 @@ async def test_start_without_a_cabinet_url_sends_no_button(
     assert await store.peek(start) is not None
 
 
-async def test_link_start_without_an_account_answers_in_the_telegram_language(
+async def test_start_without_an_account_answers_in_the_telegram_language(
     redis: Redis, config: AppConfig, monkeypatch: Any
 ) -> None:
     monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
@@ -226,7 +226,7 @@ async def test_link_start_without_an_account_answers_in_the_telegram_language(
 
     hub = _Hub()
     message = _Message(
-        f"/start webauth_{await store.create(InviteCodesDto(), link_user_id=1)}",
+        f"/start webauth_{await store.create(InviteCodesDto())}",
         language_code="ru-RU",
     )
     await on_start_webauth(
@@ -241,13 +241,11 @@ async def test_link_start_without_an_account_answers_in_the_telegram_language(
     )  # type: ignore[arg-type]
     assert hub.locales == ["ru"]
     button = message.sent[0]["markup"].inline_keyboard[0][0]
-    assert button.url.startswith("https://cabinet.example.com/link/bot#token=")
+    assert button.url.startswith("https://cabinet.example.com/login/bot#token=")
 
     # a locale the bot doesn't serve falls back to the root one
     fallback = _Hub()
-    other = _Message(
-        f"/start webauth_{await store.create(InviteCodesDto(), link_user_id=1)}", language_code="de"
-    )
+    other = _Message(f"/start webauth_{await store.create(InviteCodesDto())}", language_code="de")
     await on_start_webauth(
         other,
         issue,
@@ -261,7 +259,7 @@ async def test_link_start_without_an_account_answers_in_the_telegram_language(
     assert fallback.locales == ["en"]
 
 
-async def test_link_start_sends_the_linking_wording(
+async def test_unconfirmed_link_start_gets_no_url(
     redis: Redis, config: AppConfig, monkeypatch: Any
 ) -> None:
     monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
@@ -280,10 +278,8 @@ async def test_link_start_sends_the_linking_wording(
         answer_link=_NO_ANSWER,
     )  # type: ignore[arg-type]
 
-    assert message.sent[0]["text"] == "ntf-cabinet-link.link"
-    button = message.sent[0]["markup"].inline_keyboard[0][0]
-    assert button.text == "btn-cabinet-link.open-icon btn-cabinet-link.open"
-    assert button.url.startswith("https://cabinet.example.com/link/bot#token=")
+    assert message.sent[0]["text"] == "ntf-cabinet-login.expired"
+    assert message.sent[0]["markup"] is None
 
 
 @pytest.mark.parametrize(("user", "key"), [(None, "confirm"), (_USER, "confirm-merge")])

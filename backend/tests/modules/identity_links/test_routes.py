@@ -245,7 +245,6 @@ async def test_merge_after_identity_moved(
         ("DELETE", f"{IDENTITIES}/telegram", None),
         ("POST", MERGE, {"merge_token": "x"}),
         ("POST", f"{IDENTITIES}/telegram/deeplink", None),
-        ("POST", f"{IDENTITIES}/telegram/signin", {"token": "x"}),
         ("POST", f"{IDENTITIES}/oauth/telegram/authorize", None),
     ],
 )
