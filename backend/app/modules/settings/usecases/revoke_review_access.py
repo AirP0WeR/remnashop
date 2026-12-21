@@ -30,6 +30,8 @@ class RevokeReviewAccessUseCase(UseCase[None, None]):
     async def _execute(self, actor: Actor, data: None) -> None:
         async with self._uow:
             await self._settings_repository.set_review_access(None, None, None)
+            # the next review starts from one-time payments again
+            await self._settings_repository.set_review_recurring_consent(False)
             account = await self._user_repository.find_review_account()
             if account is not None:
                 await self._session_revoker.revoke_all_by_user(account.id)

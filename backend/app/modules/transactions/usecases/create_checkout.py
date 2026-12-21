@@ -43,7 +43,12 @@ from app.modules.gateways import (
 from app.modules.legal import ACCEPTED_BY_PAYING, LegalAcceptanceRecorder
 from app.modules.plans import PlanDto
 from app.modules.saved_methods import SavedMethodRepository
-from app.modules.settings import GetAccessSettingsUseCase, SettingsRepository, bot_username
+from app.modules.settings import (
+    GetAccessSettingsUseCase,
+    SettingsRepository,
+    bot_username,
+    review_recurring_consent,
+)
 from app.modules.subscriptions import (
     PlanSnapshot,
     PurchaseEligibility,
@@ -582,7 +587,11 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             gateway_settings = await self._load_gateway_settings(user_id, gateway_type, data)
             if gateway_type is PaymentGatewayType.YOOKASSA:
                 gateway_settings = yookassa_checkout_settings(
-                    gateway_settings, reviewer=user.is_review_account, in_telegram=data.in_telegram
+                    gateway_settings,
+                    review_recurring=await review_recurring_consent(
+                        self._settings_repository, user
+                    ),
+                    in_telegram=data.in_telegram,
                 )
             assert_payment_method_offered(gateway_type, gateway_settings, data.payment_method)
             customer_email = await self._resolve_customer_email(

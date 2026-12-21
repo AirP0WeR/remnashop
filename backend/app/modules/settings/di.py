@@ -41,6 +41,7 @@ from app.modules.settings.usecases import (
     UpdateEmailSettingsUseCase,
     UpdateGraceSettingsUseCase,
     UpdateOAuthSettingsUseCase,
+    UpdateReviewAccessUseCase,
     UpdateShopSettingsUseCase,
     UploadAppearanceImageUseCase,
 )
@@ -55,6 +56,7 @@ class SettingsProvider(Provider):
         GetReviewAccessUseCase,
         IssueReviewAccessUseCase,
         RevokeReviewAccessUseCase,
+        UpdateReviewAccessUseCase,
         GetBotSettingsUseCase,
         GetBotStatusUseCase,
         GetBotLogsUseCase,

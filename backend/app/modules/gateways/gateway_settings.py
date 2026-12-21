@@ -141,15 +141,10 @@ def markup_method(
 
 
 def yookassa_checkout_settings(
-    values: dict[str, str], *, reviewer: bool, in_telegram: bool
+    values: dict[str, str], *, review_recurring: bool, in_telegram: bool
 ) -> dict[str, str]:
     """Scope enrollment to this checkout. Never change the scheduler's shop settings."""
-    if (
-        reviewer
-        and not in_telegram
-        and values.get("payment_mode") == "single"
-        and values.get("review_recurring") == "true"
-    ):
+    if review_recurring and not in_telegram and values.get("payment_mode") == "single":
         return {**values, "payment_mode": "both", "one_tap_enabled": "false"}
     return values
 
@@ -231,7 +226,6 @@ class YooKassaSettings(GatewaySettings):
         None, json_schema_extra=_grouped("relay_enabled")
     )
     payment_mode: YooKassaPaymentMode = "single"
-    review_recurring: bool = False
     # empty: one row, the full payment page
     payment_methods: Optional[str] = Field(
         None, json_schema_extra={ORDERED_OPTIONS_KEY: _YOOKASSA_METHOD_OPTIONS}

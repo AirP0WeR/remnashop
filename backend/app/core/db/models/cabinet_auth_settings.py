@@ -44,3 +44,5 @@ class CabinetAuthSettings(BaseSql, TimestampMixin):
     review_login: Mapped[Optional[str]] = mapped_column(String(32))
     review_password: Mapped[Optional[str]] = mapped_column(EncryptedString())
     review_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # lets the review account consent to auto-renewal while gateways take single payments
+    review_recurring_consent: Mapped[bool] = mapped_column(default=False, server_default="false")

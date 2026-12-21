@@ -42,6 +42,7 @@ from app.modules.settings.usecases.update_cabinet_auth_settings import (
 from app.modules.settings.usecases.update_email_settings import UpdateEmailSettingsUseCase
 from app.modules.settings.usecases.update_grace_settings import UpdateGraceSettingsUseCase
 from app.modules.settings.usecases.update_oauth_settings import UpdateOAuthSettingsUseCase
+from app.modules.settings.usecases.update_review_access import UpdateReviewAccessUseCase
 from app.modules.settings.usecases.update_shop_settings import UpdateShopSettingsUseCase
 from app.modules.settings.usecases.upload_appearance_image import (
     UploadAppearanceImageUseCase,
@@ -86,6 +87,7 @@ __all__ = [
     "UpdateEmailSettingsUseCase",
     "UpdateGraceSettingsUseCase",
     "UpdateOAuthSettingsUseCase",
+    "UpdateReviewAccessUseCase",
     "UpdateShopSettingsUseCase",
     "UploadAppearanceImageUseCase",
 ]

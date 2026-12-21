@@ -193,6 +193,20 @@ async def test_revoke_clears_credentials_and_sessions(
     assert (await client.get(f"{API_V1}/users/me", headers=cabinet)).status_code == 401
 
 
+async def test_recurring_consent_is_set_and_cleared_by_revoke(
+    client: httpx.AsyncClient, owner: dict[str, str]
+) -> None:
+    assert (await _issue(client, owner))["recurring_consent"] is False
+
+    patched = await client.patch(_URL, headers=owner, json={"recurring_consent": True})
+
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["recurring_consent"] is True
+    assert (await _issue(client, owner))["recurring_consent"] is True
+    assert (await client.delete(_URL, headers=owner)).status_code == 204
+    assert (await client.get(_URL, headers=owner)).json()["recurring_consent"] is False
+
+
 async def test_review_access_needs_its_permission(
     client: httpx.AsyncClient,
     user_repository: UserRepository,
@@ -209,11 +223,15 @@ async def test_review_access_needs_its_permission(
         permission_revokes=[
             Permission.CABINET_REVIEW_ACCESS_VIEW.value,
             Permission.CABINET_REVIEW_ACCESS_ISSUE.value,
+            Permission.CABINET_REVIEW_ACCESS_UPDATE.value,
         ],
     )
 
     assert (await client.get(_URL, headers=admin)).status_code == 403
     assert (await client.post(f"{_URL}/actions/issue", headers=admin)).status_code == 403
+    patched = await client.patch(_URL, headers=admin, json={"recurring_consent": True})
+    assert patched.status_code == 403
     token = expand_token_scopes(["*"])
     assert Permission.CABINET_REVIEW_ACCESS_VIEW not in token
     assert Permission.CABINET_REVIEW_ACCESS_ISSUE not in token
+    assert Permission.CABINET_REVIEW_ACCESS_UPDATE not in token

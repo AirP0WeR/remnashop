@@ -2,7 +2,7 @@ import { RefreshCw, UserCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getReviewAccess, issueReviewAccess, revokeReviewAccess } from "@entities/settings/api";
+import { getReviewAccess, issueReviewAccess, revokeReviewAccess, updateReviewAccess } from "@entities/settings/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
 import { formatDate } from "@shared/lib/relative-time";
@@ -16,6 +16,7 @@ import { CopyInput } from "@shared/ui/glass/Input";
 import { Section, SectionFields } from "@shared/ui/glass/Section";
 import { StatusPill } from "@shared/ui/glass/StatusPill";
 import { StatusSwitch } from "@shared/ui/glass/StatusSwitch";
+import { Switch } from "@shared/ui/glass/Switch";
 import { Spinner } from "@shared/ui/Spinner";
 
 type Confirming = "reissue" | "revoke" | null;
@@ -25,6 +26,7 @@ export function ReviewAccessSection() {
   const permissions = usePermissions();
   const canIssue = permissions.includes("CABINET_REVIEW_ACCESS_ISSUE");
   const canRevoke = permissions.includes("CABINET_REVIEW_ACCESS_REVOKE");
+  const canUpdate = permissions.includes("CABINET_REVIEW_ACCESS_UPDATE");
   const [state, reload, setData] = useAsyncResource(getReviewAccess);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -38,6 +40,18 @@ export function ReviewAccessSection() {
     try {
       setData(await issueReviewAccess());
       toast.success(t("settings.reviewAccess.issued"));
+    } catch (err) {
+      toast.error(getErrorMessage(err, t("common.errors.generic")));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const setRecurringConsent = async (value: boolean) => {
+    setIsBusy(true);
+    try {
+      setData(await updateReviewAccess({ recurring_consent: value }));
+      toast.success(t("common.saved"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
     } finally {
@@ -120,6 +134,17 @@ export function ReviewAccessSection() {
               disabled={!enabled}
             />
           </Field>
+          <div className="flex items-center gap-3 pr-0.5">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-medium text-foreground">{t("settings.reviewAccess.recurringConsent")}</span>
+              <span className="text-xs text-muted-foreground">{t("settings.reviewAccess.recurringConsentHint")}</span>
+            </span>
+            <Switch
+              checked={enabled && state.data.recurring_consent}
+              onChange={(value) => void setRecurringConsent(value)}
+              disabled={isBusy || !enabled || !canUpdate}
+            />
+          </div>
         </SectionFields>
       )}
 

@@ -839,8 +839,14 @@ async def test_methods_response_keeps_items_unchanged(
 
 
 @pytest.mark.parametrize(
-    ("reviewer", "consent", "expected"),
-    [(False, False, 201), (False, True, 409), (True, False, 201), (True, True, 201)],
+    ("reviewer", "review_flag", "consent", "expected"),
+    [
+        (False, True, False, 201),
+        (False, True, True, 409),
+        (True, True, False, 201),
+        (True, True, True, 201),
+        (True, False, True, 409),
+    ],
 )
 async def test_review_enrollment(
     client,
@@ -850,10 +856,13 @@ async def test_review_enrollment(
     uow,
     config,
     gateway_repository,
+    settings_repository,
     reviewer,
+    review_flag,
     consent,
     expected,
 ):
+    allowed = reviewer and review_flag
     auth_headers = await _auth_headers(
         user_repository, session_repository, uow, config, reviewer=reviewer
     )
@@ -863,10 +872,11 @@ async def test_review_enrollment(
             "shop_id": "1000",
             "api_key": "test_key",
             "payment_mode": "single",
-            "review_recurring": "true",
         },
     )
     await gateway_repository.set_active(PaymentGatewayType.YOOKASSA, True)
+    async with uow:
+        await settings_repository.set_review_recurring_consent(review_flag)
     payload = {
         "plan_id": plan.id,
         "duration_days": 30,
@@ -879,10 +889,10 @@ async def test_review_enrollment(
     )
     assert response.status_code == 200
     terms = response.json()["terms"]
-    assert (terms is not None) == reviewer
+    assert (terms is not None) == allowed
     methods = (await client.get(f"{API_V1}/checkout/methods", headers=auth_headers)).json()["items"]
     method = next(item for item in methods if item["gateway_type"] == "YOOKASSA")
-    assert method["recurring_available"] is reviewer
+    assert method["recurring_available"] is allowed
     assert not method["recurring_required"]
     count = len(_YOOKASSA_REQUESTS)
     response = await client.post(

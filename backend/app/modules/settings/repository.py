@@ -263,6 +263,13 @@ class SettingsRepository:
         await self.session.refresh(row)
         return self._to_cabinet_auth_dto(row)
 
+    async def set_review_recurring_consent(self, value: bool) -> CabinetAuthSettingsDto:
+        row = await self._get_or_create_singleton(CabinetAuthSettings)
+        row.review_recurring_consent = value
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_cabinet_auth_dto(row)
+
     async def set_review_access(
         self, login: Optional[str], password: Optional[str], expires_at: Optional[datetime]
     ) -> CabinetAuthSettingsDto:
