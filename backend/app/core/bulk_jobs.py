@@ -37,7 +37,8 @@ BULK_JOB_ID: Final[ContextVar[Optional[str]]] = ContextVar("bulk_job_id", defaul
 
 LANES: Final[int] = 10
 _LANE_CHUNK: Final[int] = 50
-_FAILURES_KEPT: Final[int] = 100
+# every failed id is kept, it has to be checked by hand; a skipped one was left as it was
+_SKIPPED_KEPT: Final[int] = 100
 _TRIES: Final[int] = 3
 # past the panel breaker's cooldown: a retry inside it is refused without a request
 _PANEL_RETRY_DELAY_S: Final[float] = RECOVERY_TIMEOUT_S + 5.0
@@ -104,10 +105,11 @@ if tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0') ~= tonumber(ARGV[2]) th
 end
 redis.call('HSET', KEYS[1], ARGV[1], ARGV[3], recorded_by, ARGV[9])
 redis.call('HINCRBY', KEYS[1], 'done', ARGV[4])
-redis.call('HINCRBY', KEYS[1], 'skipped', ARGV[5])
+local skipped = redis.call('HINCRBY', KEYS[1], 'skipped', ARGV[5]) - ARGV[5]
 redis.call('HINCRBY', KEYS[1], 'failed', ARGV[6])
-for i = 10, #ARGV do redis.call('RPUSH', KEYS[2], ARGV[i]) end
-redis.call('LTRIM', KEYS[2], 0, ARGV[7] - 1)
+-- the failed ids come first
+local kept = 9 + ARGV[6] + math.max(0, ARGV[7] - skipped)
+for i = 10, math.min(#ARGV, kept) do redis.call('RPUSH', KEYS[2], ARGV[i]) end
 redis.call('EXPIRE', KEYS[2], ARGV[8])
 return 1
 """
@@ -338,6 +340,18 @@ async def read_bulk_job(redis: Redis, scope: str, job_id: str) -> BulkJobDto:
     )
 
 
+async def read_bulk_job_for_client(redis: Redis, scope: str, job_id: str) -> BulkJobDto:
+    """FAILED only once no lane works any more: until then an id missing from the failures
+    may still be handled, and a client repeating it would get the action done twice."""
+    job = await read_bulk_job(redis, scope, job_id)
+    if job.status is not BulkJobStatus.FAILED:
+        return job
+    if await redis.exists(*(_lease_key(job_id, lane) for lane in range(LANES))):
+        return job.model_copy(update={"status": BulkJobStatus.RUNNING, "finished_at": None})
+    # a lane may have recorded its chunk since the first read
+    return await read_bulk_job(redis, scope, job_id)
+
+
 async def read_bulk_job_actor(redis: Redis, job_id: str) -> SyntheticActor:
     raw = await redis.hget(_job_key(job_id), "actor")  # type: ignore[misc]
     if raw is None:
@@ -472,12 +486,15 @@ async def _record_chunk(
     redis: Redis, job_id: str, lane: int, cursor: int, results: dict[int, BulkOutcomeResult]
 ) -> bool:
     counts = dict.fromkeys(BulkOutcome, 0)
-    failures: list[str] = []
+    failed: list[str] = []
+    skipped: list[str] = []
     for item_id, result in results.items():
         counts[result.outcome] += 1
         if result.outcome is not BulkOutcome.DONE:
             failure = BulkJobFailureDto(id=item_id, code=result.code or ErrorCode.INTERNAL_ERROR)
-            failures.append(failure.model_dump_json())
+            (failed if result.outcome is BulkOutcome.FAILED else skipped).append(
+                failure.model_dump_json()
+            )
     record = partial(
         redis.eval,
         _RECORD_CHUNK,
@@ -490,10 +507,11 @@ async def _record_chunk(
         counts[BulkOutcome.DONE],
         counts[BulkOutcome.SKIPPED],
         counts[BulkOutcome.FAILED],
-        _FAILURES_KEPT,
+        _SKIPPED_KEPT,
         TTL_7D,
         uuid.uuid4().hex,
-        *failures,
+        *failed,
+        *skipped,
     )
     recorded = await _retried(record, RedisError, _QUEUE_RETRY_DELAY_S)  # type: ignore[arg-type]
     return bool(recorded)
