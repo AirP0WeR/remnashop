@@ -61,17 +61,13 @@ class GetCheckoutRecurringTermsUseCase(
         known_squads = await self._pricer.known_squads()
         async with self._uow:
             gateway = await self._gateways.get_by_type(data.gateway_type)
-            settings = await self._gateways.get_raw_settings(data.gateway_type)
+            settings = yookassa_checkout_settings(
+                await self._gateways.get_raw_settings(data.gateway_type),
+                reviewer=actor.is_review_account,
+                in_telegram=data.in_telegram,
+            )
             if not (
-                gateway.is_active
-                and gateway.is_configured
-                and yookassa_recurring_enabled(
-                    yookassa_checkout_settings(
-                        settings,
-                        reviewer=actor.is_review_account,
-                        in_telegram=data.in_telegram,
-                    )
-                )
+                gateway.is_active and gateway.is_configured and yookassa_recurring_enabled(settings)
             ):
                 return None
             plan, user = await self._pricer.load_purchasable_plan(
@@ -98,11 +94,7 @@ class GetCheckoutRecurringTermsUseCase(
             return None
         return await build_recurring_terms(
             texts=self._recurring_terms_texts,
-            policy=recurring_policy(
-                yookassa_checkout_settings(
-                    settings, reviewer=actor.is_review_account, in_telegram=data.in_telegram
-                )
-            ),
+            policy=recurring_policy(settings),
             user_id=actor.id,
             plan_id=plan.id,
             target_subscription_id=data.target_subscription_id,

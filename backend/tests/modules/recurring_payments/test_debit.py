@@ -18,6 +18,7 @@ from app.core.db.models import (
     RecurringPayment,
     Subscription,
     Transaction,
+    User,
 )
 from app.core.enums import (
     Currency,
@@ -162,6 +163,17 @@ async def test_blocked_customer_is_not_charged(case, user_repository, uow) -> No
         await user_repository.set_blocked(case.user.id, True)
     await case.worker.system()
     assert not case.provider.posts
+
+
+async def test_review_account_is_not_charged(case, session, uow) -> None:
+    async with uow:
+        await session.execute(
+            update(User).where(User.id == case.user.id).values(is_review_account=True)
+        )
+    await case.worker.system()
+    assert not case.provider.posts
+    state = await case.get_state(case.user, case.subscription.id)
+    assert state.last_error == RecurringReason.SUBSCRIPTION_UNAVAILABLE
 
 
 async def test_plaintext_tokens_are_not_stored_or_returned(case, session) -> None:
