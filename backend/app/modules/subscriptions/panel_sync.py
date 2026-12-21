@@ -39,6 +39,7 @@ from app.modules.subscriptions.events import (
     PanelSyncDirection,
     PanelSyncStartedEvent,
     StatusSyncSource,
+    SwitchOffSource,
 )
 from app.modules.subscriptions.grace import grace_end_echo
 from app.modules.subscriptions.panel import (
@@ -198,6 +199,20 @@ def imported_row(
         plan_snapshot=snapshot,
         panel_created_at=user.created_at,
     )
+
+
+async def create_imported(
+    repository: SubscriptionRepository,
+    user: UserResponseDto,
+    owner: UserDto,
+    plans: Sequence[PlanDto],
+) -> SubscriptionDto:
+    """The row for a panel user the shop has no row for; one switched off there carries
+    the panel's reason, as a webhook would give it."""
+    created = await repository.create(imported_row(user, owner, plans))
+    if created.status is not SubscriptionStatus.DISABLED:
+        return created
+    return await repository.add_switch_off(created.id, SwitchOffSource.PANEL, now=datetime_now())
 
 
 def from_panel(

@@ -78,6 +78,23 @@ def credit_segments(subscriptions: Sequence[Mapping[str, Any]]) -> list[dict[str
     return result
 
 
+def switch_offs(
+    legacy_rows: Sequence[Mapping[str, Any]], subscriptions: Sequence[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """Why each switched-off row is off: the old app's channel-leave pause, otherwise
+    unknown (an admin's switch-off and a blacklist one look the same in old rows)."""
+    paused = {int(row["id"]) for row in legacy_rows if row.get("disabled_by_channel_leave")}
+    return [
+        {
+            "subscription_id": sub["id"],
+            "source": "CHANNEL" if sub["id"] in paused else "PANEL",
+            "created_at": sub["updated_at"],
+        }
+        for sub in subscriptions
+        if sub["status"] is SubscriptionStatus.DISABLED
+    ]
+
+
 def migrated_subscription_ids(result: Sequence[Mapping[str, Any]]) -> set[int]:
     return {int(item["id"]) for item in result}
 
@@ -228,7 +245,6 @@ def transform_subscriptions(
             remnawave_user_id=panel_id,
             first_connected_at=index.first_connected_at.get(panel_id),
             panel_created_at=index.created_at.get(panel_id),
-            paused_by_channel_leave=bool(row.get("disabled_by_channel_leave")),
             plan_snapshot=convert_plan_snapshot(
                 old_snapshot, public_code=public_code, price_paid=price, currency=currency
             ),

@@ -36,6 +36,7 @@ from app.modules.subscriptions.events import PanelSyncDirection
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel_sync import (
     claim_panel_sync,
+    create_imported,
     holding_panel_sync,
     match_shop_user,
     release_panel_sync,
@@ -992,3 +993,20 @@ async def test_fake_stream_filters_by_telegram_id_and_email(
         ResolveUserRequestBodyDto(username=remnawave_store[91_006]["username"])
     )
     assert resolved.id == 91_006
+
+
+@pytest.mark.parametrize(("status", "sources"), [("DISABLED", ["PANEL"]), ("ACTIVE", [])])
+async def test_an_import_switched_off_in_the_panel_carries_the_panels_reason(
+    status: str,
+    sources: list[str],
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+) -> None:
+    owner = await user_repository.create(CreateUserDto(name="owner", telegram_id=89_091))
+    panel_user = UserResponseDto.model_validate(
+        _panel_user(89_091 if status == "DISABLED" else 89_092, status=status)
+    )
+
+    created = await create_imported(subscription_repository, panel_user, owner, [])
+
+    assert [off.source.value for off in created.switch_offs] == sources

@@ -30,7 +30,11 @@ from app.modules.subscriptions.eligibility import (
     lock_live_subscription,
     subscription_owner,
 )
-from app.modules.subscriptions.events import SubscriptionEditedEvent
+from app.modules.subscriptions.events import (
+    SubscriptionEditedEvent,
+    SwitchOffLiftedBy,
+    SwitchOffSource,
+)
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import (
     panel_update,
@@ -49,6 +53,22 @@ class ExtendUnansweredError(RemnawavePanelUnavailableError):
     def __init__(self, counted_from: datetime) -> None:
         super().__init__("The panel gave no answer to an extended expiry")
         self.counted_from = counted_from
+
+
+def _switched_off_by_expiry_only(subscription: SubscriptionDto) -> bool:
+    """More days switch it on: nothing but the expiry rule keeps it off."""
+    return bool(subscription.switch_offs) and all(
+        off.source is SwitchOffSource.EXPIRY for off in subscription.switch_offs
+    )
+
+
+def _turns_on(locked: SubscriptionDto, by_expiry_only: bool) -> bool:
+    # the rule's reason, not the status: it is put before the rule's panel call, while the
+    # row is still EXPIRED
+    return by_expiry_only or (
+        # the panel user may still be off: the push that turns it on failed
+        locked.panel_restore_due_at is not None and locked.status is SubscriptionStatus.ACTIVE
+    )
 
 
 def _counted_from(locked: SubscriptionDto, data: ExtendSubscriptionDto) -> datetime:
@@ -99,6 +119,7 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
         locked: Optional[SubscriptionDto] = None
         grace: Optional[GraceSettingsDto] = None
         pushed = False
+        by_expiry_only = False
         try:
             async with self._uow:
                 await get_manageable_subscription(
@@ -111,6 +132,7 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                 locked = await lock_live_subscription(
                     self._subscription_repository, data.subscription_id
                 )
+                by_expiry_only = _switched_off_by_expiry_only(locked)
                 if locked.is_unlimited:
                     raise ValidationError(
                         "An unlimited subscription can't be extended",
@@ -147,13 +169,8 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                     if grace is not None
                     else panel_update(id=subscription.remnawave_user_id, expire_at=expire_at)
                 )
-                # the rule's mark, not the status: it is set before the rule's panel call,
-                # while the row is still EXPIRED
-                if locked.expiry_disabled_at is not None or (
-                    # the panel user may still be off: the push that turns it on failed
-                    locked.panel_restore_due_at is not None
-                    and locked.status is SubscriptionStatus.ACTIVE
-                ):
+                subscription = await self._end_expiry_switch_off(subscription, by_expiry_only)
+                if _turns_on(locked, by_expiry_only):
                     request = request.model_copy(update={"status": UserStatus.ACTIVE})
                 try:
                     panel_user = await self._remnawave_sdk.users.update_user(request)
@@ -161,7 +178,9 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                     raise ExtendUnansweredError(counted_from) from error
                 pushed = True
                 subscription = await self._lifecycle_service.sync_status(
-                    subscription.id, SubscriptionStatus(panel_user.status)
+                    subscription.id,
+                    SubscriptionStatus(panel_user.status),
+                    lifted_by=SwitchOffLiftedBy.ADMIN,
                 )
                 await self._event_publisher.publish(
                     SubscriptionEditedEvent(
@@ -177,7 +196,7 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
                 await revert_panel_to_owner(
                     self._remnawave_sdk, self._subscription_repository, self._uow, locked, grace
                 )
-                if locked.expiry_disabled_at is not None:
+                if by_expiry_only:
                     await restore_expiry_switch_off(
                         self._remnawave_sdk,
                         self._subscription_repository,
@@ -189,6 +208,19 @@ class ExtendSubscriptionUseCase(UseCase[ExtendSubscriptionDto, SubscriptionDto])
 
         logger.info(f"{actor.log} Extended subscription '{subscription.id}' by {data.days} days")
         return subscription
+
+    async def _end_expiry_switch_off(
+        self, subscription: SubscriptionDto, by_expiry_only: bool
+    ) -> SubscriptionDto:
+        # the term runs again, the other reasons keep it off; alone, switching on lifts it
+        if by_expiry_only or subscription.expiry_disabled_at is None:
+            return subscription
+        return await self._subscription_repository.lift_switch_off(
+            subscription.id,
+            SwitchOffSource.EXPIRY,
+            lifted_by=SwitchOffLiftedBy.ADMIN,
+            now=datetime_now(),
+        )
 
     async def _check_no_renewal_in_flight(
         self, locked: SubscriptionDto, data: ExtendSubscriptionDto

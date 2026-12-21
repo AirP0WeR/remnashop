@@ -32,6 +32,7 @@ from app.modules.subscriptions.dto import (
     PurchaseSubscriptionDto,
     SubscriptionDto,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserDto
@@ -221,6 +222,33 @@ async def drop_connections(remnawave_sdk: RemnawaveSDK, remnawave_user_id: int) 
         logger.exception(f"Failed to drop connections of panel user '{remnawave_user_id}'")
 
 
+async def turn_on(
+    remnawave_sdk: RemnawaveSDK,
+    subscription: SubscriptionDto,
+    grace: GraceSettingsDto,
+    *,
+    expire_at: Optional[datetime] = None,
+) -> SubscriptionStatus:
+    """Switches a panel user back on; the status the panel now holds. `expire_at`: the
+    term moved on by the pause, which takes it out of grace."""
+    users = remnawave_sdk.users
+    if expire_at is not None:
+        moved = subscription.model_copy(update={"expire_at": expire_at, "grace_until": None})
+        left_grace = grace if subscription.grace_until is not None else None
+        request = restore(moved, left_grace=left_grace).model_copy(
+            update={"status": UserStatus.ACTIVE}
+        )
+        return SubscriptionStatus((await users.update_user(request)).status)
+    if subscription.grace_until is not None:
+        # real expiry is past: the panel goes back to the grace config, the row stays EXPIRED
+        # ponytail: grace_until already past but EndGrace not run yet (up to a minute) leaves
+        # the panel DISABLED and the row EXPIRED; restore with the ended grace if that matters
+        expired = subscription.model_copy(update={"status": SubscriptionStatus.EXPIRED})
+        await users.update_user(restore(expired, grace=grace))
+        return SubscriptionStatus.EXPIRED
+    return SubscriptionStatus((await users.enable_user(subscription.remnawave_user_id)).status)
+
+
 async def restore_expiry_switch_off(
     sdk: RemnawaveSDK,
     repository: SubscriptionRepository,
@@ -241,9 +269,10 @@ async def restore_expiry_switch_off(
         current = await repository.get_by_id_for_update(subscription.id)
         if current.status is SubscriptionStatus.DELETED:
             return
+        # the reason first: the row reaching DISABLED without one reads as the panel's
+        await repository.add_switch_off(subscription.id, SwitchOffSource.EXPIRY, now=datetime_now())
         # turning it on for the payment may have synced it out of DISABLED already
         await lifecycle.sync_status(subscription.id, SubscriptionStatus.DISABLED)
-        await repository.set_expiry_disabled_at(subscription.id, datetime_now())
 
 
 def restore(

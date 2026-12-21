@@ -40,6 +40,8 @@ _COMPANIONS = frozenset(
         "PreviewBroadcastAudienceUseCase",
         "PreviewBroadcastEmailUseCase",
         "PreviewPricingChangeUseCase",
+        # the disable route's indefinite hold
+        "PlaceSilentHoldUseCase",
         # a narrower form of the expiry edit
         "ExtendSubscriptionUseCase",
         # a bulk job's progress, readable with the list it was selected from

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.uow import UnitOfWork
 from app.core.enums import CreditSegmentKind, Currency, SubscriptionStatus
+from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now
 from app.modules.plans.dto import PlanDto
 from app.modules.pricing.repository import PricingRepository
@@ -22,10 +23,18 @@ from app.modules.subscriptions.dto import (
     CreateSubscriptionDto,
     PlanSnapshot,
     SubscriptionDto,
+    SwitchOffDto,
 )
 from app.modules.subscriptions.eligibility import PurchaseEligibility
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import SwitchOffService
+from app.modules.subscriptions.usecases import (
+    LiftSubscriptionHoldUseCase,
+    PlaceSilentHoldUseCase,
+    PlaceSubscriptionHoldUseCase,
+    SetSubscriptionEnabledUseCase,
+)
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
@@ -191,3 +200,65 @@ async def add_paid_term(session: AsyncSession, subscription: SubscriptionDto) ->
             ends_at=subscription.expire_at if snapshot.duration_days > 0 else None,
         )
     )
+
+
+def make_switch_offs(session: AsyncSession, sdk: RemnawaveSDK, uow: UnitOfWork) -> SwitchOffService:
+    subscriptions = SubscriptionRepository(session)
+    return SwitchOffService(
+        subscriptions,
+        SettingsRepository(session),
+        SubscriptionLifecycleService(subscriptions, CreditSegmentRepository(session)),
+        sdk,
+        uow,
+    )
+
+
+def make_place_hold(
+    session: AsyncSession,
+    sdk: RemnawaveSDK,
+    uow: UnitOfWork,
+    publisher: EventPublisher,
+    use_case: type[PlaceSubscriptionHoldUseCase] = PlaceSubscriptionHoldUseCase,
+) -> PlaceSubscriptionHoldUseCase:
+    subscriptions = SubscriptionRepository(session)
+    return use_case(
+        subscriptions,
+        UserRepository(session),
+        make_switch_offs(session, sdk, uow),
+        sdk,
+        SubscriptionLifecycleService(subscriptions, CreditSegmentRepository(session)),
+        publisher,
+        uow,
+    )
+
+
+def make_lift_hold(
+    session: AsyncSession, sdk: RemnawaveSDK, uow: UnitOfWork, publisher: EventPublisher
+) -> LiftSubscriptionHoldUseCase:
+    return LiftSubscriptionHoldUseCase(
+        SubscriptionRepository(session),
+        UserRepository(session),
+        make_switch_offs(session, sdk, uow),
+        publisher,
+        uow,
+    )
+
+
+def make_set_enabled(
+    session: AsyncSession, sdk: RemnawaveSDK, uow: UnitOfWork, publisher: EventPublisher
+) -> SetSubscriptionEnabledUseCase:
+    silent = make_place_hold(session, sdk, uow, publisher, PlaceSilentHoldUseCase)
+    assert isinstance(silent, PlaceSilentHoldUseCase)
+    return SetSubscriptionEnabledUseCase(
+        SubscriptionRepository(session),
+        UserRepository(session),
+        make_switch_offs(session, sdk, uow),
+        silent,
+        publisher,
+        uow,
+    )
+
+
+def admin_hold(subscription: SubscriptionDto) -> SwitchOffDto:
+    assert subscription.admin_hold is not None
+    return subscription.admin_hold

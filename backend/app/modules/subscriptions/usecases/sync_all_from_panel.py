@@ -31,11 +31,11 @@ from app.modules.subscriptions.events import (
     StatusSyncSource,
 )
 from app.modules.subscriptions.panel_sync import (
+    create_imported,
     differs_from_panel,
     finish_panel_sync,
     from_panel,
     holding_panel_sync,
-    imported_row,
     match_shop_user,
     named_shop_user,
     scan_panel,
@@ -229,8 +229,8 @@ class SyncAllFromPanelUseCase(UseCase[SyncFromPanelOptionsDto, PanelSyncResultDt
                                 f"user '{owner.id}' is at the subscription cap"
                             )
                             continue
-                    created = await self._subscription_repository.create(
-                        imported_row(user, owner, plans)
+                    created = await create_imported(
+                        self._subscription_repository, user, owner, plans
                     )
             except Exception:
                 logger.exception(f"Import of panel user {user.id} failed")

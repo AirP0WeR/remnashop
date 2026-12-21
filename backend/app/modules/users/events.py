@@ -79,6 +79,7 @@ class CabinetRegistrationBlockedEvent(UserEvent):
 class UsersBulkUnblockedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.USER
     count: int
+    user_ids: list[int] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)

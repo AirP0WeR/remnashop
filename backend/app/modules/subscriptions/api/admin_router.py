@@ -27,6 +27,7 @@ from app.modules.subscriptions.api.schemas import (
     PanelSyncPullRequest,
     PanelSyncPushRequest,
     PanelSyncStatusResponse,
+    PlaceSubscriptionHoldRequest,
     PushToPanelRequest,
     SubscriptionBulkExtendRequest,
     SubscriptionBulkFilterRequest,
@@ -45,9 +46,11 @@ from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
+    LiftSubscriptionHoldDto,
     LinkPanelUserDto,
     ListSubscriptionsDto,
     LookupPanelUserDto,
+    PlaceSubscriptionHoldDto,
     PushSubscriptionToPanelDto,
     SetSubscriptionEnabledDto,
     StartSubscriptionBulkJobDto,
@@ -73,11 +76,13 @@ from app.modules.subscriptions.usecases import (
     GetSubscriptionUseCase,
     GetUserPanelCandidatesUseCase,
     GrantSubscriptionUseCase,
+    LiftSubscriptionHoldUseCase,
     LinkPanelUserUseCase,
     ListMissingPanelSquadsUseCase,
     ListPanelSquadsUseCase,
     ListSubscriptionsUseCase,
     LookupPanelUserUseCase,
+    PlaceSubscriptionHoldUseCase,
     PullSubscriptionFromPanelUseCase,
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
@@ -522,6 +527,47 @@ async def disable_subscription(
     subscription = await use_case(
         actor, SetSubscriptionEnabledDto(subscription_id=subscription_id, enabled=False)
     )
+    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
+
+
+@router.post(
+    "/{subscription_id:int}/actions/hold",
+    response_model=SubscriptionResponse,
+    responses=error_responses(400, 404, 503),
+)
+@inject
+async def hold_subscription(
+    subscription_id: int,
+    payload: PlaceSubscriptionHoldRequest,
+    use_case: FromDishka[PlaceSubscriptionHoldUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    subscription = await use_case(
+        actor,
+        PlaceSubscriptionHoldDto(
+            subscription_id=subscription_id,
+            until=payload.until,
+            reason=payload.reason,
+            comment=payload.comment,
+            notify_customer=payload.notify_customer,
+            return_days=payload.return_days,
+        ),
+    )
+    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
+
+
+@router.post(
+    "/{subscription_id:int}/actions/lift-hold",
+    response_model=SubscriptionResponse,
+    responses=error_responses(400, 404, 503),
+)
+@inject
+async def lift_subscription_hold(
+    subscription_id: int,
+    use_case: FromDishka[LiftSubscriptionHoldUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    subscription = await use_case(actor, LiftSubscriptionHoldDto(subscription_id=subscription_id))
     return SubscriptionResponse.model_validate(subscription, from_attributes=True)
 
 

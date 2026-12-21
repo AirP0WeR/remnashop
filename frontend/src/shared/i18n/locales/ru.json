@@ -984,6 +984,7 @@
       "ReferralSettingsChangedEvent": "Настройки рефералов изменены",
       "SubscriptionEditedEvent": "Подписка изменена администратором",
       "SubscriptionGrantedEvent": "Подписка выдана",
+      "SubscriptionSwitchOffEvent": "Подписка остановлена",
       "SubscriptionExpiringEvent": "Подписка скоро истечёт",
       "SubscriptionExpiredEvent": "Подписка истекла",
       "SubscriptionGraceStartedEvent": "Начался грейс-период",
@@ -1223,7 +1224,7 @@
       },
       "SubscriptionEditedEvent": {
         "update": "Подписка изменена администратором",
-        "enable": "Подписка включена",
+        "enable": "Подписка возобновлена",
         "disable": "Подписка выключена",
         "delete": "Подписка удалена",
         "reissue": "Ссылка подписки перевыпущена",
@@ -1236,6 +1237,11 @@
         "push_to_panel": "Подписка отправлена в панель",
         "refund_rollback": "Подписка откачена после возврата",
         "extend": "Подписка продлена"
+      },
+      "SubscriptionSwitchOffEvent": {
+        "add": "Подписка остановлена",
+        "update": "Остановка подписки изменена",
+        "lift": "Остановка подписки снята"
       },
       "TranslationChangedEvent": {
         "update": "Переводы изменены",
@@ -2827,7 +2833,9 @@
     "SUBSCRIPTIONS_DELETE_ALL": "Удаление всех подписок пользователя",
     "SUBSCRIPTIONS_GRANT": "Выдача подписок",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Смена плана подписок",
-    "SUBSCRIPTIONS_STATUS_MANAGE": "Включение и выключение подписок",
+    "SUBSCRIPTIONS_STATUS_MANAGE": "Принудительное возобновление и отключение подписок",
+    "SUBSCRIPTIONS_HOLD_PLACE": "Постановка подписок на паузу",
+    "SUBSCRIPTIONS_HOLD_LIFT": "Снятие подписок с паузы",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Сброс трафика подписок",
     "SUBSCRIPTIONS_LINK_REISSUE": "Перевыпуск ссылок подписок",
     "SUBSCRIPTIONS_DEVICES_VIEW": "Просмотр устройств подписок",
@@ -4546,7 +4554,6 @@
     "trial": "Пробная",
     "grace": "Льготный период",
     "graceUntil": "Льготный период до {{date}}",
-    "disabledByExpiry": "Отключена после истечения",
     "unlimited": "Без ограничений",
     "trafficUnlimited": "Трафик ∞",
     "devicesUnlimited": "Устройства ∞",
@@ -4563,8 +4570,9 @@
       "ACTIVE": "Активна",
       "LIMITED": "Ограничена",
       "EXPIRED": "Истекла",
-      "DISABLED": "Отключена",
-      "DELETED": "Удалена"
+      "DISABLED": "Остановлена",
+      "DELETED": "Удалена",
+      "PAUSED": "Пауза"
     },
     "fields": {
       "traffic": "Трафик",
@@ -4636,7 +4644,7 @@
     "groups": {
       "soon": "Истекают в ближайшие 7 дней",
       "active": "Действующие",
-      "inactive": "Истёкшие и отключённые"
+      "inactive": "Истёкшие и остановленные"
     },
     "grant": {
       "open": "Выдать подписку",
@@ -4705,23 +4713,67 @@
       "error": "Не удалось удалить устройство."
     },
     "actions": {
+      "resume": "Возобновить",
+      "resumed": "Подписка возобновлена.",
       "showQr": "Показать QR-код",
       "qrTitle": "QR-код для подключения",
       "qrCopy": "Копировать картинку",
       "qrCopied": "QR-код скопирован.",
       "qrCopyFailed": "Не удалось скопировать QR-код.",
       "qrFailed": "Не удалось построить QR-код для этой ссылки.",
-      "enable": "Включить",
-      "disable": "Отключить",
-      "enabled": "Подписка включена.",
-      "disabled": "Подписка отключена.",
       "resetTraffic": "Сбросить трафик",
       "trafficReset": "Трафик сброшен.",
       "reissue": "Перевыпустить ссылку",
       "reissueConfirmTitle": "Перевыпустить ссылку?",
       "reissueConfirm": "Текущая ссылка перестанет работать у клиента.",
       "reissued": "Ссылка перевыпущена.",
-      "error": "Не удалось выполнить действие."
+      "error": "Не удалось выполнить действие.",
+      "hold": "Поставить на паузу",
+      "changeHold": "Изменить паузу",
+      "held": "Подписка поставлена на паузу.",
+      "holdChanged": "Пауза изменена.",
+      "liftedStillOff": "Пауза снята, но подписка ещё остановлена {{reasons}}.",
+      "resumeConfirmTitle": "Возобновить подписку?",
+      "resumeConfirmReasons": "Снимется остановка {{reasons}}.",
+      "resumeConfirm": "Подписка снова заработает.",
+      "resumeConfirmWithPause": "Вместе с паузой снимется остановка {{reasons}}.",
+      "resumeExpired": "Срок подписки истёк: полностью она заработает только после продления.",
+      "stopBy": {
+        "EXPIRY": "по истечении срока",
+        "BLACKLIST": "по чёрному списку",
+        "CHANNEL": "за выход из канала",
+        "PANEL": "в панели"
+      }
+    },
+    "hold": {
+      "title": "Поставить на паузу",
+      "comment": "Комментарий",
+      "submit": "Поставить на паузу",
+      "error": "Не удалось поставить подписку на паузу.",
+      "torrents_one": "Жалоб на торренты за 7 дней: {{count}}",
+      "torrents_few": "Жалоб на торренты за 7 дней: {{count}}",
+      "torrents_many": "Жалоб на торренты за 7 дней: {{count}}",
+      "torrents_other": "Жалоб на торренты за 7 дней: {{count}}",
+      "reasons": {
+        "TORRENT": "Торренты",
+        "SHARING": "Передача подписки",
+        "ABUSE": "Нарушение правил",
+        "PAYMENT_REVIEW": "Проверка платежа",
+        "OTHER": "Другое"
+      },
+      "short": {
+        "m30": "30 мин",
+        "h1": "1 ч",
+        "h24": "24 ч",
+        "d7": "7 дн",
+        "forever": "∞",
+        "custom": "Дата"
+      },
+      "pickDate": "Выберите дату",
+      "notify": "Уведомить клиента",
+      "returnDays": "Вернуть дни после снятия",
+      "returnDaysHint": "Срок подписки продлится на время паузы",
+      "notifyHint": "Клиент получит сообщение о паузе с комментарием"
     },
     "panelSync": {
       "menuItem": "Синхронизация с панелью",
@@ -4811,9 +4863,20 @@
       "expiring": "Истекают скоро",
       "expiringHint": "За 7 дней, из них {{count}} за сутки",
       "limited": "Ограничены",
-      "disabledHint": "Отключено: {{count}}",
+      "disabledHint": "Остановлено: {{count}}",
       "neverConnected": "Не подключались",
       "neverConnectedHint": "{{percent}} от платных"
+    },
+    "switchOff": {
+      "pause": "Пауза",
+      "noEnd": "Без срока",
+      "EXPIRY": "Истёк срок",
+      "CHANNEL": "Вышел из канала",
+      "BLACKLIST": "Чёрный список",
+      "PANEL": "Отключена в панели",
+      "until": "До {{date}}",
+      "returnDays": "дни вернутся после снятия",
+      "afterLift": "После снятия паузы останется"
     }
   },
   "donate": {
@@ -5539,6 +5602,7 @@
     "SUBSCRIPTION_DELETED": "Подписка удалена.",
     "SUBSCRIPTION_DISABLED": "Подписка отключена.",
     "SUBSCRIPTION_EXPIRE_AT_IN_PAST": "Дата окончания должна быть в будущем.",
+    "SUBSCRIPTION_HOLD_UNTIL_INVALID": "Выберите конец паузы в будущем, не дальше чем через год.",
     "TRIAL_NOT_RENEWABLE": "Пробный период нельзя продлить или сменить тариф. Купите подписку.",
     "SUBSCRIPTION_LIMIT_REACHED": "Достигнут лимит подписок.",
     "SUBSCRIPTION_MISSING_IN_PANEL": "В панели нет пользователя для этой подписки: отправьте её в панель или удалите.",

@@ -82,6 +82,15 @@ frg-subscription-card-grace = • <b>Grace period</b>{ $grace_until ->
         [none] {""}
        *[other] {" "}until { $grace_until }
     }
+frg-subscription-card-hold = • <b>Disabled until</b>: { $until }
+    { $reason ->
+        [TORRENT] We noticed torrent traffic, which the service rules forbid.
+        [SHARING] We noticed the subscription in use on too many devices, getting around the device limit.
+        [ABUSE] We noticed a breach of the service rules.
+        [PAYMENT_REVIEW] We are reviewing your payment.
+       *[other] { $reason }
+    }
+    <i>{ $comment }</i>
 frg-subscription-traffic-limit = { $traffic_limit } GB
 msg-window-gone = This screen is no longer available.
 msg-start-welcome = Welcome!
@@ -219,6 +228,7 @@ msg-subscription-card =
     }
     • <b>Expires</b>: { $expire_at_local }
     { $grace }
+    { $hold }
     </blockquote>
 
     { $auto_renew }

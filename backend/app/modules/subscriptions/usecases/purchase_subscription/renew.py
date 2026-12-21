@@ -30,6 +30,7 @@ from app.modules.subscriptions.panel import (
     revert_panel_to_owner,
 )
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import paused_meanwhile, switch_back_off
 from app.modules.subscriptions.unlimited import (
     expiry_after,
     is_unlimited_expiry,
@@ -74,11 +75,7 @@ class RenewPurchase:
                 target = await self._successor(target, data)
             # before the panel call: refusing after it would leave the panel
             # extended and a pinned key a caller can only retry, never undo
-            if (
-                data.refuse_disabled_target
-                and target.status is SubscriptionStatus.DISABLED
-                and not target.disabled_by_expiry
-            ):
+            if data.refuse_disabled_target and not target.renewal_allowed:
                 raise ValidationError(
                     "Cannot renew a disabled subscription", code=ErrorCode.SUBSCRIPTION_DISABLED
                 )
@@ -274,9 +271,12 @@ class RenewPurchase:
             left_grace: Optional[GraceSettingsDto] = None
             if target.grace_until is not None or locked.grace_until is not None:
                 left_grace = await self._settings_repository.get_grace_settings()
+            paused = paused_meanwhile(target, locked)
             # the expiry rule switched it off while the panel call ran, or turning it back
             # on failed
-            revived = turn_on_after or (locked.disabled_by_expiry and not target.disabled_by_expiry)
+            revived = not paused and (
+                turn_on_after or (locked.disabled_by_expiry and not target.disabled_by_expiry)
+            )
             subscription = await self._lifecycle_service.renew(
                 locked.id,
                 expire_at,
@@ -315,6 +315,10 @@ class RenewPurchase:
             )
 
         await self._push_after_commit(subscription, left_grace, revived=revived)
+        if paused and target.disabled_by_expiry:
+            await switch_back_off(
+                self._remnawave_sdk, self._subscription_repository, self._uow, subscription
+            )
 
         logger.info(
             f"{actor.log} Renewed subscription '{subscription.id}' by {data.duration_days}d"

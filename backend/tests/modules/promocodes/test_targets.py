@@ -20,7 +20,8 @@ from app.modules.promocodes.targets import PromocodeTargets, reward_takes_effect
 from app.modules.promocodes.usecases import ListPromocodeTargetsUseCase
 from app.modules.referrals import ReferralRepository
 from app.modules.subscriptions import PanelTrafficUsage
-from app.modules.subscriptions.dto import CreateSubscriptionDto, SubscriptionDto
+from app.modules.subscriptions.dto import CreateSubscriptionDto, SubscriptionDto, SwitchOffDto
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto
@@ -77,7 +78,11 @@ def test_duration_reward_skips_an_unlimited_subscription() -> None:
 
 def test_days_bring_back_a_subscription_the_expiry_rule_switched_off() -> None:
     switched_off = _sub(
-        SubscriptionStatus.DISABLED, expire_at=NOW - timedelta(days=40), expiry_disabled_at=NOW
+        SubscriptionStatus.DISABLED,
+        expire_at=NOW - timedelta(days=40),
+        switch_offs=[
+            SwitchOffDto(subscription_id=1, source=SwitchOffSource.EXPIRY, created_at=NOW)
+        ],
     )
 
     assert _takes(switched_off, DURATION, 10)

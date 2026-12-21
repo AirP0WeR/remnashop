@@ -20,9 +20,14 @@ from app.core.utils.time import datetime_now
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.change_credit import ChangeCreditCalculator
 from app.modules.subscriptions.domain import SupersededError
-from app.modules.subscriptions.dto import PlanSnapshot, PurchaseSubscriptionDto, SubscriptionDto
+from app.modules.subscriptions.dto import (
+    PlanSnapshot,
+    PurchaseSubscriptionDto,
+    SubscriptionDto,
+    SwitchOffDto,
+)
 from app.modules.subscriptions.eligibility import get_owned_target
-from app.modules.subscriptions.events import SubscriptionChangedEvent
+from app.modules.subscriptions.events import SubscriptionChangedEvent, SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import (
@@ -36,6 +41,10 @@ from app.modules.subscriptions.panel import (
 )
 from app.modules.subscriptions.ports import RecurringPaymentCloser
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import (
+    carry_switch_offs,
+    switch_back_off,
+)
 from app.modules.subscriptions.unlimited import expiry_after, term_anchor, term_days
 
 
@@ -156,6 +165,7 @@ class ChangePurchase:
                 ):
                     raise _TargetMovedError(locked_old, switched_on=old.disabled_by_expiry)
                 panel_user = await self._past_switch_off(old, locked_old, panel_user)
+                paused = _paused(old, locked_old, plan, final_expire_at)
                 old_paid = await self._subscription_repository.is_paid(old.id)
                 await self._subscription_repository.mark_deleted(old.id)
                 updated = await self._subscription_repository.create(
@@ -163,12 +173,14 @@ class ChangePurchase:
                         data,
                         panel_user,
                         expire_at=final_expire_at,
-                        # an admin change can reach a disabled or expired panel user,
-                        # which configure_for_plan leaves as it is
-                        status=SubscriptionStatus(panel_user.status),
+                        status=_row_status(panel_user, paused=paused),
                         term_anchor_day=term.anchor_day,
                         replaced_paid=old_paid,
                     )
+                )
+                # a reason put after checkout stays on
+                updated = await carry_switch_offs(
+                    self._subscription_repository, locked_old, updated
                 )
                 await self._record_credit(old, updated, data, term)
                 if data.idempotency_key is not None:
@@ -193,21 +205,35 @@ class ChangePurchase:
         except _TargetMovedError:
             raise
         except Exception:
-            await self._revert_failed_change(old)
+            await self._revert_failed_change(old, enabled=_turns_on(old, plan, final_expire_at))
             raise
 
-        if data.duration_days == 0 and old.is_unlimited and data.price_paid == ZERO_AMOUNT:
-            # the credit paid for it all: switching back and forth mustn't buy a reset
-            data = replace(data, reset_traffic=False)
-        updated = await reset_traffic_if_paid(
-            self._remnawave_sdk, self._lifecycle_service, self._uow, data, updated
-        )
+        updated = await self._after_commit(old, updated, data, paused=paused)
 
         logger.info(
             f"{actor.log} Changed subscription '{old.id}' to plan '{plan.plan_id}' "
             f"({credit_days}d credit applied)"
         )
         return updated
+
+    async def _after_commit(
+        self,
+        old: SubscriptionDto,
+        updated: SubscriptionDto,
+        data: PurchaseSubscriptionDto,
+        *,
+        paused: bool,
+    ) -> SubscriptionDto:
+        if paused:
+            await switch_back_off(
+                self._remnawave_sdk, self._subscription_repository, self._uow, updated
+            )
+        if data.duration_days == 0 and old.is_unlimited and data.price_paid == ZERO_AMOUNT:
+            # the credit paid for it all: switching back and forth mustn't buy a reset
+            data = replace(data, reset_traffic=False)
+        return await reset_traffic_if_paid(
+            self._remnawave_sdk, self._lifecycle_service, self._uow, data, updated
+        )
 
     async def _past_switch_off(
         self, old: SubscriptionDto, locked_old: SubscriptionDto, panel_user: UpdateUserResponseDto
@@ -223,7 +249,7 @@ class ChangePurchase:
             panel_update(id=old.remnawave_user_id, status=UserStatus.ACTIVE)
         )
 
-    async def _revert_failed_change(self, old: SubscriptionDto) -> None:
+    async def _revert_failed_change(self, old: SubscriptionDto, *, enabled: bool) -> None:
         # no orphan: update_user changed old's own panel user. Best-effort
         # revert, so a DB failure doesn't leave the still-ACTIVE `old` on a
         # plan config nobody paid for, nor the rule's switch-off undone
@@ -237,6 +263,10 @@ class ChangePurchase:
                 self._uow,
                 old,
             )
+        elif enabled and old.status is SubscriptionStatus.DISABLED:
+            # a channel leave keeps the trial off: restore leaves the panel's status as is
+            with suppress(Exception):
+                await self._remnawave_sdk.users.disable_user(old.remnawave_user_id)
 
     async def _restore(self, row: SubscriptionDto) -> UpdateUserRequestDto:
         """The config a failed change puts back: the grace one while the row is in grace."""
@@ -262,7 +292,7 @@ class ChangePurchase:
             old.remnawave_user_id,
             plan,
             expire_at,
-            enable=_turns_on(old, expire_at),
+            enable=_turns_on(old, plan, expire_at),
         )
         if old.grace_until is None:
             return request
@@ -357,7 +387,37 @@ class ChangePurchase:
             )
 
 
-def _turns_on(old: SubscriptionDto, expire_at: datetime) -> bool:
+def _paused(
+    old: SubscriptionDto, locked_old: SubscriptionDto, plan: PlanSnapshot, expire_at: datetime
+) -> bool:
+    # the new row takes the pause, and the panel this change turned on goes back off after
+    # the commit
+    return _turns_on(old, plan, expire_at) and any(
+        off.source not in _ended_by(plan) for off in _put_meanwhile(old, locked_old)
+    )
+
+
+def _row_status(panel_user: UpdateUserResponseDto, *, paused: bool) -> SubscriptionStatus:
+    # an admin change can reach a disabled or expired panel user, which configure_for_plan
+    # leaves as it is
+    return SubscriptionStatus.DISABLED if paused else SubscriptionStatus(panel_user.status)
+
+
+def _turns_on(old: SubscriptionDto, plan: PlanSnapshot, expire_at: datetime) -> bool:
+    off_for_ended_reasons = old.status is SubscriptionStatus.DISABLED and all(
+        off.source in _ended_by(plan) for off in old.switch_offs
+    )
     return (
-        old.disabled_by_expiry or old.status is SubscriptionStatus.EXPIRED
+        off_for_ended_reasons or old.status is SubscriptionStatus.EXPIRED
     ) and expire_at > datetime_now()
+
+
+def _ended_by(plan: PlanSnapshot) -> frozenset[SwitchOffSource]:
+    # the new term ends the expiry's, and a paid row is out of the channel guard's reach
+    if plan.is_trial:
+        return frozenset({SwitchOffSource.EXPIRY})
+    return frozenset({SwitchOffSource.EXPIRY, SwitchOffSource.CHANNEL})
+
+
+def _put_meanwhile(old: SubscriptionDto, locked_old: SubscriptionDto) -> list[SwitchOffDto]:
+    return [off for off in locked_old.switch_offs if off not in old.switch_offs]

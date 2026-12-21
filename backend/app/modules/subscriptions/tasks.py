@@ -25,12 +25,14 @@ from app.modules.subscriptions.usecases import (
     ApplyBlacklistSubscriptionActionUseCase,
     FulfillPurchaseUseCase,
     GrantAddOnUseCase,
+    LiftBlacklistSwitchOffsUseCase,
     ProcessRemnawaveWebhookUseCase,
     PruneIdempotencyKeysUseCase,
     RestoreDuePanelConfigsUseCase,
     RunSubscriptionBulkLaneUseCase,
     SweepExpiryDisableUseCase,
     SweepGraceUseCase,
+    SweepSubscriptionHoldsUseCase,
     SyncAllFromPanelUseCase,
     SyncAllToPanelUseCase,
 )
@@ -107,6 +109,14 @@ async def apply_blacklist_subscription_action_task(
     await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=user_ids))
 
 
+@broker.task(retry_on_error=True, max_retries=3)
+@inject(patch_module=True)
+async def lift_blacklist_switch_offs_task(
+    user_id: int, use_case: FromDishka[LiftBlacklistSwitchOffsUseCase]
+) -> None:
+    await use_case.system(user_id)
+
+
 # a redelivered or retried chunk skips the ids it already took
 @broker.task(retry_on_error=True, max_retries=3)
 @inject(patch_module=True)
@@ -171,6 +181,16 @@ async def sweep_grace_task(
     use_case: FromDishka[SweepGraceUseCase], redis: FromDishka[Redis]
 ) -> None:
     async with cron_lock(redis, "grace_sweep", ttl_seconds=_MINUTE_CRON_LOCK_TTL_S) as acquired:
+        if acquired:
+            await use_case.system()
+
+
+@broker.task(schedule=[{"cron": "*/1 * * * *"}])
+@inject(patch_module=True)
+async def sweep_subscription_holds_task(
+    use_case: FromDishka[SweepSubscriptionHoldsUseCase], redis: FromDishka[Redis]
+) -> None:
+    async with cron_lock(redis, "hold_sweep", ttl_seconds=_MINUTE_CRON_LOCK_TTL_S) as acquired:
         if acquired:
             await use_case.system()
 

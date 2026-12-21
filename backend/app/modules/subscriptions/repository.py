@@ -20,12 +20,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_PAGE_SIZE, GRACE_ENTRY_WINDOW, INT32_MAX
 from app.core.db.errors import constraint_name
-from app.core.db.filters import in_ids, visible_rows
+from app.core.db.filters import active_switch_off, disabled_by_expiry, in_ids, visible_rows
 from app.core.db.models.addon_entitlement import AddOnEntitlement
 from app.core.db.models.addon_grant_idempotency import AddOnGrantIdempotency
 from app.core.db.models.plan import Plan
 from app.core.db.models.plan_duration import PlanDuration
 from app.core.db.models.subscription import Subscription
+from app.core.db.models.subscription_switch_off import SubscriptionSwitchOff
 from app.core.db.partial_update import apply_partial_update
 from app.core.enums import AddOnType, SubscriptionStatus
 from app.core.error_codes import ErrorCode
@@ -36,13 +37,16 @@ from app.modules.subscriptions.dto import (
     LIVE_STATUSES,
     AddOnEntitlementDto,
     CreateSubscriptionDto,
+    HoldReason,
     PlanSnapshot,
     SubscriptionConfigUpdateDto,
     SubscriptionDto,
     SubscriptionSort,
+    SwitchOffDto,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
 from app.modules.subscriptions.paid import is_paid_subscription
 
 # pg_advisory_xact_lock namespace key, paired with a user_id (keys in
@@ -118,18 +122,20 @@ class SubscriptionRepository:
             panel_created_at=row.panel_created_at,
             term_anchor_day=row.term_anchor_day,
             replaced_paid=row.replaced_paid,
-            paused_by_channel_leave=row.paused_by_channel_leave,
             grace_until=row.grace_until,
             grace_started_at=row.grace_started_at,
             grace_ended_at=row.grace_ended_at,
             panel_restore_due_at=row.panel_restore_due_at,
-            expiry_disabled_at=row.expiry_disabled_at,
             expiry_disable_handled_at=row.expiry_disable_handled_at,
             expiry_disable_warned_at=row.expiry_disable_warned_at,
             addon_entitlements=entitlements,
+            switch_offs=[self._to_switch_off_dto(off) for off in row.switch_offs],
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
+
+    def _to_switch_off_dto(self, row: SubscriptionSwitchOff) -> SwitchOffDto:
+        return SwitchOffDto.model_validate(row, from_attributes=True)
 
     def _to_state(self, row: Subscription) -> SubscriptionState:
         return SubscriptionState(
@@ -262,10 +268,7 @@ class SubscriptionRepository:
                 Subscription.user_id == user_id,
                 Subscription.status.in_(OWNED_STATUSES),
                 # switched off by the expiry rule: an expired one to the customer
-                or_(
-                    Subscription.status != SubscriptionStatus.DISABLED,
-                    Subscription.expiry_disabled_at.is_(None),
-                ),
+                ~disabled_by_expiry(),
             )
             .order_by(Subscription.id)
         )
@@ -585,7 +588,125 @@ class SubscriptionRepository:
         row.grace_until = state.grace_until
         row.grace_ended_at = state.grace_ended_at
         row.grace_started_at = None
+        await self.session.flush()
+        return await self.lift_all_switch_offs(
+            subscription_id, lifted_by=SwitchOffLiftedBy.SUPERSEDED, now=datetime_now()
+        )
 
+    async def _find_active_switch_off(
+        self, subscription_id: int, source: SwitchOffSource
+    ) -> Optional[SubscriptionSwitchOff]:
+        result = await self.session.scalars(
+            select(SubscriptionSwitchOff).where(
+                SubscriptionSwitchOff.subscription_id == subscription_id,
+                SubscriptionSwitchOff.source == source.value,
+                SubscriptionSwitchOff.lifted_at.is_(None),
+            )
+        )
+        return result.one_or_none()
+
+    async def add_switch_off(
+        self,
+        subscription_id: int,
+        source: SwitchOffSource,
+        *,
+        now: datetime,
+        until: Optional[datetime] = None,
+        reason: Optional[HoldReason] = None,
+        comment: Optional[str] = None,
+        notify_customer: bool = True,
+        return_days: bool = False,
+        actor_id: Optional[int] = None,
+    ) -> SubscriptionDto:
+        row = await self._get_or_raise(subscription_id)
+        active = await self._find_active_switch_off(subscription_id, source)
+        if active is None:
+            self.session.add(
+                SubscriptionSwitchOff(
+                    subscription_id=subscription_id,
+                    source=source.value,
+                    until=until,
+                    reason=reason.value if reason else None,
+                    comment=comment,
+                    notify_customer=notify_customer,
+                    return_days=return_days,
+                    actor_id=actor_id,
+                    created_at=now,
+                )
+            )
+        else:
+            active.until = until
+            active.reason = reason.value if reason else None
+            active.comment = comment
+            active.notify_customer = notify_customer
+            active.return_days = return_days
+            active.actor_id = actor_id
+        return await self._flushed_dto(row)
+
+    async def lift_switch_off(
+        self,
+        subscription_id: int,
+        source: SwitchOffSource,
+        *,
+        lifted_by: SwitchOffLiftedBy,
+        now: datetime,
+    ) -> SubscriptionDto:
+        row = await self._get_or_raise(subscription_id)
+        active = await self._find_active_switch_off(subscription_id, source)
+        if active is not None:
+            active.lifted_at = now
+            active.lifted_by = lifted_by.value
+        return await self._flushed_dto(row)
+
+    async def lift_all_switch_offs(
+        self, subscription_id: int, *, lifted_by: SwitchOffLiftedBy, now: datetime
+    ) -> SubscriptionDto:
+        row = await self._get_or_raise(subscription_id)
+        active = await self.session.scalars(
+            select(SubscriptionSwitchOff).where(
+                SubscriptionSwitchOff.subscription_id == subscription_id,
+                SubscriptionSwitchOff.lifted_at.is_(None),
+            )
+        )
+        for off in active:
+            off.lifted_at = now
+            off.lifted_by = lifted_by.value
+        return await self._flushed_dto(row)
+
+    async def claim_panel_lifts(self, ids: list[int], *, lifted_by: SwitchOffLiftedBy) -> bool:
+        """Relabels those of `ids` the panel's webhook lifted; whether any was."""
+        result = await self.session.execute(
+            update(SubscriptionSwitchOff)
+            .where(
+                in_ids(SubscriptionSwitchOff.id, ids),
+                SubscriptionSwitchOff.lifted_by == SwitchOffLiftedBy.PANEL.value,
+            )
+            .values(lifted_by=lifted_by.value)
+            .returning(SubscriptionSwitchOff.id)
+        )
+        return bool(result.scalars().all())
+
+    async def list_due_admin_holds(
+        self, now: datetime, limit: int, *, exclude_ids: Optional[list[int]] = None
+    ) -> list[SubscriptionDto]:
+        until = (
+            select(SubscriptionSwitchOff.until)
+            .where(
+                SubscriptionSwitchOff.subscription_id == Subscription.id,
+                SubscriptionSwitchOff.source == SwitchOffSource.ADMIN.value,
+                SubscriptionSwitchOff.lifted_at.is_(None),
+            )
+            .scalar_subquery()
+        )
+        return await self._list_where(
+            until <= now,
+            Subscription.status != SubscriptionStatus.DELETED,
+            ~in_ids(Subscription.id, exclude_ids or []),
+            limit=limit,
+            order=until,
+        )
+
+    async def _flushed_dto(self, row: Subscription) -> SubscriptionDto:
         await self.session.flush()
         await self.session.refresh(row)
         entitlements_by_subscription = await self._load_entitlements([row.id])
@@ -596,11 +717,6 @@ class SubscriptionRepository:
     ) -> None:
         row = await self._get_or_raise(subscription_id)
         setattr(row, column, value)
-        await self.session.flush()
-
-    async def set_paused_by_channel_leave(self, subscription_id: int, paused: bool) -> None:
-        row = await self._get_or_raise(subscription_id)
-        row.paused_by_channel_leave = paused
         await self.session.flush()
 
     async def set_url(self, subscription_id: int, url: str) -> SubscriptionDto:
@@ -757,7 +873,7 @@ class SubscriptionRepository:
             or_(
                 handled_at.is_(None),
                 handled_at < lapsed_at,
-                and_(Subscription.expiry_disabled_at.is_not(None), handled_at < claimed_before),
+                and_(active_switch_off(SwitchOffSource.EXPIRY.value), handled_at < claimed_before),
             ),
             limit=limit,
             order=handled_at,
@@ -781,11 +897,6 @@ class SubscriptionRepository:
             limit=limit,
             order=Subscription.expire_at,
         )
-
-    async def set_expiry_disabled_at(self, subscription_id: int, at: Optional[datetime]) -> None:
-        row = await self._get_or_raise(subscription_id)
-        row.expiry_disabled_at = at
-        await self.session.flush()
 
     async def set_expiry_disable_handled_at(
         self, subscription_id: int, at: Optional[datetime]

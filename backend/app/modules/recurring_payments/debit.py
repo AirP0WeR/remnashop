@@ -275,7 +275,8 @@ def _subscription_unavailable(
         or user.is_blocked
         or user.deleted_at is not None
         or subscription.expire_at < datetime_now() - timedelta(hours=terms.max_overdue_hours)
-        or subscription.status in {SubscriptionStatus.DELETED, SubscriptionStatus.DISABLED}
+        or subscription.status is SubscriptionStatus.DELETED
+        or not subscription.renewal_allowed
         or subscription.plan_snapshot.terms_differ(order.plan_snapshot)
         or subscription.plan_snapshot.plan_id != order.plan_id
     )

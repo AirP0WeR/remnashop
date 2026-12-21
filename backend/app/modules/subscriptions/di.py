@@ -20,6 +20,7 @@ from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.subscriptions.rollback import PurchaseRollbackService
 from app.modules.subscriptions.stats_repository import SubscriptionStatsRepository
+from app.modules.subscriptions.switch_offs import SwitchOffService
 from app.modules.subscriptions.tasks import (
     grant_addon_task,
     process_remnawave_webhook_task,
@@ -59,6 +60,8 @@ from app.modules.subscriptions.usecases import (
     GrantAddOnUseCase,
     GrantSubscriptionUseCase,
     HandleRemnawaveWebhookUseCase,
+    LiftBlacklistSwitchOffsUseCase,
+    LiftSubscriptionHoldUseCase,
     LinkPanelUserUseCase,
     ListActivePlansUseCase,
     ListDevicesUseCase,
@@ -69,6 +72,8 @@ from app.modules.subscriptions.usecases import (
     ListPanelSquadsUseCase,
     ListSubscriptionsUseCase,
     LookupPanelUserUseCase,
+    PlaceSilentHoldUseCase,
+    PlaceSubscriptionHoldUseCase,
     ProcessRemnawaveWebhookUseCase,
     PruneIdempotencyKeysUseCase,
     PublishPanelEventUseCase,
@@ -88,6 +93,7 @@ from app.modules.subscriptions.usecases import (
     StartSubscriptionBulkExtendUseCase,
     SweepExpiryDisableUseCase,
     SweepGraceUseCase,
+    SweepSubscriptionHoldsUseCase,
     SyncAllFromPanelUseCase,
     SyncAllToPanelUseCase,
     SyncSubscriptionStatusUseCase,
@@ -107,6 +113,7 @@ class SubscriptionsProvider(Provider):
         SubscriptionStatsRepository,
         PurchaseIdempotencyRepository,
         SubscriptionLifecycleService,
+        SwitchOffService,
         PurchaseEligibility,
         ChangeCreditCalculator,
         PanelSquadCatalog,
@@ -128,6 +135,9 @@ class SubscriptionsProvider(Provider):
         AdminReissueSubscriptionUseCase,
         ResetSubscriptionTrafficUseCase,
         SetSubscriptionEnabledUseCase,
+        PlaceSubscriptionHoldUseCase,
+        PlaceSilentHoldUseCase,
+        LiftSubscriptionHoldUseCase,
         ChangeSubscriptionPlanUseCase,
         GrantSubscriptionUseCase,
         DeleteSubscriptionUseCase,
@@ -142,6 +152,7 @@ class SubscriptionsProvider(Provider):
         DeleteAllDevicesUseCase,
         GrantAddOnUseCase,
         ApplyBlacklistSubscriptionActionUseCase,
+        LiftBlacklistSwitchOffsUseCase,
         PurchaseSubscriptionUseCase,
         ReissueSubscriptionUseCase,
         SyncSubscriptionStatusUseCase,
@@ -172,6 +183,7 @@ class SubscriptionsProvider(Provider):
         EndGraceUseCase,
         RestoreDuePanelConfigsUseCase,
         SweepGraceUseCase,
+        SweepSubscriptionHoldsUseCase,
         WarnOfExpiryDisableUseCase,
         DisableExpiredSubscriptionUseCase,
         SweepExpiryDisableUseCase,

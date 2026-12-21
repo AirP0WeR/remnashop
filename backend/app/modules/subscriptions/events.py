@@ -44,6 +44,25 @@ class PanelSyncDirection(UpperStrEnum):
 StatusSyncSource: TypeAlias = Literal["admin_pull", "panel_sync", "webhook", "grace_sweep"]
 
 
+class SwitchOffSource(UpperStrEnum):
+    ADMIN = auto()
+    EXPIRY = auto()
+    CHANNEL = auto()
+    BLACKLIST = auto()
+    PANEL = auto()
+
+
+class SwitchOffLiftedBy(UpperStrEnum):
+    TIMER = auto()
+    ADMIN = auto()
+    PAYMENT = auto()
+    CHANNEL = auto()
+    UNBLOCK = auto()
+    PANEL = auto()
+    # the switch-off it stood for never reached the panel
+    SUPERSEDED = auto()
+
+
 @dataclass(frozen=True, kw_only=True)
 class SubscriptionPurchasedEvent(UserEvent):
     category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
@@ -316,6 +335,26 @@ class SubscriptionEditedEvent(ActorTargetEvent):
     action: SubscriptionEditAction
     subscription_id: int
     changed_fields: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionSwitchOffEvent(ActorTargetEvent):
+    category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
+    action: Literal["add", "update", "lift"]
+    source: SwitchOffSource
+    subscription_id: int
+    until: Optional[str] = None
+    reason: Optional[str] = None
+    comment: Optional[str] = None
+    notify_customer: bool = True
+    return_days: bool = False
+    lifted_by: Optional[SwitchOffLiftedBy] = None
+    # False: lifted with the panel left off by another reason, or never switched off
+    restored: bool = True
+    # lifted with the term already over: nothing to connect to until a renewal
+    expired: bool = False
+    # lifted with the paused time given back: the new expiry
+    extended_until: Optional[str] = None
 
 
 @dataclass(frozen=True, kw_only=True)

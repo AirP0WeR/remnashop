@@ -9,6 +9,7 @@ from app.modules.subscriptions import (
     SubscriptionChangedEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
 )
@@ -20,6 +21,7 @@ NAMES_PLAN: Final[frozenset[str]] = frozenset(
         SubscriptionGrantedEvent.__name__,
         SubscriptionChangedEvent.__name__,
         RecurringPaymentUpcomingEvent.__name__,
+        SubscriptionSwitchOffEvent.__name__,
     }
 )
 
@@ -28,9 +30,11 @@ NAMES_PLAN: Final[frozenset[str]] = frozenset(
 _DATE_ARGS: Final[dict[str, str]] = {
     "grace_until": DATE_FORMAT,
     "disable_date": DATE_FORMAT,
+    "extended_until": DATE_FORMAT,
     "reset_date": DATE_FORMAT,
     "reset_at": DATETIME_FORMAT,
     "scheduled_at": DATETIME_FORMAT,
+    "until": DATETIME_FORMAT,
     "next_attempt_at": DATETIME_FORMAT,
 }
 

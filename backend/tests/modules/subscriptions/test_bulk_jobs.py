@@ -33,12 +33,14 @@ from app.modules.settings import SettingsRepository
 from app.modules.settings.dto import UpdateGraceSettingsDto
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.dto import (
+    HoldReason,
     RunSubscriptionBulkLaneDto,
     StartSubscriptionBulkJobDto,
     SubscriptionBulkFilterDto,
     SubscriptionDto,
     UpdateSubscriptionDto,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
@@ -56,7 +58,7 @@ from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.remnawave import FakeUserStore, _user_payload, make_fake_remnawave_transport
-from tests.modules.subscriptions.factories import create_subscription
+from tests.modules.subscriptions.factories import create_subscription, make_switch_offs
 
 _BULK_DELETE: Final[str] = "POST /api/users/bulk/delete"
 _BULK_EXTEND: Final[str] = "POST /api/users/bulk/extend-expiration-date"
@@ -66,11 +68,11 @@ _IP: Final[str] = "10.0.0.8"
 def _failing_once(real: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
     failed: list[bool] = []
 
-    async def call(*args: Any) -> Any:
+    async def call(*args: Any, **kwargs: Any) -> Any:
         if not failed:
             failed.append(True)
             raise RuntimeError("database hiccup")
-        return await real(*args)
+        return await real(*args, **kwargs)
 
     return call
 
@@ -544,7 +546,9 @@ async def _switched_off(env: _Env, panel_id: int, *, by_rule: bool) -> Subscript
         panel_id, datetime_now() - timedelta(days=2), SubscriptionStatus.DISABLED
     )
     if by_rule:
-        await env.subscriptions.set_expiry_disabled_at(subscription.id, datetime_now())
+        await env.subscriptions.add_switch_off(
+            subscription.id, SwitchOffSource.EXPIRY, now=datetime_now()
+        )
         await env.subscriptions.set_expiry_disable_handled_at(subscription.id, datetime_now())
     await env.session.commit()
     env.store[panel_id]["status"] = "DISABLED"
@@ -574,6 +578,29 @@ async def test_bulk_extend_switches_on_only_what_the_expiry_rule_switched_off(en
         assert env.store[target.remnawave_user_id]["status"] == status.value
 
 
+async def test_bulk_extend_keeps_a_paused_subscription_off(env: _Env) -> None:
+    owner = await env.actor(Role.OWNER)
+    target = await _switched_off(env, 97_165, by_rule=True)
+    await env.subscriptions.add_switch_off(
+        target.id, SwitchOffSource.ADMIN, now=datetime_now(), reason=HoldReason.OTHER
+    )
+    await env.session.commit()
+
+    started = await env.extend(
+        owner, StartSubscriptionBulkJobDto(client_ip=_IP, ids=[target.id], days=5)
+    )
+    await env.drain()
+
+    assert (await env.job(started.job_id)).done == 1
+    stored = await env.subscriptions.get_by_id(target.id)
+    assert stored.expire_at == target.expire_at + timedelta(days=5)
+    assert env.panel_expire_at(97_165) == stored.expire_at
+    # the term runs again, the pause still holds
+    assert [off.source for off in stored.switch_offs] == [SwitchOffSource.ADMIN]
+    assert stored.status is SubscriptionStatus.DISABLED
+    assert env.store[97_165]["status"] == "DISABLED"
+
+
 async def test_a_failed_switch_on_leaves_the_subscription_to_the_expiry_rule(
     env: _Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -600,7 +627,9 @@ async def _claimed(env: _Env, panel_id: int) -> SubscriptionDto:
     subscription = await env.subscription(
         panel_id, datetime_now() - timedelta(days=4), SubscriptionStatus.EXPIRED
     )
-    await env.subscriptions.set_expiry_disabled_at(subscription.id, datetime_now())
+    await env.subscriptions.add_switch_off(
+        subscription.id, SwitchOffSource.EXPIRY, now=datetime_now()
+    )
     await env.subscriptions.set_expiry_disable_handled_at(subscription.id, datetime_now())
     await env.session.commit()
     env.store[panel_id]["status"] = "DISABLED"
@@ -655,7 +684,13 @@ async def test_the_expiry_rule_finishing_after_a_bulk_extend_leaves_it_on(
     monkeypatch.setattr(env.sdk.users, "disable_user", extended_meanwhile)
 
     await DisableExpiredSubscriptionUseCase(
-        env.subscriptions, settings, env.lifecycle, env.sdk, env.uow, env.events
+        env.subscriptions,
+        settings,
+        env.lifecycle,
+        make_switch_offs(env.session, env.sdk, env.uow),
+        env.sdk,
+        env.uow,
+        env.events,
     ).system(target.id)
 
     assert (await env.job(jobs[0])).done == 1

@@ -22,6 +22,7 @@ from app.modules.settings import GetCabinetAuthSettingsUseCase, GetShopSettingsU
 from app.modules.subscriptions import (
     DeviceDto,
     GetAvailableTrialUseCase,
+    HoldReason,
     ListDevicesUseCase,
     ListOwnSubscriptionsUseCase,
     SubscriptionDto,
@@ -71,6 +72,31 @@ def card_grace(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
     live in the template: with no grace the line drops and the gap would stay."""
     line = grace_line(runner, subscription, "frg-subscription-card-grace")
     return TrustedHtml(f"\n{line}") if line else ""
+
+
+def card_hold(runner: TranslatorRunner, subscription: SubscriptionDto) -> str:
+    """The hold block set off from the limits by an empty line; empty without a hold."""
+    hold = subscription.admin_hold
+    if hold is None:
+        return ""
+    # "other" has no words for the customer: its line drops
+    reason = hold.reason.value if hold.reason and hold.reason is not HoldReason.OTHER else ""
+    # a silent pause's comment is the admin's own note
+    comment = hold.comment if hold.notify_customer else None
+    if not (hold.until or reason or comment):
+        # the status above already says it is off
+        return ""
+    return TrustedHtml(
+        "\n"
+        + render_window_text(
+            runner,
+            "frg-subscription-card-hold",
+            # no end: the line drops
+            until=format_datetime(hold.until) if hold.until else "",
+            reason=reason,
+            comment=comment or "",
+        )
+    )
 
 
 def _platform_icon_key(platform: Optional[str]) -> str:
@@ -387,6 +413,7 @@ async def subscription_card_getter(
                 else _auto_renew_block(recurring, runner)
             ),
             grace=card_grace(runner, subscription),
+            hold=card_hold(runner, subscription),
             **resolve_variable_kwargs(data),
         )
     data["buttons"] = await render_dialog_buttons(

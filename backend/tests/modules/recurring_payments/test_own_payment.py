@@ -5,12 +5,13 @@ import pytest
 from sqlalchemy import update
 
 import app.modules.recurring_payments.usecases.get_own_recurring_payment as own_module
-from app.core.db.models import RecurringConsent, RecurringPayment
+from app.core.db.models import RecurringConsent, RecurringPayment, Subscription
 from app.core.enums import (
     LegalAcceptanceTrigger,
     LegalDocumentKind,
     PaymentGatewayType,
     PurchaseChannel,
+    SubscriptionStatus,
 )
 from app.core.exceptions import ValidationError
 from app.core.utils.time import datetime_now
@@ -23,6 +24,8 @@ from app.modules.recurring_payments.dto import (
 from app.modules.recurring_payments.usecases import (
     GetOwnRecurringPaymentUseCase,
 )
+from app.modules.subscriptions.dto import HoldReason
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.users.dto import CreateUserDto
 from tests.fakes.recurring import ShippedRecurringTermsTexts
 from tests.modules.recurring_payments.harness import (
@@ -123,6 +126,54 @@ async def test_customer_state_distinguishes_a_pause_from_withdrawing_consent(cas
     assert state.enabled and state.paused and not state.available
     assert not state.retrying and state.next_payment_at is None
     assert not state.customer_disabled
+
+
+async def _hold(case, session, subscription_repository, uow) -> None:
+    async with uow:
+        await session.execute(
+            update(Subscription)
+            .where(Subscription.id == case.subscription.id)
+            .values(status=SubscriptionStatus.DISABLED)
+        )
+        await subscription_repository.add_switch_off(
+            case.subscription.id,
+            SwitchOffSource.ADMIN,
+            now=datetime_now(),
+            until=datetime_now() + timedelta(days=2),
+            reason=HoldReason.TORRENT,
+            comment=None,
+        )
+
+
+async def test_held_subscription_with_mandate_on_is_available_not_paused(
+    case, session, subscription_repository, uow
+) -> None:
+    await _hold(case, session, subscription_repository, uow)
+    state = await case.get_state(case.user, case.subscription.id)
+    assert state.enabled and state.available and not state.paused
+
+
+async def test_customer_can_switch_auto_renew_on_for_a_held_subscription(
+    case, session, subscription_repository, uow
+) -> None:
+    await case.set_state(
+        case.user,
+        SetRecurringPaymentDto(
+            subscription_id=case.subscription.id, enabled=False, channel=PurchaseChannel.CABINET
+        ),
+    )
+    await _hold(case, session, subscription_repository, uow)
+    terms_id = (await case.get_state(case.user, case.subscription.id)).terms.terms_id
+    state = await case.set_state(
+        case.user,
+        SetRecurringPaymentDto(
+            subscription_id=case.subscription.id,
+            enabled=True,
+            terms_id=terms_id,
+            channel=PurchaseChannel.CABINET,
+        ),
+    )
+    assert state.enabled and not state.customer_disabled
 
 
 async def test_customer_state_uses_the_actual_scheduled_retry(case, session, uow):

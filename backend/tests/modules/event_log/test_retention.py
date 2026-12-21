@@ -28,6 +28,7 @@ _KEPT_SUBSCRIPTION_EVENTS = {
     "SubscriptionConfigSyncedEvent",
     "SubscriptionEditedEvent",
     "SubscriptionGrantedEvent",
+    "SubscriptionSwitchOffEvent",
     "SubscriptionPlanChangedByAdminEvent",
     "SubscriptionPurchasedEvent",
     "SubscriptionRenewedEvent",

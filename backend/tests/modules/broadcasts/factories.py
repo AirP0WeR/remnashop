@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.models.broadcast import Broadcast
 from app.core.db.models.subscription import Subscription
+from app.core.db.models.subscription_switch_off import SubscriptionSwitchOff
 from app.core.db.models.transaction import Transaction
 from app.core.db.models.user import User
 from app.core.enums import (
@@ -71,25 +72,30 @@ async def add_subscription(
     )
     # an explicit None would bypass the server default
     extra: dict[str, Any] = {"created_at": created_at} if created_at is not None else {}
-    session.add(
-        Subscription(
-            user_id=user_id,
-            remnawave_user_id=next(_remnawave_ids),
-            status=status,
-            is_trial=is_trial,
-            traffic_limit=100,
-            device_limit=3,
-            traffic_limit_strategy=snapshot.traffic_limit_strategy,
-            internal_squads=[],
-            expire_at=expire_at or datetime_now() + timedelta(days=30),
-            url="https://example.com/sub",
-            plan_snapshot=snapshot.to_json(),
-            first_connected_at=first_connected_at,
-            expiry_disabled_at=expiry_disabled_at,
-            **extra,
-        )
+    row = Subscription(
+        user_id=user_id,
+        remnawave_user_id=next(_remnawave_ids),
+        status=status,
+        is_trial=is_trial,
+        traffic_limit=100,
+        device_limit=3,
+        traffic_limit_strategy=snapshot.traffic_limit_strategy,
+        internal_squads=[],
+        expire_at=expire_at or datetime_now() + timedelta(days=30),
+        url="https://example.com/sub",
+        plan_snapshot=snapshot.to_json(),
+        first_connected_at=first_connected_at,
+        **extra,
     )
+    session.add(row)
     await session.flush()
+    if expiry_disabled_at is not None:
+        session.add(
+            SubscriptionSwitchOff(
+                subscription_id=row.id, source="EXPIRY", created_at=expiry_disabled_at
+            )
+        )
+        await session.flush()
 
 
 async def set_broadcast(session: AsyncSession, broadcast_id: int, **values: Any) -> None:

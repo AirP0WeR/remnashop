@@ -186,6 +186,9 @@ class SyncSubscriptionStatusUseCase(UseCase[SyncSubscriptionStatusDto, Optional[
 
         if status_drifted:
             subscription = await self._lifecycle_service.sync_status(subscription.id, data.status)
+            if subscription.panel_restore_due_at is not None:
+                # switching it on gave back a pause's time: the row's expiry goes to the panel
+                expire_at_drifted = False
         if expire_at_drifted and subscription.status is not SubscriptionStatus.DELETED:
             # the panel owns expire_at: this pulls in a renewal that landed
             # there but not in our commit; status is whatever the panel
