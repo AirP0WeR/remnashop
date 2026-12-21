@@ -39,8 +39,10 @@ from app.modules.subscriptions import (
     SubscriptionNotConnectedEvent,
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
+    SwitchOffSource,
     TorrentBlockerReportEvent,
     is_unlimited_expiry,
 )
@@ -234,6 +236,32 @@ def _torrent_cooldown_until(event: TorrentBlockerReportEvent, now: datetime) -> 
     return event.blocked_until
 
 
+async def _on_switch_off(event: SubscriptionSwitchOffEvent, entry: StoredEvent) -> None:
+    # the other sources tell the customer through their own events
+    if event.source is not SwitchOffSource.ADMIN or not event.notify_customer:
+        return
+    # lifted with the panel left off: nothing came back on
+    if event.action == "lift" and not event.restored:
+        return
+    await _notify(
+        entry,
+        event.target.id,
+        {
+            "action": event.action,
+            # a moment: the notification writes it as the shop's date and time
+            "until": event.until or "",
+            "has_until": _yes(event.until is not None),
+            "reason": event.reason or "",
+            "comment": event.comment or "",
+            "has_comment": _yes(bool(event.comment)),
+            "expired": _yes(event.expired),
+            "extended_until": event.extended_until or "",
+            "has_extended": _yes(event.extended_until is not None),
+        },
+        subscription_id=event.subscription_id,
+    )
+
+
 def _amount(value: Union[str, int]) -> Union[str, int]:
     # ftl plural selectors only match numbers, a numeric string would fall to [other]
     if isinstance(value, str) and value.isdigit():
@@ -326,6 +354,7 @@ def register_subscribers(bus: EventBus) -> None:
     bus.subscribe(SubscriptionNotConnectedEvent, _on_hours)
     bus.subscribe(SubscriptionExpiredAgoEvent, _on_hours)
     bus.subscribe(TorrentBlockerReportEvent, _on_torrent)
+    bus.subscribe(SubscriptionSwitchOffEvent, _on_switch_off)
     bus.subscribe(CabinetNewDeviceSignInEvent, _on_new_device)
     bus.subscribe(AccountsMergedEvent, _on_accounts_merged)
     bus.subscribe(ReferralRewardIssuedEvent, _on_reward)

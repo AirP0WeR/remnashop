@@ -2,6 +2,7 @@ from app.core.enums import SubscriptionStatus
 from app.core.utils.time import datetime_now
 from app.modules.subscriptions.domain import owned_active
 from app.modules.subscriptions.dto import CreateSubscriptionDto
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users.repository import UserRepository
 from tests.modules.subscriptions.factories import create_subscription
@@ -41,7 +42,9 @@ async def test_owned_active_picks_what_the_active_query_selects(
                     plan_snapshot=first.plan_snapshot,
                 )
             )
-            await subscription_repository.set_expiry_disabled_at(switched_off.id, datetime_now())
+            await subscription_repository.add_switch_off(
+                switched_off.id, SwitchOffSource.EXPIRY, now=datetime_now()
+            )
         assert row.status is status
 
     live = await subscription_repository.get_live_by_user(first.user_id)

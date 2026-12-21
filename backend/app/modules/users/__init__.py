@@ -1,4 +1,5 @@
 from app.modules.users.bot_blocked import mark_bot_blocked
+from app.modules.users.bulk_authority import BulkAuthority
 from app.modules.users.di import get_users_providers
 from app.modules.users.display_name import clean_display_name
 from app.modules.users.dto import (
@@ -17,7 +18,9 @@ from app.modules.users.dto import (
 from app.modules.users.events import (
     CabinetUserRegisteredEvent,
     TelegramUserRegisteredEvent,
+    UserBlockChangedEvent,
     UserDeletedEvent,
+    UsersBulkUnblockedEvent,
 )
 from app.modules.users.last_seen import last_seen_is_stale
 from app.modules.users.listing import detail_roles
@@ -55,6 +58,7 @@ from app.modules.users.visibility import (
 )
 
 __all__ = [
+    "BulkAuthority",
     "CabinetSignInMethod",
     "CabinetUserRegisteredEvent",
     "CreateUserDto",
@@ -80,6 +84,7 @@ __all__ = [
     "SubscriptionRevoker",
     "TelegramUserRegisteredEvent",
     "UpdateUserDto",
+    "UserBlockChangedEvent",
     "UserDeletedEvent",
     "UserDto",
     "UserListItemDto",
@@ -87,6 +92,7 @@ __all__ = [
     "UserRepository",
     "UserResponse",
     "UserStatsRepository",
+    "UsersBulkUnblockedEvent",
     "assert_manageable",
     "assert_own_or_manageable",
     "clean_display_name",

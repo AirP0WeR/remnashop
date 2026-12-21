@@ -93,7 +93,8 @@ class GetOwnRecurringPaymentUseCase(
             and gateway.is_configured
             and yookassa_recurring_enabled(gateway.values)
             and YooKassaGateway.shop_takes_payments(settings, mandate.shop_id)
-            and subscription.status not in {SubscriptionStatus.DELETED, SubscriptionStatus.DISABLED}
+            and subscription.status is not SubscriptionStatus.DELETED
+            and subscription.renewal_allowed
             and not subscription.is_trial
             and subscription.plan_snapshot.plan_id == source.plan_id
             and source.status is TransactionStatus.PAID

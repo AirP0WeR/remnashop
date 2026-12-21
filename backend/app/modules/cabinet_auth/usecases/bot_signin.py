@@ -42,8 +42,7 @@ class BotSignInUseCase:
                 "Telegram sign-in is disabled", code=ErrorCode.CABINET_TELEGRAM_DISABLED
             )
         grant = await self._store.peek_signin(token)
-        # a link grant must never sign anybody in
-        if grant is None or grant.link_user_id is not None:
+        if grant is None:
             raise AuthenticationError(
                 "The sign-in link has expired", code=ErrorCode.DEEPLINK_EXPIRED
             )

@@ -13,6 +13,10 @@ from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.subscriptions.dispatch import ProcessRemnawaveWebhookDispatch
 from app.modules.subscriptions.dto import RemnawaveWebhookDto
+from app.modules.subscriptions.webhook_rejection import (
+    clear_webhook_rejection,
+    record_webhook_rejection,
+)
 
 # How far a webhook's timestamp may drift from "now" before it's stale. Read
 # from the signed body, not X-Remnawave-Timestamp: the HMAC covers only the
@@ -58,9 +62,11 @@ class HandleRemnawaveWebhookUseCase(UseCase[RemnawaveWebhookDto, None]):
         except (UnicodeDecodeError, ValueError, KeyError) as error:
             raise ValidationError("Malformed webhook", code=ErrorCode.WEBHOOK_MALFORMED) from error
         if payload is None:
+            await record_webhook_rejection(self._redis, datetime_now())
             raise AuthenticationError(
                 "Invalid webhook signature", code=ErrorCode.WEBHOOK_SIGNATURE_INVALID
             )
+        await clear_webhook_rejection(self._redis)
         if _is_stale(payload.timestamp):
             raise AuthenticationError("Webhook timestamp is stale", code=ErrorCode.WEBHOOK_STALE)
 

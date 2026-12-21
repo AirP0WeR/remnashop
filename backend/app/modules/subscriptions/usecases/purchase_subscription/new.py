@@ -17,7 +17,7 @@ from app.core.utils.time import datetime_now
 from app.modules.subscriptions.domain import SupersededError
 from app.modules.subscriptions.dto import PurchaseSubscriptionDto, SubscriptionDto
 from app.modules.subscriptions.eligibility import PurchaseEligibility
-from app.modules.subscriptions.events import SubscriptionPurchasedEvent
+from app.modules.subscriptions.events import SubscriptionPurchasedEvent, SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import (
@@ -29,6 +29,7 @@ from app.modules.subscriptions.panel import (
     subscription_row,
 )
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.switch_offs import carry_switch_offs
 from app.modules.subscriptions.unlimited import expiry_after, term_anchor, term_days
 from app.modules.users import UserRepository
 
@@ -212,14 +213,16 @@ class NewPurchase:
         self, actor: Actor, data: PurchaseSubscriptionDto, trial: SubscriptionDto
     ) -> SubscriptionDto:
         # the trial's panel user, reconfigured for the purchased plan; no
-        # create_user/delete_user here. Enabled too: a trial paused or disabled
-        # is still replaced by a subscription the customer has paid for
+        # create_user/delete_user here. Enabled too, unless something other than its
+        # expiry or a channel leave switched it off: that reason moves to the paid subscription
         now = datetime_now()
         expire_at = expiry_after(now, data.duration_days, exact_days=data.exact_days)
         anchor_day = term_anchor(now, data.duration_days, exact_days=data.exact_days)
         plan = data.plan_snapshot
         panel_user = await self._remnawave_sdk.users.update_user(
-            configure_for_plan(trial.remnawave_user_id, plan, expire_at, enable=True)
+            configure_for_plan(
+                trial.remnawave_user_id, plan, expire_at, enable=not _kept_off(trial)
+            )
         )
 
         try:
@@ -234,14 +237,18 @@ class NewPurchase:
                     )
                 if (
                     locked_trial.addon_entitlements != trial.addon_entitlements
-                    or locked_trial.disabled_by_expiry != trial.disabled_by_expiry
-                    or locked_trial.paused_by_channel_leave != trial.paused_by_channel_leave
+                    or locked_trial.switch_offs != trial.switch_offs
                 ):
                     # an addon grant pushed the trial's limits over this plan's meanwhile, or
-                    # the expiry rule switched it off; both hold this lock while they write
-                    # the row, so redo ours
+                    # something switched it off; each holds this lock while it writes the
+                    # row, so redo ours
                     panel_user = await self._remnawave_sdk.users.update_user(
-                        configure_for_plan(trial.remnawave_user_id, plan, expire_at, enable=True)
+                        configure_for_plan(
+                            trial.remnawave_user_id,
+                            plan,
+                            expire_at,
+                            enable=not _kept_off(locked_trial),
+                        )
                     )
                 await self._subscription_repository.mark_deleted(trial.id)
                 subscription = await self._subscription_repository.create(
@@ -251,6 +258,9 @@ class NewPurchase:
                         status=SubscriptionStatus(panel_user.status),
                         term_anchor_day=anchor_day,
                     )
+                )
+                subscription = await carry_switch_offs(
+                    self._subscription_repository, locked_trial, subscription
                 )
                 await self._finish(actor, data, subscription, now=now, expire_at=expire_at)
         except _AlreadyProvisionedError as done:
@@ -314,3 +324,11 @@ class NewPurchase:
                 added_days=term_days(now, expire_at, data.duration_days),
             )
         )
+
+
+def _kept_off(trial: SubscriptionDto) -> bool:
+    # the paid term ends the expiry's, and a paid row is out of the channel guard's reach
+    return any(
+        off.source not in (SwitchOffSource.EXPIRY, SwitchOffSource.CHANNEL)
+        for off in trial.switch_offs
+    )

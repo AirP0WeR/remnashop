@@ -9,7 +9,7 @@ class EventPublisher(Protocol):
 
 
 class OutboxEntryDispatch(Protocol):
-    async def kiq(self, *, outbox_id: int) -> object: ...
+    async def kiq(self, *, outbox_ids: list[int]) -> object: ...
 
 
 class BotSignals(Protocol):

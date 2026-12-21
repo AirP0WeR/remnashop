@@ -1,8 +1,9 @@
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Optional
 
+from app.core.bulk_jobs import BulkJobStatus
 from app.core.events import ActorEvent, ActorTargetEvent, EventCategory, SystemEvent, UserEvent
-from app.modules.users.dto import CabinetSignInMethod
+from app.modules.users.dto import CabinetSignInMethod, UserBulkAction
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -78,6 +79,7 @@ class CabinetRegistrationBlockedEvent(UserEvent):
 class UsersBulkUnblockedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.USER
     count: int
+    user_ids: list[int] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -123,3 +125,18 @@ class MarketingOptOutChangedEvent(UserEvent):
     category: ClassVar[EventCategory] = EventCategory.USER
     opted_out: bool
     source: Literal["account", "link"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserBulkJobEvent(ActorEvent):
+    """A bulk action's start and finish; its per-user events carry the job id."""
+
+    category: ClassVar[EventCategory] = EventCategory.USER
+    phase: Literal["started", "finished"]
+    bulk_action: UserBulkAction
+    job_id: str
+    status: BulkJobStatus
+    total: int
+    done: int = 0
+    skipped: int = 0
+    failed: int = 0

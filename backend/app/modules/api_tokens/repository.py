@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Final, Optional
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import ColumnElement, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.models.api_token import ApiToken
@@ -32,9 +32,15 @@ class ApiTokenRepository:
         return self._to_dto(row)
 
     async def find_active_by_hash(self, token_hash: str) -> Optional[ApiTokenDto]:
+        return await self._find_active(ApiToken.token_hash == token_hash)
+
+    async def find_active_by_id(self, token_id: int) -> Optional[ApiTokenDto]:
+        return await self._find_active(ApiToken.id == token_id)
+
+    async def _find_active(self, condition: ColumnElement[bool]) -> Optional[ApiTokenDto]:
         now = datetime_now()
         stmt = select(ApiToken).where(
-            ApiToken.token_hash == token_hash,
+            condition,
             ApiToken.revoked_at.is_(None),
             or_(ApiToken.expires_at.is_(None), ApiToken.expires_at > now),
         )

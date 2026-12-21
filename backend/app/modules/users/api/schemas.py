@@ -1,15 +1,18 @@
 from datetime import datetime
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.constants import LOGIN_PATTERN, MAX_MARKUP_PERCENT
+from app.core.bulk_jobs import BulkJobStatus
+from app.core.constants import INT32_MAX, LOGIN_PATTERN, MAX_MARKUP_PERCENT, SEARCH_MAX_LENGTH
 from app.core.dto import ResponseModel
 from app.core.enums import Locale, RegistrationSource
+from app.core.error_codes import ErrorCode
 from app.core.security import PASSWORD_MIN_LENGTH, PASSWORD_PATTERN
 from app.core.security.permissions import Permission
 from app.core.utils.http import validate_ip_allowlist
 from app.modules.blacklist import BlacklistKind
+from app.modules.users.dto import BlacklistMatchOrigin, UserBulkAction
 from app.modules.users.schemas import UserListItemResponse, UserResponse
 
 
@@ -200,3 +203,59 @@ class AdminListResponse(ResponseModel):
     items: list[AdminResponse]
     total: int
     customer_sign_in_ids: list[int]
+
+
+class UserBulkFilterRequest(BaseModel):
+    # a misspelled field must not turn into an empty filter or a run without dry_run
+    model_config = ConfigDict(extra="forbid")
+
+    search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
+    is_blocked: Optional[bool] = None
+    created_from: Optional[datetime] = None
+    created_to: Optional[datetime] = None
+    has_discount: Optional[bool] = None
+    has_subscription: Optional[bool] = None
+    is_trial_available: Optional[bool] = None
+    blocked_by: Optional[BlacklistMatchOrigin] = None
+
+
+class UserBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: Optional[list[Annotated[int, Field(ge=1, le=INT32_MAX)]]] = Field(
+        default=None, min_length=1, max_length=500
+    )
+    filter: Optional[UserBulkFilterRequest] = None
+    dry_run: bool = False
+
+    @field_validator("ids")
+    @classmethod
+    def _unique_ids(cls, ids: Optional[list[int]]) -> Optional[list[int]]:
+        if ids is not None and len(set(ids)) != len(ids):
+            raise ValueError("ids must be unique")
+        return ids
+
+
+class UserBulkJobFailureResponse(ResponseModel):
+    id: int
+    code: ErrorCode = Field(
+        description=(
+            "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the "
+            "record before repeating the action."
+        )
+    )
+
+
+class UserBulkJobResponse(ResponseModel):
+    job_id: Optional[str]
+    action: UserBulkAction
+    status: BulkJobStatus
+    total: int
+    done: int
+    skipped: int
+    failed: int
+    failures: list[UserBulkJobFailureResponse] = Field(
+        description="Every failed id, and the first 100 skipped ones; `skipped` counts them all."
+    )
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]

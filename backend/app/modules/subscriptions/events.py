@@ -1,7 +1,8 @@
 from dataclasses import dataclass, field
-from enum import auto
+from enum import StrEnum, auto
 from typing import Any, ClassVar, Literal, Optional, TypeAlias
 
+from app.core.bulk_jobs import BulkJobStatus
 from app.core.enums import AddOnType, PurchaseType, SubscriptionStatus, UpperStrEnum
 from app.core.events import (
     ActorEvent,
@@ -18,6 +19,7 @@ SubscriptionEditAction: TypeAlias = Literal[
     "delete_device",
     "disable",
     "enable",
+    "extend",
     "link_panel_user",
     "pull_from_panel",
     "push_to_panel",
@@ -29,12 +31,36 @@ SubscriptionEditAction: TypeAlias = Literal[
 ]
 
 
+class SubscriptionBulkAction(StrEnum):
+    DELETE = "delete"
+    EXTEND = "extend"
+
+
 class PanelSyncDirection(UpperStrEnum):
     FROM_PANEL = auto()
     TO_PANEL = auto()
 
 
 StatusSyncSource: TypeAlias = Literal["admin_pull", "panel_sync", "webhook", "grace_sweep"]
+
+
+class SwitchOffSource(UpperStrEnum):
+    ADMIN = auto()
+    EXPIRY = auto()
+    CHANNEL = auto()
+    BLACKLIST = auto()
+    PANEL = auto()
+
+
+class SwitchOffLiftedBy(UpperStrEnum):
+    TIMER = auto()
+    ADMIN = auto()
+    PAYMENT = auto()
+    CHANNEL = auto()
+    UNBLOCK = auto()
+    PANEL = auto()
+    # the switch-off it stood for never reached the panel
+    SUPERSEDED = auto()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -110,6 +136,21 @@ class PanelSyncStartedEvent(ActorEvent):
     direction: PanelSyncDirection
     # flags, and the squad replacements of a sync to the panel
     options: dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionBulkJobEvent(ActorEvent):
+    """A bulk action's start and finish; its per-subscription events carry the job id."""
+
+    category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
+    phase: Literal["started", "finished"]
+    bulk_action: SubscriptionBulkAction
+    job_id: str
+    status: BulkJobStatus
+    total: int
+    done: int = 0
+    skipped: int = 0
+    failed: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -294,6 +335,26 @@ class SubscriptionEditedEvent(ActorTargetEvent):
     action: SubscriptionEditAction
     subscription_id: int
     changed_fields: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionSwitchOffEvent(ActorTargetEvent):
+    category: ClassVar[EventCategory] = EventCategory.SUBSCRIPTION
+    action: Literal["add", "update", "lift"]
+    source: SwitchOffSource
+    subscription_id: int
+    until: Optional[str] = None
+    reason: Optional[str] = None
+    comment: Optional[str] = None
+    notify_customer: bool = True
+    return_days: bool = False
+    lifted_by: Optional[SwitchOffLiftedBy] = None
+    # False: lifted with the panel left off by another reason, or never switched off
+    restored: bool = True
+    # lifted with the term already over: nothing to connect to until a renewal
+    expired: bool = False
+    # lifted with the paused time given back: the new expiry
+    extended_until: Optional[str] = None
 
 
 @dataclass(frozen=True, kw_only=True)

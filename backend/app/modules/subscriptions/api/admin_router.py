@@ -2,13 +2,14 @@ from typing import Final, Optional
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
-from fastapi import APIRouter, Body, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 from app.api.dependencies.admin import require_admin
 from app.api.errors import error_responses
 from app.core.actor import Actor
 from app.core.constants import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SEARCH_MAX_LENGTH
 from app.core.enums import SubscriptionStatus
+from app.core.utils.http import resolve_client_ip
 from app.modules.subscriptions.api.schemas import (
     ChangeSubscriptionPlanRequest,
     CreditSegmentResponse,
@@ -26,7 +27,12 @@ from app.modules.subscriptions.api.schemas import (
     PanelSyncPullRequest,
     PanelSyncPushRequest,
     PanelSyncStatusResponse,
+    PlaceSubscriptionHoldRequest,
     PushToPanelRequest,
+    SubscriptionBulkExtendRequest,
+    SubscriptionBulkFilterRequest,
+    SubscriptionBulkJobResponse,
+    SubscriptionBulkRequest,
     SubscriptionDetailResponse,
     SubscriptionListItemResponse,
     SubscriptionListStatsResponse,
@@ -40,11 +46,15 @@ from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
+    LiftSubscriptionHoldDto,
     LinkPanelUserDto,
     ListSubscriptionsDto,
     LookupPanelUserDto,
+    PlaceSubscriptionHoldDto,
     PushSubscriptionToPanelDto,
     SetSubscriptionEnabledDto,
+    StartSubscriptionBulkJobDto,
+    SubscriptionBulkFilterDto,
     SubscriptionSort,
     SubscriptionSquadsDto,
     SyncFromPanelOptionsDto,
@@ -60,22 +70,27 @@ from app.modules.subscriptions.usecases import (
     DeleteSubscriptionUseCase,
     DeleteUserSubscriptionsUseCase,
     GetPanelSyncStatusUseCase,
+    GetSubscriptionBulkJobUseCase,
     GetSubscriptionListStatsUseCase,
     GetSubscriptionPanelDiffUseCase,
     GetSubscriptionUseCase,
     GetUserPanelCandidatesUseCase,
     GrantSubscriptionUseCase,
+    LiftSubscriptionHoldUseCase,
     LinkPanelUserUseCase,
     ListMissingPanelSquadsUseCase,
     ListPanelSquadsUseCase,
     ListSubscriptionsUseCase,
     LookupPanelUserUseCase,
+    PlaceSubscriptionHoldUseCase,
     PullSubscriptionFromPanelUseCase,
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
     SetSubscriptionEnabledUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
+    StartSubscriptionBulkDeleteUseCase,
+    StartSubscriptionBulkExtendUseCase,
     UpdateSubscriptionUseCase,
 )
 
@@ -155,6 +170,83 @@ async def list_missing_panel_squads(
     return MissingSquadListResponse(
         items=[MissingSquadResponse.model_validate(i, from_attributes=True) for i in items],
         total=len(items),
+    )
+
+
+def _bulk_filter(
+    value: Optional[SubscriptionBulkFilterRequest],
+) -> Optional[SubscriptionBulkFilterDto]:
+    if value is None:
+        return None
+    return SubscriptionBulkFilterDto(
+        status=value.status, search=value.search, user_id=value.user_id
+    )
+
+
+@router.post(
+    "/bulk/delete",
+    response_model=SubscriptionBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_delete_subscriptions(
+    payload: SubscriptionBulkRequest,
+    request: Request,
+    use_case: FromDishka[StartSubscriptionBulkDeleteUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionBulkJobResponse:
+    job = await use_case(
+        actor,
+        StartSubscriptionBulkJobDto(
+            ids=payload.ids,
+            filter=_bulk_filter(payload.filter),
+            dry_run=payload.dry_run,
+            client_ip=resolve_client_ip(request),
+        ),
+    )
+    return SubscriptionBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.post(
+    "/bulk/extend",
+    response_model=SubscriptionBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_extend_subscriptions(
+    payload: SubscriptionBulkExtendRequest,
+    request: Request,
+    use_case: FromDishka[StartSubscriptionBulkExtendUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionBulkJobResponse:
+    job = await use_case(
+        actor,
+        StartSubscriptionBulkJobDto(
+            ids=payload.ids,
+            filter=_bulk_filter(payload.filter),
+            dry_run=payload.dry_run,
+            days=payload.days,
+            client_ip=resolve_client_ip(request),
+        ),
+    )
+    return SubscriptionBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.get(
+    "/bulk/jobs/{job_id}",
+    response_model=SubscriptionBulkJobResponse,
+    responses=error_responses(404),
+)
+@inject
+async def get_subscription_bulk_job(
+    job_id: str,
+    use_case: FromDishka[GetSubscriptionBulkJobUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionBulkJobResponse:
+    return SubscriptionBulkJobResponse.model_validate(
+        await use_case(actor, job_id), from_attributes=True
     )
 
 
@@ -435,6 +527,47 @@ async def disable_subscription(
     subscription = await use_case(
         actor, SetSubscriptionEnabledDto(subscription_id=subscription_id, enabled=False)
     )
+    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
+
+
+@router.post(
+    "/{subscription_id:int}/actions/hold",
+    response_model=SubscriptionResponse,
+    responses=error_responses(400, 404, 503),
+)
+@inject
+async def hold_subscription(
+    subscription_id: int,
+    payload: PlaceSubscriptionHoldRequest,
+    use_case: FromDishka[PlaceSubscriptionHoldUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    subscription = await use_case(
+        actor,
+        PlaceSubscriptionHoldDto(
+            subscription_id=subscription_id,
+            until=payload.until,
+            reason=payload.reason,
+            comment=payload.comment,
+            notify_customer=payload.notify_customer,
+            return_days=payload.return_days,
+        ),
+    )
+    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
+
+
+@router.post(
+    "/{subscription_id:int}/actions/lift-hold",
+    response_model=SubscriptionResponse,
+    responses=error_responses(400, 404, 503),
+)
+@inject
+async def lift_subscription_hold(
+    subscription_id: int,
+    use_case: FromDishka[LiftSubscriptionHoldUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    subscription = await use_case(actor, LiftSubscriptionHoldDto(subscription_id=subscription_id))
     return SubscriptionResponse.model_validate(subscription, from_attributes=True)
 
 

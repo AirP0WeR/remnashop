@@ -72,7 +72,8 @@ class Permission(UpperStrEnum):
 
 GRANTABLE_PERMISSIONS: Final[frozenset[Permission]] = frozenset(PERMISSION_METADATA)
 # minus login/bot/gateway-credential changes, legal texts, irreversible and
-# bulk-overwrite actions, and whatever a token can't call (a UserDto usecase,
+# bulk-overwrite actions (USERS_DELETE and the *_BULK_* actions on users and
+# subscriptions stay: a token may hold them on purpose), and whatever a token can't call (a UserDto usecase,
 # a require_admin_user route: tests/core/security/test_token_reachable_permissions.py)
 TOKEN_GRANTABLE_PERMISSIONS: Final[frozenset[Permission]] = (
     GRANTABLE_PERMISSIONS - _TOKEN_EXCLUDED_PERMISSIONS

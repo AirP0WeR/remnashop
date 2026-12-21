@@ -1,17 +1,17 @@
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 
 from app.core.constants import TIME_1D
 from app.core.enums import CreditSegmentKind, Currency, SubscriptionStatus
+from app.core.utils.time import datetime_now
 from app.modules.subscriptions.credit import traffic_pace
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
 from app.modules.subscriptions.domain import SubscriptionState
-from app.modules.subscriptions.dto import (
-    CreateCreditSegmentDto,
-    CreditSegmentDto,
-    SubscriptionDto,
-)
+from app.modules.subscriptions.dto import CreateCreditSegmentDto, CreditSegmentDto, SubscriptionDto
+from app.modules.subscriptions.events import SwitchOffLiftedBy, SwitchOffSource
+from app.modules.subscriptions.paused_time import expiry_with_paused_time
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.unlimited import is_unlimited_expiry
 
@@ -54,19 +54,54 @@ class SubscriptionLifecycleService:
         self._credit_segment_repository = credit_segment_repository
 
     async def sync_status(
-        self, subscription_id: int, target: SubscriptionStatus
+        self,
+        subscription_id: int,
+        target: SubscriptionStatus,
+        *,
+        lifted_by: SwitchOffLiftedBy = SwitchOffLiftedBy.PANEL,
     ) -> SubscriptionDto:
         dto = await self._subscription_repository.get_by_id_for_update(subscription_id)
-        state = _dto_to_state(dto)
-        new_state = state.sync_status(target)
-        # out of the rule's switch-off, or live again during its claim: a later switch-off,
-        # from the panel or an admin, isn't the rule's
-        if (
-            dto.expiry_disabled_at is not None
+        new_state = _dto_to_state(dto).sync_status(target)
+        leaves_disabled = (
+            dto.status is SubscriptionStatus.DISABLED
             and new_state.status is not SubscriptionStatus.DISABLED
-            and new_state.status is not dto.status
+        )
+        if leaves_disabled and dto.is_switched_off:
+            now = datetime_now()
+            extended = expiry_with_paused_time(dto, dto.admin_hold, now)
+            # a later switch-off, from the panel or an admin, has reasons of its own; a
+            # claim in flight on a live row is left to the call that made it
+            await self._subscription_repository.lift_all_switch_offs(
+                dto.id, lifted_by=lifted_by, now=now
+            )
+            if extended is not None:
+                new_state = new_state.sync_expire_at(extended)
+                await self._leave_paused_term(dto)
+                # switched on in the panel, which still holds the old expiry
+                await self._subscription_repository.mark_panel_restore_due(dto.id, now)
+        elif (
+            dto.status is SubscriptionStatus.EXPIRED
+            and new_state.status not in (SubscriptionStatus.EXPIRED, SubscriptionStatus.DISABLED)
+            and dto.switch_off(SwitchOffSource.EXPIRY) is not None
         ):
-            await self._subscription_repository.set_expiry_disabled_at(subscription_id, None)
+            # live again while the expiry rule's claim was in flight: nothing left to switch off
+            await self._subscription_repository.lift_switch_off(
+                dto.id, SwitchOffSource.EXPIRY, lifted_by=lifted_by, now=datetime_now()
+            )
+        synced = await self._subscription_repository.apply_state(new_state)
+        if synced.status is SubscriptionStatus.DISABLED and not synced.is_switched_off:
+            # switched off with no reason of the shop's: done in the panel itself
+            synced = await self._subscription_repository.add_switch_off(
+                subscription_id, SwitchOffSource.PANEL, now=datetime_now()
+            )
+        return synced
+
+    async def _apply_refund(
+        self, dto: SubscriptionDto, new_state: SubscriptionState
+    ) -> SubscriptionDto:
+        if dto.status is SubscriptionStatus.DISABLED and dto.is_switched_off:
+            # the panel user stays off for its reasons, whatever the term now says
+            new_state = replace(new_state, status=SubscriptionStatus.DISABLED)
         return await self._subscription_repository.apply_state(new_state)
 
     async def sync_expire_at(
@@ -78,6 +113,21 @@ class SubscriptionLifecycleService:
         await self._subscription_repository.apply_state(new_state)
         # moved from outside the shop: the next calendar term counts from the new day
         return await self._subscription_repository.set_term_anchor_day(subscription_id, None)
+
+    async def give_back_paused_time(
+        self, subscription_id: int, expire_at: datetime
+    ) -> SubscriptionDto:
+        """The admin's pause lifted with the time it held added to the term."""
+        dto = await self._subscription_repository.get_by_id_for_update(subscription_id)
+        await self._leave_paused_term(dto)
+        return await self.sync_expire_at(subscription_id, expire_at)
+
+    async def _leave_paused_term(self, dto: SubscriptionDto) -> None:
+        # the term runs on: a grace it fell into while paused is over
+        if dto.grace_until is not None:
+            await self._subscription_repository.set_grace_until(dto.id, None)
+        # moved from outside a purchase: the next calendar term counts from the new day
+        await self._subscription_repository.set_term_anchor_day(dto.id, None)
 
     async def credit_segments(self, subscription_id: int) -> list[CreditSegmentDto]:
         return await self._credit_segment_repository.list_for(subscription_id)
@@ -211,8 +261,13 @@ class SubscriptionLifecycleService:
         if dto.grace_until is not None:
             # every renewal ends grace; the sync heeds the panel again from here
             await self._subscription_repository.set_grace_until(subscription_id, None)
-        if dto.expiry_disabled_at is not None:
-            await self._subscription_repository.set_expiry_disabled_at(subscription_id, None)
+        if dto.switch_off(SwitchOffSource.EXPIRY) is not None:
+            await self._subscription_repository.lift_switch_off(
+                subscription_id,
+                SwitchOffSource.EXPIRY,
+                lifted_by=SwitchOffLiftedBy.PAYMENT,
+                now=datetime_now(),
+            )
         renewed = await self._subscription_repository.apply_state(
             _dto_to_state(dto).reactivate_on_renew(
                 new_expire_at, disabled_by_expiry=dto.disabled_by_expiry
@@ -276,9 +331,7 @@ class SubscriptionLifecycleService:
         if unlimited:
             segment = await self._find_unlimited(subscription_id, payment_key)
             restore_to = await self.refunded_unlimited_expiry(subscription_id, payment_key, now)
-            shortened = await self._subscription_repository.apply_state(
-                state.end_unlimited(restore_to, now)
-            )
+            shortened = await self._apply_refund(dto, state.end_unlimited(restore_to, now))
             if segment is not None:
                 await self._credit_segment_repository.release_superseded(segment.id)
                 await self._credit_segment_repository.delete(segment.id)
@@ -296,9 +349,7 @@ class SubscriptionLifecycleService:
             replaced = [s for s in segments if not s.is_live and s.ends_at is not None]
             await self._take_off(subscription_id, segment, replaced, days=days, paid=paid)
             return dto
-        shortened = await self._subscription_repository.apply_state(
-            state.shorten_after_refund(days, now)
-        )
+        shortened = await self._apply_refund(dto, state.shorten_after_refund(days, now))
         live_terms = [s for s in segments if s.is_live and s.ends_at is not None]
         await self._take_off(subscription_id, segment, live_terms, days=days, paid=paid)
         return shortened

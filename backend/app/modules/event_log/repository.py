@@ -14,6 +14,7 @@ from sqlalchemy import (
     literal,
     or_,
     select,
+    true,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -41,6 +42,15 @@ def _notification_filters(
         EventLogEntry.event_type.in_(event_types),
         or_(EventLogEntry.actor_id.is_(None), EventLogEntry.actor_id != exclude_actor_id),
     ]
+
+
+def _bulk_job_filter(bulk_job_id: Optional[str], target_id: Optional[int]) -> ColumnElement[bool]:
+    if bulk_job_id is not None:
+        return EventLogEntry.bulk_job_id == bulk_job_id
+    if target_id is None:
+        # the general log hides bulk jobs, a customer's card shows everything about them
+        return EventLogEntry.bulk_job_id.is_(None)
+    return true()
 
 
 class EventLogRepository:
@@ -124,6 +134,7 @@ class EventLogRepository:
         category: Optional[EventCategory] = None,
         actor_id: Optional[int] = None,
         target_id: Optional[int] = None,
+        bulk_job_id: Optional[str] = None,
         event_type: Optional[str] = None,
         search: Optional[str] = None,
         occurred_from: Optional[datetime] = None,
@@ -139,6 +150,7 @@ class EventLogRepository:
             filters.append(EventLogEntry.actor_id == actor_id)
         if target_id is not None:
             filters.append(EventLogEntry.target_id == target_id)
+        filters.append(_bulk_job_filter(bulk_job_id, target_id))
         if event_type is not None:
             filters.append(EventLogEntry.event_type == event_type)
         if search:

@@ -7,7 +7,7 @@ import app.core.resilient_transport as module
 from app.core.exceptions import RemnawavePanelUnavailableError
 from app.core.resilient_transport import (
     _FAILURE_THRESHOLD,
-    _RECOVERY_TIMEOUT_S,
+    RECOVERY_TIMEOUT_S,
     ResilientTransport,
 )
 
@@ -122,7 +122,7 @@ async def test_circuit_closes_again_after_the_recovery_timeout_on_a_successful_p
         with pytest.raises(RemnawavePanelUnavailableError):
             await client.get("/users/1")
 
-        fake_now[0] += _RECOVERY_TIMEOUT_S + 1
+        fake_now[0] += RECOVERY_TIMEOUT_S + 1
         response = await client.get("/users/1")
 
     assert response.status_code == 200

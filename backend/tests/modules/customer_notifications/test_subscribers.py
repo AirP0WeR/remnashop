@@ -34,8 +34,10 @@ from app.modules.subscriptions import (
     SubscriptionNotConnectedEvent,
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
+    SwitchOffSource,
     TorrentBlockerReportEvent,
 )
 from app.modules.transactions import (
@@ -382,3 +384,78 @@ async def test_the_referrer_hears_about_the_friend_who_joined(rewarded: bool) ->
         subscription_id=None,
         cooldown_until=None,
     )
+
+
+def _hold(**kwargs: Any) -> SubscriptionSwitchOffEvent:
+    fields: dict[str, Any] = {
+        "action": "add",
+        "source": SwitchOffSource.ADMIN,
+        "until": "2026-12-20T10:00:00+00:00",
+        "reason": "TORRENT",
+        "comment": None,
+        **kwargs,
+    }
+    return SubscriptionSwitchOffEvent(actor=_user(1), target=_user(9), **_SUB, **fields)
+
+
+async def test_hold_place_notifies_with_until_and_reason() -> None:
+    kiq = await _dispatch(_hold())
+
+    assert kiq.await_args.kwargs["event_type"] == "SubscriptionSwitchOffEvent"
+    assert kiq.await_args.kwargs["user_id"] == 9
+    assert kiq.await_args.kwargs["subscription_id"] == 1
+    args = kiq.await_args.kwargs["args"]
+    assert args["action"] == "add"
+    assert args["reason"] == "TORRENT"
+    assert args["has_until"] == "yes"
+    assert args["until"] == "2026-12-20T10:00:00+00:00"
+    assert args["has_comment"] == "no"
+
+
+async def test_hold_without_end_says_so() -> None:
+    kiq = await _dispatch(_hold(until=None, comment="see support"))
+
+    args = kiq.await_args.kwargs["args"]
+    assert (args["has_until"], args["until"]) == ("no", "")
+    assert (args["has_comment"], args["comment"]) == ("yes", "see support")
+
+
+async def test_hold_lift_notifies_when_restored() -> None:
+    kiq = await _dispatch(_hold(action="lift", until=None, reason=None))
+
+    assert kiq.await_args.kwargs["args"]["action"] == "lift"
+    assert kiq.await_args.kwargs["args"]["expired"] == "no"
+
+
+async def test_hold_lift_after_expiry_says_so() -> None:
+    kiq = await _dispatch(_hold(action="lift", expired=True))
+
+    assert kiq.await_args.kwargs["args"]["expired"] == "yes"
+
+
+@pytest.mark.parametrize("action", ["add", "lift"])
+async def test_silent_hold_is_silent(action: str) -> None:
+    kiq = await _dispatch(_hold(action=action, notify_customer=False))
+
+    kiq.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "source", [SwitchOffSource.EXPIRY, SwitchOffSource.BLACKLIST, SwitchOffSource.PANEL]
+)
+async def test_switch_off_of_another_source_is_silent(source: SwitchOffSource) -> None:
+    kiq = await _dispatch(_hold(source=source, reason=None))
+
+    kiq.assert_not_awaited()
+
+
+async def test_superseded_hold_lift_is_silent() -> None:
+    kiq = await _dispatch(_hold(action="lift", lifted_by="SUPERSEDED", restored=False))
+
+    kiq.assert_not_awaited()
+
+
+async def test_hold_lift_not_restored_is_silent() -> None:
+    kiq = await _dispatch(_hold(action="lift", restored=False))
+
+    kiq.assert_not_awaited()

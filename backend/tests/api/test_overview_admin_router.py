@@ -30,6 +30,9 @@ class _DownNodes:
     async def get_hwid_stats(self) -> object:
         raise RemnawavePanelUnavailableError("down")
 
+    async def get_configuration(self) -> None:
+        raise RemnawavePanelUnavailableError("down")
+
 
 class _StubSdkProvider(Provider):
     # keeps the router tests off a real panel
@@ -37,7 +40,10 @@ class _StubSdkProvider(Provider):
 
     @provide(override=True)
     def get_sdk(self) -> RemnawaveSDK:
-        return cast(RemnawaveSDK, SimpleNamespace(nodes=_DownNodes(), hwid=_DownNodes()))
+        return cast(
+            RemnawaveSDK,
+            SimpleNamespace(nodes=_DownNodes(), hwid=_DownNodes(), system=_DownNodes()),
+        )
 
 
 @pytest.fixture

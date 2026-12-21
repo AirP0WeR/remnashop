@@ -727,4 +727,31 @@ recurring-terms-text =
     - After a bank decline: retries at { $retry_hours } hours from the first failure
     - After a provider error: retries every { $retry_minutes } min., until { $overdue_hours } hours after expiry
     - The saved payment method is deleted { $retention_days } days after auto-renewal is disabled
+ntf-customer-subscription-switch-off = Your subscription { $action ->
+        [lift] { $expired ->
+            [yes] is on again, but its term has ended: renew it to get access back.
+           *[no] is on again and works.{ $has_extended ->
+                [yes] {" "}The days it was off are given back: it now runs until { $extended_until }.
+               *[no] {""}
+            }
+        }
+       *[other] is disabled{ $has_until ->
+            [yes] {" "}until { $until }
+           *[no] {""}
+        }.{ $reason ->
+            [TORRENT] {" "}We noticed torrent traffic, which the service rules forbid.
+            [SHARING] {" "}We noticed the subscription in use on too many devices, getting around the device limit.
+            [ABUSE] {" "}We noticed a breach of the service rules.
+            [PAYMENT_REVIEW] {" "}We are reviewing your payment.
+           *[other] {""}
+        }{ $has_comment ->
+            [yes] {" "}{ $comment }
+           *[no] {""}
+        }
+    }
+    .title = { $has_plan_name ->
+        [yes] Subscription status: “{ $plan_name }”
+       *[no] Subscription status
+    }
+    .emoji = 🚨
 recurring-terms-saved-card = - The card is saved to your account: you can pay for purchases with it without entering its details, and you confirm every payment yourself. Unlink the card at any time

@@ -30,6 +30,9 @@ from app.modules.users.api.schemas import (
     UnblockBlacklistMatchesResponse,
     UpdateAdminRequest,
     UpdateSecurityRequest,
+    UserBulkFilterRequest,
+    UserBulkJobResponse,
+    UserBulkRequest,
     UserListStatsResponse,
     UserPageResponse,
     UserRegistrationResponse,
@@ -52,11 +55,13 @@ from app.modules.users.dto import (
     SetUserDiscountDto,
     SetUserMarkupDto,
     SetUserTrialAvailabilityDto,
+    StartUserBulkJobDto,
     UnbindTelegramDto,
     UnblockBlacklistMatchesDto,
     UnblockUserDto,
     UpdateAdminDto,
     UpdateSecuritySettingsDto,
+    UserBulkFilterDto,
     UserDto,
     UserSort,
 )
@@ -75,6 +80,7 @@ from app.modules.users.usecases import (
     DemoteAdminUseCase,
     GetAdminUseCase,
     GetCurrentUserUseCase,
+    GetUserBulkJobUseCase,
     GetUserListStatsUseCase,
     GetUserRegistrationUseCase,
     GetUserUseCase,
@@ -86,6 +92,9 @@ from app.modules.users.usecases import (
     SetUserDiscountUseCase,
     SetUserMarkupUseCase,
     SetUserTrialAvailabilityUseCase,
+    StartUserBulkBlockUseCase,
+    StartUserBulkDeleteUseCase,
+    StartUserBulkUnblockUseCase,
     UnbindTelegramIdUseCase,
     UnblockBlacklistMatchesUseCase,
     UnblockUserUseCase,
@@ -244,6 +253,95 @@ async def list_blacklist_matches(
         ),
     )
     return BlacklistMatchPageResponse.model_validate(result, from_attributes=True)
+
+
+def _bulk_job(payload: UserBulkRequest, request: Request) -> StartUserBulkJobDto:
+    return StartUserBulkJobDto(
+        ids=payload.ids,
+        filter=_bulk_filter(payload.filter),
+        dry_run=payload.dry_run,
+        client_ip=resolve_client_ip(request),
+    )
+
+
+def _bulk_filter(value: Optional[UserBulkFilterRequest]) -> Optional[UserBulkFilterDto]:
+    if value is None:
+        return None
+    return UserBulkFilterDto(
+        search=value.search,
+        is_blocked=value.is_blocked,
+        created_from=range_start_utc(value.created_from),
+        created_to=range_end_utc(value.created_to),
+        has_discount=value.has_discount,
+        has_subscription=value.has_subscription,
+        is_trial_available=value.is_trial_available,
+        blocked_by=value.blocked_by,
+    )
+
+
+@router.post(
+    "/bulk/delete",
+    response_model=UserBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_delete_users(
+    payload: UserBulkRequest,
+    request: Request,
+    use_case: FromDishka[StartUserBulkDeleteUseCase],
+    actor: Actor = Depends(require_admin),
+) -> UserBulkJobResponse:
+    job = await use_case(actor, _bulk_job(payload, request))
+    return UserBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.post(
+    "/bulk/block",
+    response_model=UserBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_block_users(
+    payload: UserBulkRequest,
+    request: Request,
+    use_case: FromDishka[StartUserBulkBlockUseCase],
+    actor: Actor = Depends(require_admin),
+) -> UserBulkJobResponse:
+    job = await use_case(actor, _bulk_job(payload, request))
+    return UserBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.post(
+    "/bulk/unblock",
+    response_model=UserBulkJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 403, 409),
+)
+@inject
+async def bulk_unblock_users(
+    payload: UserBulkRequest,
+    request: Request,
+    use_case: FromDishka[StartUserBulkUnblockUseCase],
+    actor: Actor = Depends(require_admin),
+) -> UserBulkJobResponse:
+    job = await use_case(actor, _bulk_job(payload, request))
+    return UserBulkJobResponse.model_validate(job, from_attributes=True)
+
+
+@router.get(
+    "/bulk/jobs/{job_id}",
+    response_model=UserBulkJobResponse,
+    responses=error_responses(404),
+)
+@inject
+async def get_user_bulk_job(
+    job_id: str,
+    use_case: FromDishka[GetUserBulkJobUseCase],
+    actor: Actor = Depends(require_admin),
+) -> UserBulkJobResponse:
+    return UserBulkJobResponse.model_validate(await use_case(actor, job_id), from_attributes=True)
 
 
 @router.post("/bulk/unblock-blacklist-matches", response_model=UnblockBlacklistMatchesResponse)

@@ -9,6 +9,7 @@ from app.cli.legacy.subscriptions import (
     convert_plan_snapshot,
     credit_segments,
     migrated_subscription_ids,
+    switch_offs,
     transform_subscriptions,
 )
 from app.core.enums import CreditSegmentKind, Currency, SubscriptionStatus
@@ -108,11 +109,30 @@ def test_missing_panel_user_not_migrated() -> None:
     assert migrated_subscription_ids(result) == set()
 
 
-def test_remnawave_user_id_from_panel_and_flag_renamed() -> None:
+def test_remnawave_user_id_from_panel_and_flag_dropped() -> None:
     result = _run([_row(1, disabled_by_channel_leave=True)], {1}, MigrationReport())
     assert result[0]["remnawave_user_id"] == 55
-    assert result[0]["paused_by_channel_leave"] is True
     assert "disabled_by_channel_leave" not in result[0]
+
+
+def test_every_row_still_off_gets_a_switch_off_reason() -> None:
+    legacy = [
+        _row(1, disabled_by_channel_leave=True),
+        _row(2, disabled_by_channel_leave=True),
+        _row(3),
+        _row(4),
+    ]
+    migrated = [
+        {"id": 1, "status": SubscriptionStatus.DISABLED, "updated_at": NOW},
+        {"id": 2, "status": SubscriptionStatus.ACTIVE, "updated_at": NOW},
+        {"id": 3, "status": SubscriptionStatus.DISABLED, "updated_at": NOW},
+        {"id": 4, "status": SubscriptionStatus.EXPIRED, "updated_at": NOW},
+    ]
+
+    assert switch_offs(legacy, migrated) == [
+        {"subscription_id": 1, "source": "CHANNEL", "created_at": NOW},
+        {"subscription_id": 3, "source": "PANEL", "created_at": NOW},
+    ]
 
 
 def test_first_connection_from_panel_on_every_subscription() -> None:

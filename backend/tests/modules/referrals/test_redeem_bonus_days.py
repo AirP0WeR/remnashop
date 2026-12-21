@@ -38,9 +38,11 @@ from app.modules.referrals.usecases import (
 from app.modules.subscriptions import PanelTrafficUsage
 from app.modules.subscriptions.dto import (
     CreateSubscriptionDto,
+    HoldReason,
     PurchaseSubscriptionDto,
     SubscriptionDto,
 )
+from app.modules.subscriptions.events import SwitchOffSource
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import PurchaseSubscriptionUseCase
@@ -178,6 +180,33 @@ async def test_redeem_reactivates_an_expired_subscription(
     assert result.expire_at > datetime_now()
     renewed = await subscription_repository.get_by_id(subscription.id)
     assert renewed.status is SubscriptionStatus.ACTIVE
+
+
+async def test_bonus_days_allowed_for_timed_hold(
+    redeem: RedeemBonusDaysUseCase,
+    purchase_subscription_use_case: PurchaseSubscriptionUseCase,
+    plan_repository: PlanRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+) -> None:
+    plan = await _plan(plan_repository)
+    user = await _user_with_days(user_repository, 940_031, 5)
+    subscription = await _paid_subscription(purchase_subscription_use_case, plan, user)
+    await _set_status(subscription_repository, subscription.id, SubscriptionStatus.DISABLED)
+    now = datetime_now()
+    await subscription_repository.add_switch_off(
+        subscription.id,
+        SwitchOffSource.ADMIN,
+        now=now,
+        until=now + timedelta(days=2),
+        reason=HoldReason.TORRENT,
+    )
+
+    result = await redeem(user, RedeemBonusDaysDto(subscription_id=subscription.id, days=3))
+
+    expected = subscription.expire_at + timedelta(days=3)
+    assert abs(result.expire_at - expected) < timedelta(milliseconds=1)
+    assert (await subscription_repository.get_by_id(subscription.id)).admin_hold
 
 
 @pytest.mark.parametrize(

@@ -306,6 +306,20 @@
         "why": "The bot does not receive messages or button presses, and customers cannot use it.",
         "fix": "Check that the server is reachable from the internet over HTTPS on the APP_DOMAIN domain: the webhook URL is built from it. Restarting the bot usually helps."
       },
+      "panelWebhooksOff": {
+        "title": "Remnawave webhooks are off",
+        "sub": "The panel does not send events to the shop",
+        "what": "Sending webhooks is turned off in the Remnawave panel’s .env (WEBHOOK_ENABLED).",
+        "why": "The shop does not receive events about first connections, devices, reissued links, expired subscriptions, used-up traffic or lost nodes. Admins and customers are not notified of these events, and changes made in the panel are not applied to subscriptions.",
+        "fix": "In the panel’s .env, set WEBHOOK_ENABLED=true and WEBHOOK_URL=https://<APP_DOMAIN>/api/v1/remnawave, and copy the WEBHOOK_SECRET_HEADER value to REMNAWAVE_WEBHOOK_SECRET in the shop’s .env. Then run docker compose up -d in both the panel and shop folders."
+      },
+      "panelWebhookSecret": {
+        "title": "Remnawave webhook secret does not match",
+        "sub": "Webhooks rejected since {{since}}",
+        "what": "The shop rejects Remnawave webhooks because of an invalid signature. No correctly signed webhook has arrived since the first rejection.",
+        "why": "The shop does not receive events about first connections, devices, reissued links, expired subscriptions, used-up traffic or lost nodes. Admins and customers are not notified of these events, and changes made in the panel are not applied to subscriptions.",
+        "fix": "Copy the WEBHOOK_SECRET_HEADER value from the panel’s .env to REMNAWAVE_WEBHOOK_SECRET in the shop’s .env and run docker compose up -d in the shop folder. The item clears after the first accepted webhook. If the secrets match, the requests with an invalid signature come from a third party: the item clears a day after the last of them."
+      },
       "panelUsersMissing": {
         "title": "Subscriptions without a panel user",
         "sub_one": "{{formatted}} subscription was missing in the panel at the last sync",
@@ -871,6 +885,8 @@
       "PaidOrderNotFulfilledEvent": "Paid order not issued",
       "SavedChargeUnknownEvent": "Saved card charge unconfirmed",
       "SavedMethodRemovedEvent": "Saved card unlinked",
+      "SubscriptionBulkJobEvent": "Bulk subscription action",
+      "UserBulkJobEvent": "Bulk user action",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",
@@ -892,6 +908,7 @@
       "ReferralSettingsChangedEvent": "Referral settings changed",
       "SubscriptionEditedEvent": "Subscription edited by admin",
       "SubscriptionGrantedEvent": "Subscription granted",
+      "SubscriptionSwitchOffEvent": "Subscription stopped",
       "SubscriptionExpiringEvent": "Subscription expiring",
       "SubscriptionExpiredEvent": "Subscription expired",
       "SubscriptionGraceStartedEvent": "Grace period started",
@@ -1129,7 +1146,7 @@
       },
       "SubscriptionEditedEvent": {
         "update": "Subscription edited by admin",
-        "enable": "Subscription enabled",
+        "enable": "Subscription resumed",
         "disable": "Subscription disabled",
         "delete": "Subscription deleted",
         "reissue": "Subscription link reissued",
@@ -1140,7 +1157,13 @@
         "link_panel_user": "Subscription linked from the panel",
         "pull_from_panel": "Subscription pulled from panel",
         "push_to_panel": "Subscription pushed to panel",
-        "refund_rollback": "Subscription rolled back after refund"
+        "refund_rollback": "Subscription rolled back after refund",
+        "extend": "Subscription extended"
+      },
+      "SubscriptionSwitchOffEvent": {
+        "add": "Subscription stopped",
+        "update": "Subscription stop changed",
+        "lift": "Subscription stop lifted"
       },
       "TranslationChangedEvent": {
         "update": "Translations changed",
@@ -1822,7 +1845,9 @@
       "deviceSingleResetLabel": "Single device reset",
       "deviceSingleResetHint": "The customer can remove one device from their subscription in the bot and the cabinet to make room for a new one.\n\nHours are the cooldown before the next removal, per subscription. 0 means no wait. Off: the customer has no such button.",
       "deviceAllResetLabel": "Reset all devices",
-      "deviceAllResetHint": "The customer can unlink every device at once. The subscription is reissued with it: the old link stops working and every app has to be connected again with the new one.\n\nHours are the cooldown, per subscription. 0 means no wait. Off: the customer has no such button.",
+      "deviceAllResetHint": "The customer can unlink every device at once. They lose access to the subscription.\n\nHours are the cooldown, per subscription. 0 means no wait. Off: the customer has no such button.",
+      "deviceAllResetChangesLinkLabel": "Change the link when resetting all devices",
+      "deviceAllResetChangesLinkHint": "On: the old link stops working with the reset, and apps have to be connected again with the new one.\n\nOff: the link stays the same, and apps lose access until the subscription is refreshed. If someone else got hold of the link, they can connect again too.",
       "linkResetLabel": "Subscription link reset",
       "linkResetHint": "The customer can reissue their subscription link, for example if someone else got hold of it. The old link stops working, devices are unlinked and apps have to be connected again.\n\nHours are the cooldown, per subscription. 0 means no wait. Off: the customer has no such button.",
       "referralResetLabel": "Referral link reset",
@@ -2718,7 +2743,9 @@
     "SUBSCRIPTIONS_DELETE_ALL": "Delete all subscriptions of a user",
     "SUBSCRIPTIONS_GRANT": "Grant subscriptions",
     "SUBSCRIPTIONS_PLAN_CHANGE": "Change subscription plans",
-    "SUBSCRIPTIONS_STATUS_MANAGE": "Enable and disable subscriptions",
+    "SUBSCRIPTIONS_STATUS_MANAGE": "Force-resume and disable subscriptions",
+    "SUBSCRIPTIONS_HOLD_PLACE": "Pause subscriptions",
+    "SUBSCRIPTIONS_HOLD_LIFT": "Lift subscription pauses",
     "SUBSCRIPTIONS_TRAFFIC_RESET": "Reset subscription traffic",
     "SUBSCRIPTIONS_LINK_REISSUE": "Reissue subscription links",
     "SUBSCRIPTIONS_DEVICES_VIEW": "View subscription devices",
@@ -2819,6 +2846,11 @@
     "USERS_EMAIL_UNDELIVERABLE_CLEAR": "Clear the undeliverable email mark",
     "USERS_TRIAL_MANAGE": "Allow or revoke the trial",
     "USERS_UNBLOCK": "Unblock users",
+    "USERS_BULK_DELETE": "Delete users in bulk",
+    "USERS_BULK_BLOCK": "Block users in bulk",
+    "USERS_BULK_UNBLOCK": "Unblock users in bulk",
+    "SUBSCRIPTIONS_BULK_DELETE": "Delete subscriptions in bulk",
+    "SUBSCRIPTIONS_BULK_EXTEND": "Extend subscriptions in bulk",
     "USERS_UNBLOCK_BLACKLIST_MATCHES": "Unblock all blacklist matches",
     "AD_LINKS_VIEW": "View ad links",
     "AD_LINKS_DETAIL_VIEW": "View ad link details",
@@ -4402,7 +4434,6 @@
     "trial": "Trial",
     "grace": "Grace period",
     "graceUntil": "Grace period until {{date}}",
-    "disabledByExpiry": "Switched off after expiry",
     "unlimited": "Unlimited",
     "trafficUnlimited": "Traffic ∞",
     "devicesUnlimited": "Devices ∞",
@@ -4417,8 +4448,9 @@
       "ACTIVE": "Active",
       "LIMITED": "Limited",
       "EXPIRED": "Expired",
-      "DISABLED": "Disabled",
-      "DELETED": "Deleted"
+      "DISABLED": "Stopped",
+      "DELETED": "Deleted",
+      "PAUSED": "Paused"
     },
     "fields": {
       "traffic": "Traffic",
@@ -4490,7 +4522,7 @@
     "groups": {
       "soon": "Expiring within 7 days",
       "active": "Active",
-      "inactive": "Expired and disabled"
+      "inactive": "Expired and stopped"
     },
     "grant": {
       "open": "Grant subscription",
@@ -4557,23 +4589,65 @@
       "error": "Failed to delete the device."
     },
     "actions": {
+      "resume": "Resume",
+      "resumed": "Subscription resumed.",
       "showQr": "Show QR code",
       "qrTitle": "Connection QR code",
       "qrCopy": "Copy image",
       "qrCopied": "QR code copied.",
       "qrCopyFailed": "Failed to copy the QR code.",
       "qrFailed": "Failed to build a QR code for this link.",
-      "enable": "Enable",
-      "disable": "Disable",
-      "enabled": "Subscription enabled.",
-      "disabled": "Subscription disabled.",
       "resetTraffic": "Reset traffic",
       "trafficReset": "Traffic reset.",
       "reissue": "Reissue link",
       "reissueConfirmTitle": "Reissue the link?",
       "reissueConfirm": "The current link will stop working for the client.",
       "reissued": "Link reissued.",
-      "error": "Failed to apply the action."
+      "error": "Failed to apply the action.",
+      "hold": "Pause",
+      "changeHold": "Change pause",
+      "held": "Subscription paused.",
+      "holdChanged": "Pause updated.",
+      "liftedStillOff": "Pause lifted, but the subscription is still stopped {{reasons}}.",
+      "resumeConfirmTitle": "Resume the subscription?",
+      "resumeConfirmReasons": "The stop {{reasons}} is lifted.",
+      "resumeConfirm": "The subscription will work again.",
+      "resumeConfirmWithPause": "Along with the pause, the stop {{reasons}} is lifted.",
+      "resumeExpired": "Its term has expired: it fully works again only after a renewal.",
+      "stopBy": {
+        "EXPIRY": "on expiry",
+        "BLACKLIST": "by the blacklist",
+        "CHANNEL": "for leaving the channel",
+        "PANEL": "in the panel"
+      }
+    },
+    "hold": {
+      "title": "Pause the subscription",
+      "comment": "Comment",
+      "submit": "Pause",
+      "error": "Failed to pause the subscription.",
+      "torrents_one": "Torrent reports in 7 days: {{count}}",
+      "torrents_other": "Torrent reports in 7 days: {{count}}",
+      "reasons": {
+        "TORRENT": "Torrents",
+        "SHARING": "Subscription sharing",
+        "ABUSE": "Rule violation",
+        "PAYMENT_REVIEW": "Payment review",
+        "OTHER": "Other"
+      },
+      "short": {
+        "m30": "30 min",
+        "h1": "1 h",
+        "h24": "24 h",
+        "d7": "7 d",
+        "forever": "∞",
+        "custom": "Date"
+      },
+      "pickDate": "Pick a date",
+      "notify": "Notify the customer",
+      "returnDays": "Give the days back when lifted",
+      "returnDaysHint": "The term is extended by the time paused",
+      "notifyHint": "The customer gets a message about the pause with the comment"
     },
     "panelSync": {
       "menuItem": "Sync with panel",
@@ -4657,9 +4731,20 @@
       "expiring": "Expiring soon",
       "expiringHint": "Within 7 days, {{count}} in 24 hours",
       "limited": "Limited",
-      "disabledHint": "Disabled: {{count}}",
+      "disabledHint": "Stopped: {{count}}",
       "neverConnected": "Never connected",
       "neverConnectedHint": "{{percent}} of paid"
+    },
+    "switchOff": {
+      "pause": "Pause",
+      "noEnd": "No end date",
+      "EXPIRY": "Expired",
+      "CHANNEL": "Left the channel",
+      "BLACKLIST": "Blacklisted",
+      "PANEL": "Disabled in the panel",
+      "until": "Until {{date}}",
+      "returnDays": "days given back when lifted",
+      "afterLift": "Still off after the pause is lifted"
     }
   },
   "donate": {
@@ -5101,6 +5186,9 @@
     "BACKUP_S3_LIST_FAILED": "Could not list S3 backups. {{detail}}",
     "BACKUP_RESTORE_IN_PROGRESS": "A backup restore is already in progress.",
     "BACKUP_RESTORE_NOT_FOUND": "Restore job not found.",
+    "BULK_FILTER_REQUIRED": "This action needs a filter with at least one field set.",
+    "BULK_JOB_NOT_FOUND": "Bulk action not found.",
+    "BULK_JOB_RUNNING": "A bulk action is already running.",
     "BROADCAST_NOT_FOUND": "Broadcast not found.",
     "BROADCAST_INVALID_STATUS": "This action isn’t available for the broadcast in its current status.",
     "BROADCAST_HTML_INVALID": "The text has invalid or unsupported HTML.",
@@ -5382,6 +5470,7 @@
     "SUBSCRIPTION_DELETED": "The subscription has been deleted.",
     "SUBSCRIPTION_DISABLED": "This subscription is disabled.",
     "SUBSCRIPTION_EXPIRE_AT_IN_PAST": "The expiry date must be in the future.",
+    "SUBSCRIPTION_HOLD_UNTIL_INVALID": "Pick a pause end in the future, no more than a year ahead.",
     "TRIAL_NOT_RENEWABLE": "A trial can’t be renewed or changed. Buy a subscription instead.",
     "SUBSCRIPTION_LIMIT_REACHED": "The subscription limit is reached.",
     "SUBSCRIPTION_MISSING_IN_PANEL": "The panel has no user for this subscription: send it to the panel or delete it.",

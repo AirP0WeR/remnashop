@@ -90,6 +90,7 @@ from app.modules.subscriptions import (
     SubscriptionPurchasedEvent,
     SubscriptionRenewedEvent,
     SubscriptionRepository,
+    SubscriptionSwitchOffEvent,
     SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
     TorrentBlockerReportEvent,
@@ -144,6 +145,7 @@ _SUPPORT: Final[frozenset[str]] = frozenset(
     {
         SubscriptionNotConnectedEvent.__name__,
         TorrentBlockerReportEvent.__name__,
+        SubscriptionSwitchOffEvent.__name__,
         PaidOrderNotFulfilledEvent.__name__,
         RecurringPaymentFailedEvent.__name__,
         RecurringPaymentPausedEvent.__name__,

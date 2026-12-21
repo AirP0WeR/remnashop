@@ -13,6 +13,7 @@ import {
   getSubscriptionListStats,
   listSubscriptions,
   SUBSCRIPTION_STATUS_BADGE_TONE,
+  isPaused,
   type SubscriptionListFilters,
   type SubscriptionListItem,
   type SubscriptionRow,
@@ -345,8 +346,8 @@ export function SubscriptionsPage() {
                                 )}
                               </span>
                               <span>
-                                <Badge tone={SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}>
-                                  {t(`subscriptions.status.${subscription.status}`)}
+                                <Badge tone={isPaused(subscription) ? "violet" : SUBSCRIPTION_STATUS_BADGE_TONE[subscription.status]}>
+                                  {t(isPaused(subscription) ? "subscriptions.status.PAUSED" : `subscriptions.status.${subscription.status}`)}
                                 </Badge>
                               </span>
                               {canViewDetails ? <ChevronRight className="size-4 text-muted-foreground" /> : <span />}

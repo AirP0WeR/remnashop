@@ -35,3 +35,11 @@ class ProcessRemnawaveWebhookDispatch(Protocol):
 
 class ApplyBlacklistSubscriptionActionDispatch(Protocol):
     async def kiq(self, *, user_ids: list[int]) -> object: ...
+
+
+class LiftBlacklistSwitchOffsDispatch(Protocol):
+    async def kiq(self, *, user_id: int) -> object: ...
+
+
+class SubscriptionBulkLaneDispatch(Protocol):
+    async def kiq(self, *, job_id: str, lane: int) -> object: ...

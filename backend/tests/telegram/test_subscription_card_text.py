@@ -4,9 +4,10 @@ from typing import Optional
 
 from app.core.constants import ASSETS_DIR
 from app.core.enums import Locale, SubscriptionStatus
+from app.modules.subscriptions.dto import HoldReason
 from app.telegram.dialogs.rendering import TrustedHtml, render_window_text
 from app.telegram.i18n import build_translator_hub
-from app.telegram.routers.subscriptions.getters import card_grace, grace_line
+from app.telegram.routers.subscriptions.getters import card_grace, card_hold, grace_line
 
 
 def _card(**kwargs: object) -> str:
@@ -26,6 +27,7 @@ def _card(**kwargs: object) -> str:
         "device_limit": 0,
         "auto_renew": "",
         "grace": "",
+        "hold": "",
     }
     text = runner.get("msg-subscription-card", **{**args, **kwargs})
     return text.replace("\u2068", "").replace("\u2069", "")
@@ -62,6 +64,7 @@ def _rendered(**kwargs: object) -> str:
         "device_limit": 3,
         "auto_renew": "",
         "grace": "",
+        "hold": "",
     }
     runner = hub.get_translator_by_locale(Locale.EN.value)
     return render_window_text(runner, "msg-subscription-card", **{**args, **kwargs})
@@ -127,3 +130,67 @@ def test_card_sets_the_grace_line_off_with_an_empty_line() -> None:
     card = card.replace("\u2068", "").replace("\u2069", "")
     assert "01.01.2027\n\n• <b>Grace period</b> until 05.12.2026</blockquote>" in card
     assert "01.01.2027</blockquote>" in plain
+
+
+def test_card_hold_line_only_when_held() -> None:
+    text = (ASSETS_DIR / "translations" / "en" / "menu.ftl").read_text()
+    hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
+    runner = hub.get_translator_by_locale(Locale.EN.value)
+    held = SimpleNamespace(
+        admin_hold=SimpleNamespace(
+            until=datetime(2026, 12, 5, 10, 30, tzinfo=timezone.utc),
+            reason=HoldReason.TORRENT,
+            comment="<b>call us</b>",
+            notify_customer=True,
+        )
+    )
+
+    assert card_hold(runner, SimpleNamespace(admin_hold=None)) == ""  # type: ignore[arg-type]
+    line = card_hold(runner, held)  # type: ignore[arg-type]
+    assert isinstance(line, TrustedHtml)
+    plain = line.replace("\u2068", "").replace("\u2069", "")
+    assert "Disabled until</b>: 05.12.2026" in plain
+    assert "We noticed torrent traffic" in plain
+    assert "<i>&lt;b&gt;call us&lt;/b&gt;</i>" in plain
+    rendered = _rendered(hold=line).replace("\u2068", "").replace("\u2069", "")
+    assert "• <b>Disabled until</b>" in rendered
+
+
+def test_card_hold_without_end_says_why_in_the_customers_words() -> None:
+    text = (ASSETS_DIR / "translations" / "en" / "menu.ftl").read_text()
+    hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
+    runner = hub.get_translator_by_locale(Locale.EN.value)
+    held = SimpleNamespace(
+        admin_hold=SimpleNamespace(
+            until=None, reason=HoldReason.PAYMENT_REVIEW, comment=None, notify_customer=False
+        )
+    )
+
+    plain = card_hold(runner, held).replace("\u2068", "").replace("\u2069", "")  # type: ignore[arg-type]
+    assert plain == "\nWe are reviewing your payment."
+
+
+def test_card_hold_with_nothing_to_tell_is_left_out() -> None:
+    text = (ASSETS_DIR / "translations" / "en" / "menu.ftl").read_text()
+    hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
+    runner = hub.get_translator_by_locale(Locale.EN.value)
+    held = SimpleNamespace(
+        admin_hold=SimpleNamespace(
+            until=None, reason=HoldReason.OTHER, comment=None, notify_customer=False
+        )
+    )
+
+    assert card_hold(runner, held) == ""  # type: ignore[arg-type]
+
+
+def test_card_hold_keeps_a_silent_pause_comment_from_the_customer() -> None:
+    text = (ASSETS_DIR / "translations" / "en" / "menu.ftl").read_text()
+    hub = build_translator_hub([Locale.EN], {Locale.EN: text}, Locale.EN)
+    runner = hub.get_translator_by_locale(Locale.EN.value)
+    held = SimpleNamespace(
+        admin_hold=SimpleNamespace(
+            until=None, reason=HoldReason.OTHER, comment="reseller?", notify_customer=False
+        )
+    )
+
+    assert card_hold(runner, held) == ""  # type: ignore[arg-type]

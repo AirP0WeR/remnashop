@@ -6,7 +6,7 @@ from sqlalchemy import ColumnElement, Integer, Numeric, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import ZERO_AMOUNT
-from app.core.db.filters import expired_subscription, in_ids
+from app.core.db.filters import disabled_by_expiry, expired_subscription, in_ids
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.user import User
 from app.core.dto import RecentCountsDto
@@ -41,8 +41,7 @@ class SubscriptionStatsRepository:
                     # the expiry rule's switch-off counts with the expired, as the filters do
                     func.count().filter(expired_subscription()),
                     func.count().filter(
-                        status == SubscriptionStatus.DISABLED,
-                        Subscription.expiry_disabled_at.is_(None),
+                        status == SubscriptionStatus.DISABLED, ~disabled_by_expiry()
                     ),
                     func.count().filter(
                         status.in_(OWNED_STATUSES),

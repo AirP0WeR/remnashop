@@ -31,6 +31,16 @@ export const SUBSCRIPTION_STATUS_BADGE_TONE: Record<SubscriptionStatus, BadgeTon
   DELETED: "neutral",
 };
 
+/** an admin pause shows as "Paused", not as plainly disabled */
+export function isPaused(subscription: Pick<SubscriptionListItem, "status" | "switch_offs">): boolean {
+  // with another reason as well, resuming takes more than lifting the pause: shown as stopped
+  return (
+    subscription.status === "DISABLED" &&
+    subscription.switch_offs.length > 0 &&
+    subscription.switch_offs.every((off) => off.source === "ADMIN")
+  );
+}
+
 export const EXPIRING_SOON_DAYS = 7;
 
 export function daysUntil(iso: string): number {
@@ -132,8 +142,16 @@ function subscriptionAction(subscriptionId: number, action: string): Promise<Sub
 }
 
 export const enableSubscription = (subscriptionId: number) => subscriptionAction(subscriptionId, "enable");
-export const disableSubscription = (subscriptionId: number) => subscriptionAction(subscriptionId, "disable");
 export const resetSubscriptionTraffic = (subscriptionId: number) => subscriptionAction(subscriptionId, "reset-traffic");
+export type HoldReason = ApiSchema<"HoldReason">;
+export const HOLD_REASONS = allValues<HoldReason>()(["TORRENT", "SHARING", "ABUSE", "PAYMENT_REVIEW", "OTHER"]);
+export type PlaceSubscriptionHoldRequest = ApiSchema<"PlaceSubscriptionHoldRequest">;
+
+export function holdSubscription(subscriptionId: number, payload: PlaceSubscriptionHoldRequest): Promise<SubscriptionListItem> {
+  return apiPost<SubscriptionListItem, PlaceSubscriptionHoldRequest>(`/subscriptions/${subscriptionId}/actions/hold`, payload);
+}
+
+export const liftSubscriptionHold = (subscriptionId: number) => subscriptionAction(subscriptionId, "lift-hold");
 export const reissueSubscriptionLink = (subscriptionId: number) => subscriptionAction(subscriptionId, "reissue");
 
 export type SubscriptionDeviceList = ApiSchema<"DeviceListResponse">;

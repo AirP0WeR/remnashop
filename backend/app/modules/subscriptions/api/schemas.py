@@ -1,12 +1,18 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, computed_field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field, field_validator
 from remnapy.enums import TrafficLimitStrategy
 
-from app.core.constants import PANEL_TAG_MAX_LENGTH, PANEL_TAG_PATTERN
+from app.core.bulk_jobs import BulkJobStatus
+from app.core.constants import (
+    INT32_MAX,
+    PANEL_TAG_MAX_LENGTH,
+    PANEL_TAG_PATTERN,
+    SEARCH_MAX_LENGTH,
+)
 from app.core.dto import ResponseModel
 from app.core.enums import (
     AddOnType,
@@ -17,16 +23,22 @@ from app.core.enums import (
     PlanType,
     SubscriptionStatus,
 )
+from app.core.error_codes import ErrorCode
 from app.core.security.connect_signature import sign_subscription_url
 from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
 from app.modules.subscriptions.dto import (
     GetAvailableTrialDto,
+    HoldReason,
     PanelCandidateState,
     PanelMatch,
     PlanSnapshot,
     SubscriptionDto,
 )
-from app.modules.subscriptions.events import PanelSyncDirection
+from app.modules.subscriptions.events import (
+    PanelSyncDirection,
+    SubscriptionBulkAction,
+    SwitchOffSource,
+)
 from app.modules.subscriptions.plan_snapshot_response import PlanSnapshotResponse
 
 
@@ -36,6 +48,18 @@ class AddOnEntitlementResponse(ResponseModel):
     type: AddOnType
     amount: int
     granted_at: datetime
+
+
+class SwitchOffResponse(ResponseModel):
+    source: SwitchOffSource
+    # ADMIN only; none = until lifted by hand
+    until: Optional[datetime] = None
+    reason: Optional[HoldReason] = None
+    comment: Optional[str] = None
+    notify_customer: bool
+    return_days: bool
+    actor_id: Optional[int] = None
+    created_at: datetime
 
 
 class SubscriptionResponse(ResponseModel):
@@ -56,6 +80,7 @@ class SubscriptionResponse(ResponseModel):
     grace_until: Optional[datetime] = None
     # set while DISABLED by the expiry rule rather than by an admin
     expiry_disabled_at: Optional[datetime] = None
+    switch_offs: list[SwitchOffResponse]
     is_unlimited: bool
     created_at: Optional[datetime] = None
     first_connected_at: Optional[datetime] = None
@@ -143,6 +168,16 @@ class GrantSubscriptionRequest(BaseModel):
     duration_days: int = Field(ge=0, le=36500)
 
 
+class PlaceSubscriptionHoldRequest(BaseModel):
+    # none: until lifted by hand
+    until: Optional[AwareDatetime] = None
+    reason: HoldReason
+    comment: Optional[str] = Field(None, max_length=500)
+    notify_customer: bool = True
+    # lifting it moves the expiry on by the time it held
+    return_days: bool = False
+
+
 class ChangeSubscriptionPlanRequest(BaseModel):
     plan_id: int
     # 0 is unlimited, none keeps the current expiry
@@ -224,6 +259,12 @@ class OwnSubscriptionResponse(ResponseModel):
     is_trial: bool
     expire_at: datetime
     grace_until: Optional[datetime] = None
+    # an admin's pause only; the system reasons reach the customer as status
+    held: bool
+    # none while held: until lifted by hand
+    hold_until: Optional[datetime] = None
+    hold_reason: Optional[HoldReason] = None
+    hold_comment: Optional[str] = None
     is_unlimited: bool
     url: str
     effective_traffic_limit: int
@@ -254,6 +295,7 @@ class OwnSubscriptionResponse(ResponseModel):
         locale: Locale,
         used_traffic: Optional[int] = None,
     ) -> "OwnSubscriptionResponse":
+        hold = subscription.admin_hold
         return cls.model_validate(
             {
                 **subscription.model_dump(),
@@ -268,6 +310,12 @@ class OwnSubscriptionResponse(ResponseModel):
                 "plan_device_limit": subscription.plan_snapshot.device_limit,
                 "plan_traffic_limit_strategy": subscription.plan_snapshot.traffic_limit_strategy,
                 "used_traffic": used_traffic,
+                "paused_by_channel_leave": subscription.paused_by_channel_leave,
+                "held": hold is not None,
+                "hold_until": hold.until if hold else None,
+                "hold_reason": hold.reason if hold else None,
+                # a silent pause's comment is the admin's own note
+                "hold_comment": hold.comment if hold and hold.notify_customer else None,
                 "connect_signature": sign_subscription_url(subscription.url, secret),
             }
         )
@@ -417,3 +465,58 @@ class PanelCandidateResponse(ResponseModel):
 class UserPanelCandidatesResponse(ResponseModel):
     subscriptions: list[UserPanelSubscriptionResponse]
     candidates: list[PanelCandidateResponse]
+
+
+class SubscriptionBulkFilterRequest(BaseModel):
+    # a misspelled field must not turn into an empty filter or a run without dry_run
+    model_config = ConfigDict(extra="forbid")
+
+    status: Optional[SubscriptionStatus] = None
+    search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
+    user_id: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
+
+
+class SubscriptionBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: Optional[list[Annotated[int, Field(ge=1, le=INT32_MAX)]]] = Field(
+        default=None, min_length=1, max_length=500
+    )
+    filter: Optional[SubscriptionBulkFilterRequest] = None
+    dry_run: bool = False
+
+    @field_validator("ids")
+    @classmethod
+    def _unique_ids(cls, ids: Optional[list[int]]) -> Optional[list[int]]:
+        if ids is not None and len(set(ids)) != len(ids):
+            raise ValueError("ids must be unique")
+        return ids
+
+
+class SubscriptionBulkExtendRequest(SubscriptionBulkRequest):
+    days: int = Field(ge=1, le=9999)
+
+
+class SubscriptionBulkJobFailureResponse(ResponseModel):
+    id: int
+    code: ErrorCode = Field(
+        description=(
+            "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the "
+            "record before repeating the action. A repeated extend may add the days twice."
+        )
+    )
+
+
+class SubscriptionBulkJobResponse(ResponseModel):
+    job_id: Optional[str]
+    action: SubscriptionBulkAction
+    status: BulkJobStatus
+    total: int
+    done: int
+    skipped: int
+    failed: int
+    failures: list[SubscriptionBulkJobFailureResponse] = Field(
+        description="Every failed id, and the first 100 skipped ones; `skipped` counts them all."
+    )
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]

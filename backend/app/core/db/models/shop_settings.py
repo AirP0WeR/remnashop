@@ -23,6 +23,8 @@ class ShopSettings(BaseSql, TimestampMixin):
     device_single_reset_cooldown_hours: Mapped[int] = mapped_column(default=0, server_default="0")
     device_all_reset_enabled: Mapped[bool] = mapped_column(default=True, server_default="true")
     device_all_reset_cooldown_hours: Mapped[int] = mapped_column(default=0, server_default="0")
+    # off: deleting every device rotates the credentials but keeps the subscription link
+    device_all_reset_changes_link: Mapped[bool] = mapped_column(default=True, server_default="true")
     link_reset_enabled: Mapped[bool] = mapped_column(default=True, server_default="true")
     link_reset_cooldown_hours: Mapped[int] = mapped_column(default=0, server_default="0")
     referral_reset_enabled: Mapped[bool] = mapped_column(default=True, server_default="true")

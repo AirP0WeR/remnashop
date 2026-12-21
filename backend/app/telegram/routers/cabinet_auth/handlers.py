@@ -167,13 +167,12 @@ async def on_start_webauth(
     if link is None:
         await answer_notice(message, runner.get("ntf-cabinet-login.expired"))
         return
-    prefix = "cabinet-link" if link.is_link else "cabinet-login"
     sent = await message.answer(
-        plain_to_html(runner.get(f"ntf-{prefix}.link")),
+        plain_to_html(runner.get("ntf-cabinet-login.link")),
         parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[
-                [label_with_icon(runner, f"btn-{prefix}.open").inline_button(url=link.url)]
+                [label_with_icon(runner, "btn-cabinet-login.open").inline_button(url=link.url)]
             ]
         ),
     )

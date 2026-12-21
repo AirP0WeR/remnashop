@@ -40,6 +40,7 @@ async def test_unblocks_matches_and_drops_their_manual_entries(
     (event,) = events.events
     assert isinstance(event, UsersBulkUnblockedEvent)
     assert (event.count, event.ip_address) == (2, "10.0.0.1")
+    assert sorted(event.user_ids) == sorted([manual.id, listed.id])
 
     for user, blocked in ((manual, False), (listed, False), (other, True)):
         fetched = await user_repository.find_by_id(user.id)

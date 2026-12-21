@@ -190,6 +190,7 @@ async def test_accepts_valid_api_token(
     assert isinstance(actor, SyntheticActor)
     assert actor.is_privileged
     assert actor.permission_grants == [Permission.BANNERS_UPLOAD.value]
+    assert actor.token_id is not None
 
 
 async def test_rejects_revoked_api_token(

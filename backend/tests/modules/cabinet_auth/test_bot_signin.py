@@ -67,7 +67,7 @@ async def test_issue_link_builds_a_cabinet_url_and_consumes_the_start(
 
     link = await issue.execute(start, _PROFILE)
 
-    assert link is not None and not link.is_link
+    assert link is not None
     assert link.url.startswith(f"{_CABINET}/login/bot#token=")
     signin = _token_from(link.url)
     assert signin != start
@@ -137,29 +137,11 @@ async def test_signin_is_refused_when_telegram_is_disabled(
     assert await store.take_signin(token) is not None
 
 
-async def test_link_token_url_uses_link_path(
+async def test_link_ticket_never_turns_into_a_url(
     store: DeeplinkStore, config: AppConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(config.cabinet, "domain", "cabinet.example.com")
+    # a ticket left over from before links were confirmed in the bot
     start = await store.create(InviteCodesDto(), link_user_id=42)
-    ticket = await store.peek(start)
-    assert ticket is not None and ticket.link_user_id == 42
 
-    link = await IssueBotSignInLinkUseCase(store, config).execute(start, _PROFILE)
-
-    assert link is not None and link.is_link
-    assert link.url.startswith(f"{_CABINET}/link/bot#token=")
-    grant = await store.take_signin(_token_from(link.url))
-    assert grant is not None and grant.link_user_id == 42 and grant.profile == _PROFILE
-
-
-@pytest.mark.usefixtures("telegram_enabled")
-async def test_login_signin_rejects_link_grant(
-    store: DeeplinkStore, sign_in_use_case: BotSignInUseCase
-) -> None:
-    token = await store.issue_signin(
-        BotSignInGrantDto(profile=_PROFILE, codes=InviteCodesDto(), link_user_id=42)
-    )
-    with pytest.raises(AuthenticationError) as error:
-        await sign_in_use_case.execute(token, _BINDING, _IP, "ua")
-    assert error.value.code is ErrorCode.DEEPLINK_EXPIRED
+    assert await IssueBotSignInLinkUseCase(store, config).execute(start, _PROFILE) is None
