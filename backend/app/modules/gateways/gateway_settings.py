@@ -140,6 +140,15 @@ def markup_method(
     return method if gateway_type is PaymentGatewayType.YOOKASSA else None
 
 
+def yookassa_checkout_settings(
+    values: dict[str, str], *, review_recurring: bool, in_telegram: bool
+) -> dict[str, str]:
+    """Scope enrollment to this checkout. Never change the scheduler's shop settings."""
+    if review_recurring and not in_telegram and values.get("payment_mode") == "single":
+        return {**values, "payment_mode": "both", "one_tap_enabled": "false"}
+    return values
+
+
 def yookassa_recurring_enabled(values: dict[str, Any]) -> bool:
     return yookassa_payment_mode(values) != "single"
 

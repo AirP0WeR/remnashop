@@ -13310,6 +13310,7 @@
           "CABINET_REVIEW_ACCESS_VIEW",
           "CABINET_REVIEW_ACCESS_ISSUE",
           "CABINET_REVIEW_ACCESS_REVOKE",
+          "CABINET_REVIEW_ACCESS_UPDATE",
           "CONNECT_GUIDE_VIEW",
           "CONNECT_GUIDE_MANAGE",
           "CONNECT_GUIDE_DETAIL_VIEW",
@@ -18075,6 +18076,10 @@
             ],
             "title": "Password"
           },
+          "recurring_consent": {
+            "title": "Recurring Consent",
+            "type": "boolean"
+          },
           "url": {
             "anyOf": [
               {
@@ -18092,7 +18097,8 @@
           "url",
           "login",
           "password",
-          "expires_at"
+          "expires_at",
+          "recurring_consent"
         ],
         "title": "ReviewAccessResponse",
         "type": "object"
@@ -24262,6 +24268,23 @@
           }
         },
         "title": "UpdateReferralSettingsRequest",
+        "type": "object"
+      },
+      "UpdateReviewAccessRequest": {
+        "properties": {
+          "recurring_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurring Consent"
+          }
+        },
+        "title": "UpdateReviewAccessRequest",
         "type": "object"
       },
       "UpdateSecurityRequest": {

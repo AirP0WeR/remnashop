@@ -35,6 +35,7 @@ from app.modules.settings.api.schemas import (
     UpdateEmailSettingsRequest,
     UpdateGraceSettingsRequest,
     UpdateOAuthSettingsRequest,
+    UpdateReviewAccessRequest,
     UpdateShopSettingsRequest,
 )
 from app.modules.settings.appearance_images import MAX_APPEARANCE_IMAGE_SIZE_BYTES
@@ -54,6 +55,7 @@ from app.modules.settings.dto import (
     UpdateEmailSettingsDto,
     UpdateGraceSettingsDto,
     UpdateOAuthSettingsDto,
+    UpdateReviewAccessDto,
     UpdateShopSettingsDto,
     UploadAppearanceImageDto,
 )
@@ -91,6 +93,7 @@ from app.modules.settings.usecases import (
     UpdateEmailSettingsUseCase,
     UpdateGraceSettingsUseCase,
     UpdateOAuthSettingsUseCase,
+    UpdateReviewAccessUseCase,
     UpdateShopSettingsUseCase,
     UploadAppearanceImageUseCase,
 )
@@ -355,6 +358,19 @@ async def issue_review_access(
     actor: Actor = Depends(require_admin),
 ) -> ReviewAccessResponse:
     access = await use_case(actor)
+    return ReviewAccessResponse.model_validate(access, from_attributes=True)
+
+
+@router.patch("/cabinet-auth/review-access", response_model=ReviewAccessResponse)
+@inject
+async def update_review_access(
+    payload: UpdateReviewAccessRequest,
+    use_case: FromDishka[UpdateReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> ReviewAccessResponse:
+    access = await use_case(
+        actor, UpdateReviewAccessDto(recurring_consent=payload.recurring_consent)
+    )
     return ReviewAccessResponse.model_validate(access, from_attributes=True)
 
 

@@ -28,6 +28,7 @@ from app.modules.settings.dto import (
 from app.modules.settings.events import AccessSettingsChangedEvent
 from app.modules.settings.ports import AudienceSessionRevoker, OidcIdentityCleaner
 from app.modules.settings.repository import SettingsRepository
+from app.modules.settings.review_access import review_recurring_consent
 from app.modules.settings.telegram_status import (
     bot_username,
     fetch_bot_status,
@@ -81,5 +82,6 @@ __all__ = [
     "keep_surge_captcha_on",
     "push_icon_path",
     "read_bot_settings",
+    "review_recurring_consent",
     "surge_captcha_on",
 ]

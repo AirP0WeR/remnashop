@@ -381,6 +381,11 @@ class ReviewAccessResponse(ResponseModel):
     login: Optional[str]
     password: Optional[str]
     expires_at: Optional[datetime]
+    recurring_consent: bool
+
+
+class UpdateReviewAccessRequest(BaseModel):
+    recurring_consent: Optional[bool] = None
 
 
 class CabinetAuthSettingsResponse(ResponseModel):

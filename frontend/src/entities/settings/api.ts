@@ -122,6 +122,12 @@ export function issueReviewAccess(): Promise<ReviewAccess> {
   return apiPost<ReviewAccess, Record<string, never>>("/settings/cabinet-auth/review-access/actions/issue", {});
 }
 
+export type UpdateReviewAccessPayload = ApiSchema<"UpdateReviewAccessRequest">;
+
+export function updateReviewAccess(payload: UpdateReviewAccessPayload): Promise<ReviewAccess> {
+  return apiPatch<ReviewAccess, UpdateReviewAccessPayload>("/settings/cabinet-auth/review-access", payload);
+}
+
 export function revokeReviewAccess(): Promise<void> {
   return apiDelete<void>("/settings/cabinet-auth/review-access");
 }

@@ -1131,7 +1131,8 @@
       },
       "CabinetReviewAccessChangedEvent": {
         "issue": "Site review access issued",
-        "revoke": "Site review access disabled"
+        "revoke": "Site review access disabled",
+        "update": "Site review auto-renewal changed"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Appearance changed",
@@ -2186,6 +2187,8 @@
       "revokeTitle": "Disable review access?",
       "revokeMessage": "The login and password will stop working and the reviewer’s active sessions will be ended.",
       "revokeAction": "Disable",
+      "recurringConsent": "Auto-renewal",
+      "recurringConsentHint": "The reviewer can turn on auto-renewal at checkout in the web cabinet even while gateways take one-time payments only. The payment is real and the card is saved, but it is never charged automatically. Turns off when the access is disabled.",
       "status": {
         "enabled": "Enabled",
         "disabled": "Disabled"
@@ -2658,6 +2661,7 @@
     "CABINET_REVIEW_ACCESS_VIEW": "View site review access",
     "CABINET_REVIEW_ACCESS_ISSUE": "Issue site review access",
     "CABINET_REVIEW_ACCESS_REVOKE": "Disable site review access",
+    "CABINET_REVIEW_ACCESS_UPDATE": "Edit site review auto-renewal",
     "CONNECT_GUIDE_VIEW": "View the connect guide",
     "CONNECT_GUIDE_MANAGE": "Edit the connect guide",
     "CONNECT_GUIDE_DETAIL_VIEW": "Open a connect guide",

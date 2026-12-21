@@ -11,11 +11,12 @@ from app.modules.gateways import (
     YOOKASSA_ALL_METHODS,
     GatewayRepository,
     gateway_flags,
+    yookassa_checkout_settings,
     yookassa_payment_methods,
     yookassa_recurring_enabled,
     yookassa_recurring_required,
 )
-from app.modules.settings import SettingsRepository
+from app.modules.settings import SettingsRepository, review_recurring_consent
 from app.modules.transactions.dto import ListPaymentMethodsDto, PaymentMethodDto
 from app.modules.transactions.gateways.registry import GATEWAY_REGISTRY, gateway_currency
 from app.modules.transactions.repository import TransactionRepository
@@ -48,6 +49,7 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
         methods: list[PaymentMethodDto] = []
         async with self._uow:
             shop_settings = await self._settings_repository.get_shop_settings()
+            review_recurring = await review_recurring_consent(self._settings_repository, actor)
             names = await self._names(_GATEWAY_NAME_MESSAGE, actor.language)
             method_names: Optional[dict[str, str]] = None
             for gateway in await self._gateway_repository.get_all():
@@ -74,7 +76,13 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                     and gateway_class.requires_customer_email(settings),
                     asks_email=shop_settings.payment_email is None,
                     recurring_available=gateway.type is PaymentGatewayType.YOOKASSA
-                    and yookassa_recurring_enabled(gateway.values),
+                    and yookassa_recurring_enabled(
+                        yookassa_checkout_settings(
+                            settings,
+                            review_recurring=review_recurring,
+                            in_telegram=data.in_telegram,
+                        )
+                    ),
                     recurring_required=gateway.type is PaymentGatewayType.YOOKASSA
                     and yookassa_recurring_required(gateway.values),
                     is_recommended=gateway.is_recommended,

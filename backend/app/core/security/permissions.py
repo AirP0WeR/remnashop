@@ -58,6 +58,7 @@ class Permission(UpperStrEnum):
     CABINET_REVIEW_ACCESS_VIEW = auto()
     CABINET_REVIEW_ACCESS_ISSUE = auto()
     CABINET_REVIEW_ACCESS_REVOKE = auto()
+    CABINET_REVIEW_ACCESS_UPDATE = auto()
     CONNECT_GUIDE_VIEW = auto()
     CONNECT_GUIDE_MANAGE = auto()
     CONNECT_GUIDE_DETAIL_VIEW = auto()
@@ -335,6 +336,9 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
         resource="cabinet_auth_settings", kind="write"
     ),
     Permission.CABINET_REVIEW_ACCESS_REVOKE: PermissionMeta(
+        resource="cabinet_auth_settings", kind="write"
+    ),
+    Permission.CABINET_REVIEW_ACCESS_UPDATE: PermissionMeta(
         resource="cabinet_auth_settings", kind="write"
     ),
     Permission.CONNECT_GUIDE_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
@@ -617,6 +621,8 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         # a working cabinet sign-in: shown in the clear, or made anew
         Permission.CABINET_REVIEW_ACCESS_VIEW,
         Permission.CABINET_REVIEW_ACCESS_ISSUE,
+        # the review account saves a real card for auto-renewal
+        Permission.CABINET_REVIEW_ACCESS_UPDATE,
         # bot token and the proxy every Telegram call (token in its URL) goes through
         Permission.BOT_SETTINGS_MANAGE,
         Permission.BOT_PROXY_SET,

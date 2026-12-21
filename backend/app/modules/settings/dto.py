@@ -520,6 +520,7 @@ class CabinetAuthSettingsDto(BaseDto, TimestampMixin):
     review_login: Optional[str] = None
     review_password: Optional[SecretStr] = None
     review_expires_at: Optional[datetime] = None
+    review_recurring_consent: bool = False
 
     def is_review_access_active(self, now: datetime) -> bool:
         return (
@@ -561,6 +562,12 @@ class ReviewAccessDto:
     login: Optional[str]
     password: Optional[str]
     expires_at: Optional[datetime]
+    recurring_consent: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class UpdateReviewAccessDto:
+    recurring_consent: Optional[bool] = None
 
 
 @dataclass(frozen=True, kw_only=True)

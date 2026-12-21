@@ -87,6 +87,8 @@ class RecurringReservation:
             or user is None
             or user.deleted_at is not None
             or user.is_blocked
+            # the reviewer consents only to see the flow; its card is never charged
+            or user.is_review_account
         ):
             async with self._uow:
                 await self._lifecycle.disable(
