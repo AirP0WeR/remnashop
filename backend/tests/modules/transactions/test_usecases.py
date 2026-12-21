@@ -174,6 +174,12 @@ def purchase_dispatch() -> RecordingDispatch:
 
 
 @pytest.fixture
+def check_payment() -> AsyncMock:
+    # the gateway answers "not paid" unless a test says otherwise
+    return AsyncMock()
+
+
+@pytest.fixture
 def create_checkout_use_case(
     plan_repository: PlanRepository,
     user_repository: UserRepository,
@@ -194,6 +200,7 @@ def create_checkout_use_case(
     translation_repository: TranslationRepository,
     remnawave_sdk: RemnawaveSDK,
     redis: Redis,
+    check_payment: AsyncMock,
 ) -> CreateCheckoutUseCase:
     return CreateCheckoutUseCase(
         CheckoutPricer(
@@ -229,6 +236,7 @@ def create_checkout_use_case(
         AsyncMock(),
         AsyncMock(),
         AsyncMock(),
+        check_payment,
     )
 
 
@@ -516,6 +524,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
             LegalAcceptanceRecorder(LegalRepository(session), TranslationRepository(session)),
             FixedPaymentTexts(),
             make_recurring_checkout(session),
+            AsyncMock(),
             AsyncMock(),
             AsyncMock(),
             AsyncMock(),
@@ -2235,6 +2244,7 @@ def test_unknown_legal_locale_in_a_checkout_request_is_ignored() -> None:
     assert CreateCheckoutRequest(**body, legal_locale="ru").legal_locale is Locale.RU  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("names_the_order", [True, False])
 async def test_a_checkout_replacing_an_unpaid_order_frees_its_slot_and_discount(
     create_checkout_use_case: CreateCheckoutUseCase,
     _active_yookassa: None,
@@ -2244,8 +2254,10 @@ async def test_a_checkout_replacing_an_unpaid_order_frees_its_slot_and_discount(
     user_repository: UserRepository,
     transaction_repository: TransactionRepository,
     uow: UnitOfWork,
+    names_the_order: bool,
 ) -> None:
-    # two of the default three slots taken: the first unpaid order holds the last one
+    # two of the default three slots taken: the first unpaid order holds the last one;
+    # a customer coming back later no longer has its id, and it gives way all the same
     for index in range(2):
         await _seed_subscription(
             subscription_repository,
@@ -2257,21 +2269,141 @@ async def test_a_checkout_replacing_an_unpaid_order_frees_its_slot_and_discount(
         await user_repository.update_fields(actor.id, UpdateUserDto(purchase_discount=20))
     first = await create_checkout_use_case(actor, _checkout_dto(actor, plan))
 
-    with pytest.raises(ValidationError) as error:
-        await create_checkout_use_case(actor, _checkout_dto(actor, plan))
-    assert error.value.code is ErrorCode.SUBSCRIPTION_LIMIT_REACHED
-
     second = await create_checkout_use_case(
-        actor, dataclasses.replace(_checkout_dto(actor, plan), replaces_order_id=first.order_id)
+        actor,
+        dataclasses.replace(
+            _checkout_dto(actor, plan),
+            replaces_order_id=first.order_id if names_the_order else None,
+        ),
     )
 
     old = await transaction_repository.get_by_id(first.order_id)
     new = await transaction_repository.get_by_id(second.order_id)
     assert old.status is TransactionStatus.CANCELED
     assert new.status is TransactionStatus.PENDING
-    assert new.discount_source is DiscountSource.PURCHASE and new.discount_percent == 20
     user = await user_repository.find_by_id(actor.id)
-    assert user is not None and user.purchase_discount == 0
+    assert user is not None
+    if names_the_order:
+        assert new.discount_source is DiscountSource.PURCHASE and new.discount_percent == 20
+        assert user.purchase_discount == 0
+    else:
+        # the price was shown without it: the discount waits on the account
+        assert new.discount_source is DiscountSource.NONE
+        assert user.purchase_discount == 20
+
+
+async def _unpaid_order_at_the_cap(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+) -> int:
+    for index in range(2):
+        await _seed_subscription(
+            subscription_repository,
+            user_id=actor.id,
+            remnawave_user_id=822_000 + index,
+            plan_id=plan.id,
+        )
+    return (await create_checkout_use_case(actor, _checkout_dto(actor, plan))).order_id
+
+
+async def test_a_refused_checkout_leaves_the_unpaid_order_alone(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+    transaction_repository: TransactionRepository,
+) -> None:
+    first = await _unpaid_order_at_the_cap(
+        create_checkout_use_case, actor, plan, subscription_repository
+    )
+
+    with pytest.raises(ConflictError) as error:
+        await create_checkout_use_case(
+            actor, dataclasses.replace(_checkout_dto(actor, plan), expected_price=Decimal("1"))
+        )
+
+    assert error.value.code is ErrorCode.PRICE_CHANGED
+    assert (await transaction_repository.get_by_id(first)).status is TransactionStatus.PENDING
+
+
+async def test_an_unpaid_order_paid_at_the_gateway_is_not_canceled(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+    transaction_repository: TransactionRepository,
+    uow: UnitOfWork,
+    check_payment: AsyncMock,
+) -> None:
+    first = await _unpaid_order_at_the_cap(
+        create_checkout_use_case, actor, plan, subscription_repository
+    )
+
+    async def paid(_: object) -> None:
+        async with uow:
+            await transaction_repository.mark_status(first, TransactionStatus.PAID)
+
+    check_payment.system.side_effect = paid
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_LIMIT_REACHED
+    assert (await transaction_repository.get_by_id(first)).status is TransactionStatus.PAID
+
+
+async def test_an_unpaid_order_its_gateway_could_not_check_is_kept(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+    transaction_repository: TransactionRepository,
+    check_payment: AsyncMock,
+) -> None:
+    first = await _unpaid_order_at_the_cap(
+        create_checkout_use_case, actor, plan, subscription_repository
+    )
+    check_payment.system.side_effect = PaymentGatewayError("Could not check payment")
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_LIMIT_REACHED
+    assert (await transaction_repository.get_by_id(first)).status is TransactionStatus.PENDING
+
+
+async def test_a_paid_order_not_yet_provisioned_keeps_its_slot(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+    subscription_repository: SubscriptionRepository,
+    transaction_repository: TransactionRepository,
+    uow: UnitOfWork,
+) -> None:
+    for index in range(2):
+        await _seed_subscription(
+            subscription_repository,
+            user_id=actor.id,
+            remnawave_user_id=821_000 + index,
+            plan_id=plan.id,
+        )
+    first = await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+    async with uow:
+        await transaction_repository.mark_status(first.order_id, TransactionStatus.PAID)
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+
+    assert error.value.code is ErrorCode.SUBSCRIPTION_LIMIT_REACHED
+    assert (await transaction_repository.get_by_id(first.order_id)).status is (
+        TransactionStatus.PAID
+    )
 
 
 async def test_a_checkout_leaves_an_order_it_does_not_own_alone(

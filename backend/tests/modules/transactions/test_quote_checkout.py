@@ -148,6 +148,7 @@ def checkout_use_case(
         AsyncMock(),
         AsyncMock(),
         AsyncMock(),
+        AsyncMock(),
     )
 
 

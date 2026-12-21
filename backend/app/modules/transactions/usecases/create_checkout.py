@@ -55,6 +55,7 @@ from app.modules.subscriptions import (
 from app.modules.transactions.checkout_pricing import CheckoutPricer, link_code_matches
 from app.modules.transactions.dto import (
     CheckoutResultDto,
+    CheckTransactionPaymentDto,
     CreateCheckoutDto,
     CreateTransactionDto,
     PriceQuote,
@@ -75,6 +76,9 @@ from app.modules.transactions.saved_charge import (
 )
 from app.modules.transactions.saved_method_offer import SavedMethodOffers
 from app.modules.transactions.unpaid_orders import give_back_purchase_discount
+from app.modules.transactions.usecases.check_transaction_payment import (
+    CheckTransactionPaymentUseCase,
+)
 from app.modules.transactions.waitlist_repository import WaitlistRepository
 from app.modules.users import UserDto, UserRepository
 
@@ -136,7 +140,9 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         saved_method_offers: SavedMethodOffers,
         saved_method_repository: SavedMethodRepository,
         saved_method_charge: SavedMethodCharge,
+        check_payment_use_case: CheckTransactionPaymentUseCase,
     ) -> None:
+        self._check_payment_use_case = check_payment_use_case
         self._saved_method_offers = saved_method_offers
         self._saved_methods = saved_method_repository
         self._saved_method_charge = saved_method_charge
@@ -253,6 +259,69 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         logger.info(f"Order '{order_id}' of user '{user_id}' canceled, replaced by a new checkout")
         return order_id
 
+    async def _unpaid_orders_to_replace(self, user_id: int, data: CreateCheckoutDto) -> list[int]:
+        """The customer's own unpaid orders a NEW checkout at the cap may cancel: a
+        customer back from the payment page later no longer has `replaces_order_id`.
+        Each is first checked with its gateway, outside any transaction: one paid
+        meanwhile turns PAID here and is issued; one whose gateway didn't answer stays.
+        Nothing when the cap isn't reached, or the subscriptions alone fill it."""
+        if data.purchase_type is not PurchaseType.NEW:
+            return []
+        async with self._uow:
+            now = datetime_now()
+            if await self._below_cap(
+                user_id,
+                pending=await self._transaction_repository.count_open_new_orders(user_id, now),
+            ) or not await self._below_cap(user_id, pending=0):
+                return []
+            candidates = await self._transaction_repository.list_unpaid_new_order_ids(user_id, now)
+        checked = []
+        for order_id in candidates:
+            try:
+                await self._check_payment_use_case.system(
+                    CheckTransactionPaymentDto(transaction_id=order_id, client_ip=None)
+                )
+            except ConflictError:
+                pass  # no status API for this gateway
+            except Exception as error:  # an unanswered check keeps the order
+                logger.warning(f"Kept unpaid order '{order_id}' of user '{user_id}': {error}")
+                continue
+            checked.append(order_id)
+        return checked
+
+    async def _make_room(
+        self, user_id: int, channel: PurchaseChannel, order_ids: list[int], open_orders: int
+    ) -> int:
+        """Under the per-user lock and in the checkout's transaction, so a refused
+        checkout leaves the orders as they were. A purchase discount they held goes
+        back to the account, not into this order: its price was shown without it.
+        Returns the open orders left."""
+        for order_id in order_ids:
+            if await self._below_cap(user_id, pending=open_orders):
+                break
+            # PAID by now, or replaced by another checkout: not ours to cancel
+            replaced = await self._transaction_repository.cancel_own_pending(order_id, user_id)
+            if replaced is None:
+                continue
+            await give_back_purchase_discount(
+                self._user_repository, self._transaction_repository, replaced
+            )
+            await self._recurring_checkout.revoke_consent(replaced.recurring_consent_id, channel)
+            logger.info(
+                f"Order '{order_id}' of user '{user_id}' canceled, replaced by a new checkout"
+            )
+            open_orders -= 1
+        return open_orders
+
+    async def _below_cap(self, user_id: int, *, pending: int) -> bool:
+        try:
+            await self._eligibility.assert_below_cap(user_id, lock=True, pending=pending)
+        except ValidationError as error:
+            if error.code is not ErrorCode.SUBSCRIPTION_LIMIT_REACHED:
+                raise
+            return False
+        return True
+
     async def _with_saved_method(self, user_id: int, data: CreateCheckoutDto) -> CreateCheckoutDto:
         """The order as the card dictates it: priced by the row the card is sold under,
         whatever the client sent. Unchanged when no card is used."""
@@ -322,6 +391,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         replaced_order_id = await self._cancel_replaced(
             actor.id, data.replaces_order_id, data.channel
         )
+        to_replace = await self._unpaid_orders_to_replace(actor.id, data)
 
         known_squads = await self._eligibility.known_squads()
         async with self._uow:
@@ -353,8 +423,11 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             # provisioned, so concurrent checkouts can't all pass the reads above
             await self._eligibility.lock_user(actor.id)
             await self._assert_no_open_charge(actor.id, data, is_free=is_free)
-            open_orders = await self._transaction_repository.count_open_new_orders(
-                actor.id, datetime_now()
+            open_orders = await self._make_room(
+                actor.id,
+                data.channel,
+                to_replace,
+                await self._transaction_repository.count_open_new_orders(actor.id, datetime_now()),
             )
             if data.purchase_type is not PurchaseType.RENEW and (
                 not await self._eligibility.is_purchasable(
