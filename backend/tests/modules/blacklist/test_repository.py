@@ -1,6 +1,9 @@
+from sqlalchemy import text
+
 from app.core.db.uow import UnitOfWork
 from app.modules.blacklist.dto import AddBlacklistSourceDto, BlacklistKind, ParsedSourceList
 from app.modules.blacklist.repository import BlacklistRepository
+from tests.statements import record_statements
 
 
 async def test_add_entry_normalises_and_dedupes(blacklist_repository: BlacklistRepository) -> None:
@@ -73,3 +76,65 @@ async def test_alias_of_blocked_email_is_blacklisted(
         await blacklist_repository.add_entry(BlacklistKind.EMAIL, "Ivan.Petrov@gmail.com")
         assert await blacklist_repository.is_blacklisted_email("ivanpetrov+2@googlemail.com")
         assert not await blacklist_repository.is_blacklisted_email("other@gmail.com")
+
+
+async def test_add_entries_appends_only_new_valid_values_in_order(
+    blacklist_repository: BlacklistRepository,
+) -> None:
+    await blacklist_repository.add_entry(BlacklistKind.TELEGRAM_ID, "30")
+    await blacklist_repository.add_entry(BlacklistKind.TELEGRAM_ID, "10")
+    await blacklist_repository.add_entry(BlacklistKind.EMAIL, "z@example.com")
+
+    assert await blacklist_repository.add_entries(
+        {
+            BlacklistKind.TELEGRAM_ID: ["25", "10", "020", "20", "garbage"],
+            # an alias of a stored address is its own entry, as in add_entry
+            BlacklistKind.EMAIL: ["I.Van+1@Gmail.com ", "Z@example.com", "i.van+1@gmail.com", "x"],
+        }
+    )
+
+    blacklist = await blacklist_repository.get_blacklist()
+    assert blacklist.telegram_ids == [30, 10, 25, 20]
+    assert blacklist.emails == ["z@example.com", "i.van+1@gmail.com"]
+
+
+async def test_remove_entries_keeps_the_rest_in_order(
+    blacklist_repository: BlacklistRepository,
+) -> None:
+    await blacklist_repository.add_entries(
+        {
+            BlacklistKind.TELEGRAM_ID: ["5", "4", "3", "2", "1"],
+            BlacklistKind.EMAIL: ["ivan@gmail.com", "i.van@gmail.com", "a@example.com"],
+        }
+    )
+
+    assert await blacklist_repository.remove_entries(
+        {
+            BlacklistKind.TELEGRAM_ID: ["4", "04", "2", "99", "garbage"],
+            BlacklistKind.EMAIL: [" I.Van@gmail.com", "i.van@gmail.com"],
+        }
+    )
+
+    blacklist = await blacklist_repository.get_blacklist()
+    assert blacklist.telegram_ids == [5, 3, 1]
+    assert blacklist.emails == ["ivan@gmail.com", "a@example.com"]
+
+
+async def test_entries_that_change_nothing_rewrite_nothing(
+    blacklist_repository: BlacklistRepository,
+) -> None:
+    session = blacklist_repository.session
+    stored = {BlacklistKind.TELEGRAM_ID: ["1"], BlacklistKind.EMAIL: ["a@example.com"]}
+    absent = {BlacklistKind.TELEGRAM_ID: ["2"], BlacklistKind.EMAIL: ["b@example.com"]}
+    await blacklist_repository.add_entries(stored)
+    row_version = text("SELECT ctid::text FROM blacklist")
+    before = await session.scalar(row_version)
+
+    assert not await blacklist_repository.add_entries(stored)
+    assert not await blacklist_repository.remove_entries(absent)
+    assert await session.scalar(row_version) == before
+
+    with record_statements(session) as statements:
+        assert not await blacklist_repository.add_entries({BlacklistKind.TELEGRAM_ID: ["x"]})
+        assert not await blacklist_repository.remove_entries({BlacklistKind.EMAIL: [" "]})
+    assert statements == []

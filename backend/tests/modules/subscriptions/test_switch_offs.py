@@ -29,7 +29,7 @@ from tests.fakes.remnawave import FakeUserStore, _user_payload
 from tests.modules.subscriptions.factories import admin_hold, create_subscription
 
 _MIGRATION: Final[ModuleType] = importlib.import_module(
-    "app.core.db.migrations.versions.1078_subscription_switch_offs"
+    "app.core.db.migrations.versions.1080_subscription_switch_offs"
 )
 _ids: Iterator[int] = count(930_000)
 

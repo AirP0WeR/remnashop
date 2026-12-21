@@ -306,6 +306,20 @@
         "why": "The bot does not receive messages or button presses, and customers cannot use it.",
         "fix": "Check that the server is reachable from the internet over HTTPS on the APP_DOMAIN domain: the webhook URL is built from it. Restarting the bot usually helps."
       },
+      "panelWebhooksOff": {
+        "title": "Remnawave webhooks are off",
+        "sub": "The panel does not send events to the shop",
+        "what": "Sending webhooks is turned off in the Remnawave panel’s .env (WEBHOOK_ENABLED).",
+        "why": "The shop does not receive events about first connections, devices, reissued links, expired subscriptions, used-up traffic or lost nodes. Admins and customers are not notified of these events, and changes made in the panel are not applied to subscriptions.",
+        "fix": "In the panel’s .env, set WEBHOOK_ENABLED=true and WEBHOOK_URL=https://<APP_DOMAIN>/api/v1/remnawave, and copy the WEBHOOK_SECRET_HEADER value to REMNAWAVE_WEBHOOK_SECRET in the shop’s .env. Then run docker compose up -d in both the panel and shop folders."
+      },
+      "panelWebhookSecret": {
+        "title": "Remnawave webhook secret does not match",
+        "sub": "Webhooks rejected since {{since}}",
+        "what": "The shop rejects Remnawave webhooks because of an invalid signature. No correctly signed webhook has arrived since the first rejection.",
+        "why": "The shop does not receive events about first connections, devices, reissued links, expired subscriptions, used-up traffic or lost nodes. Admins and customers are not notified of these events, and changes made in the panel are not applied to subscriptions.",
+        "fix": "Copy the WEBHOOK_SECRET_HEADER value from the panel’s .env to REMNAWAVE_WEBHOOK_SECRET in the shop’s .env and run docker compose up -d in the shop folder. The item clears after the first accepted webhook. If the secrets match, the requests with an invalid signature come from a third party: the item clears a day after the last of them."
+      },
       "panelUsersMissing": {
         "title": "Subscriptions without a panel user",
         "sub_one": "{{formatted}} subscription was missing in the panel at the last sync",
@@ -871,6 +885,8 @@
       "PaidOrderNotFulfilledEvent": "Paid order not issued",
       "SavedChargeUnknownEvent": "Saved card charge unconfirmed",
       "SavedMethodRemovedEvent": "Saved card unlinked",
+      "SubscriptionBulkJobEvent": "Bulk subscription action",
+      "UserBulkJobEvent": "Bulk user action",
       "PanelSyncStartedEvent": "Panel sync started",
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",
@@ -1141,7 +1157,8 @@
         "link_panel_user": "Subscription linked from the panel",
         "pull_from_panel": "Subscription pulled from panel",
         "push_to_panel": "Subscription pushed to panel",
-        "refund_rollback": "Subscription rolled back after refund"
+        "refund_rollback": "Subscription rolled back after refund",
+        "extend": "Subscription extended"
       },
       "SubscriptionSwitchOffEvent": {
         "add": "Subscription stopped",
@@ -1828,7 +1845,9 @@
       "deviceSingleResetLabel": "Single device reset",
       "deviceSingleResetHint": "The customer can remove one device from their subscription in the bot and the cabinet to make room for a new one.\n\nHours are the cooldown before the next removal, per subscription. 0 means no wait. Off: the customer has no such button.",
       "deviceAllResetLabel": "Reset all devices",
-      "deviceAllResetHint": "The customer can unlink every device at once. The subscription is reissued with it: the old link stops working and every app has to be connected again with the new one.\n\nHours are the cooldown, per subscription. 0 means no wait. Off: the customer has no such button.",
+      "deviceAllResetHint": "The customer can unlink every device at once. They lose access to the subscription.\n\nHours are the cooldown, per subscription. 0 means no wait. Off: the customer has no such button.",
+      "deviceAllResetChangesLinkLabel": "Change the link when resetting all devices",
+      "deviceAllResetChangesLinkHint": "On: the old link stops working with the reset, and apps have to be connected again with the new one.\n\nOff: the link stays the same, and apps lose access until the subscription is refreshed. If someone else got hold of the link, they can connect again too.",
       "linkResetLabel": "Subscription link reset",
       "linkResetHint": "The customer can reissue their subscription link, for example if someone else got hold of it. The old link stops working, devices are unlinked and apps have to be connected again.\n\nHours are the cooldown, per subscription. 0 means no wait. Off: the customer has no such button.",
       "referralResetLabel": "Referral link reset",
@@ -2825,6 +2844,11 @@
     "USERS_EMAIL_UNDELIVERABLE_CLEAR": "Clear the undeliverable email mark",
     "USERS_TRIAL_MANAGE": "Allow or revoke the trial",
     "USERS_UNBLOCK": "Unblock users",
+    "USERS_BULK_DELETE": "Delete users in bulk",
+    "USERS_BULK_BLOCK": "Block users in bulk",
+    "USERS_BULK_UNBLOCK": "Unblock users in bulk",
+    "SUBSCRIPTIONS_BULK_DELETE": "Delete subscriptions in bulk",
+    "SUBSCRIPTIONS_BULK_EXTEND": "Extend subscriptions in bulk",
     "USERS_UNBLOCK_BLACKLIST_MATCHES": "Unblock all blacklist matches",
     "AD_LINKS_VIEW": "View ad links",
     "AD_LINKS_DETAIL_VIEW": "View ad link details",
@@ -5160,6 +5184,9 @@
     "BACKUP_S3_LIST_FAILED": "Could not list S3 backups. {{detail}}",
     "BACKUP_RESTORE_IN_PROGRESS": "A backup restore is already in progress.",
     "BACKUP_RESTORE_NOT_FOUND": "Restore job not found.",
+    "BULK_FILTER_REQUIRED": "This action needs a filter with at least one field set.",
+    "BULK_JOB_NOT_FOUND": "Bulk action not found.",
+    "BULK_JOB_RUNNING": "A bulk action is already running.",
     "BROADCAST_NOT_FOUND": "Broadcast not found.",
     "BROADCAST_INVALID_STATUS": "This action isn’t available for the broadcast in its current status.",
     "BROADCAST_HTML_INVALID": "The text has invalid or unsupported HTML.",

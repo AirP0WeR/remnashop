@@ -1,4 +1,5 @@
 from app.modules.users.bot_blocked import mark_bot_blocked
+from app.modules.users.bulk_authority import BulkAuthority
 from app.modules.users.di import get_users_providers
 from app.modules.users.display_name import clean_display_name
 from app.modules.users.dto import (
@@ -57,6 +58,7 @@ from app.modules.users.visibility import (
 )
 
 __all__ = [
+    "BulkAuthority",
     "CabinetSignInMethod",
     "CabinetUserRegisteredEvent",
     "CreateUserDto",

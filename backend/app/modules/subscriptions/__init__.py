@@ -97,6 +97,7 @@ from app.modules.subscriptions.usecases import (
     RenameDeviceUseCase,
     RevokeBlockedTrialUseCase,
 )
+from app.modules.subscriptions.webhook_rejection import read_webhook_rejection
 
 __all__ = [
     "CHALLENGE_TTL_S",
@@ -185,6 +186,7 @@ __all__ = [
     "next_traffic_reset",
     "owned_active",
     "read_panel_sync_status",
+    "read_webhook_rejection",
     "traffic_spent_for_good",
     "with_current_plan_labels",
 ]

@@ -595,9 +595,33 @@ def _confirm_getter(text_key: str, window_key: str) -> _Getter:
 device_confirm_delete_getter: Final[_Getter] = _confirm_getter(
     "msg-menu-devices-confirm-delete", "menu.device_confirm_delete"
 )
-device_confirm_delete_all_getter: Final[_Getter] = _confirm_getter(
-    "msg-menu-devices-confirm-delete-all", "menu.device_confirm_delete_all"
-)
+
+
+@inject
+async def device_confirm_delete_all_getter(
+    dialog_manager: DialogManager,
+    get_shop_settings: FromDishka[GetShopSettingsUseCase],
+    i18n: FromDishka[TranslatorHub],
+    dialog_config_cache: FromDishka[DialogConfigCache],
+    **kwargs: Any,
+) -> dict[str, Any]:
+    user: UserDto = dialog_manager.middleware_data[USER_KEY]
+    runner = get_translator(i18n, user)
+    shop = await get_shop_settings.system()
+    text_key = (
+        "msg-menu-devices-confirm-delete-all"
+        if shop.device_all_reset_changes_link
+        else "msg-menu-devices-confirm-delete-all-keep-link"
+    )
+    data: dict[str, Any] = {
+        "window_text": render_window_text(runner, text_key, **resolve_variable_kwargs({}))
+    }
+    data["buttons"] = await render_dialog_buttons(
+        "menu.device_confirm_delete_all", dialog_config_cache, runner, data
+    )
+    return data
+
+
 device_confirm_reissue_getter: Final[_Getter] = _confirm_getter(
     "msg-menu-devices-confirm-reissue", "menu.device_confirm_reissue"
 )

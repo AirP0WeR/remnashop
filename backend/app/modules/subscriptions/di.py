@@ -10,6 +10,7 @@ from app.modules.subscriptions.dispatch import (
     PanelSyncDispatch,
     ProcessRemnawaveWebhookDispatch,
     PurchaseSubscriptionDispatch,
+    SubscriptionBulkLaneDispatch,
 )
 from app.modules.subscriptions.eligibility import PurchaseEligibility
 from app.modules.subscriptions.idempotency_repository import PurchaseIdempotencyRepository
@@ -25,6 +26,7 @@ from app.modules.subscriptions.tasks import (
     process_remnawave_webhook_task,
     purchase_subscription_task,
     run_panel_sync_task,
+    run_subscription_bulk_lane_task,
 )
 from app.modules.subscriptions.trial_captcha import TrialCaptcha
 from app.modules.subscriptions.trial_revocation import TrialRevocationService
@@ -45,9 +47,11 @@ from app.modules.subscriptions.usecases import (
     DisableExpiredSubscriptionUseCase,
     EndGraceUseCase,
     EnterGraceUseCase,
+    ExtendSubscriptionUseCase,
     FulfillPurchaseUseCase,
     GetAvailableTrialUseCase,
     GetPanelSyncStatusUseCase,
+    GetSubscriptionBulkJobUseCase,
     GetSubscriptionListStatsUseCase,
     GetSubscriptionPanelDiffUseCase,
     GetSubscriptionUseCase,
@@ -81,9 +85,12 @@ from app.modules.subscriptions.usecases import (
     ResetSubscriptionTrafficUseCase,
     RestoreDuePanelConfigsUseCase,
     RevokeBlockedTrialUseCase,
+    RunSubscriptionBulkLaneUseCase,
     SetSubscriptionEnabledUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
+    StartSubscriptionBulkDeleteUseCase,
+    StartSubscriptionBulkExtendUseCase,
     SweepExpiryDisableUseCase,
     SweepGraceUseCase,
     SweepSubscriptionHoldsUseCase,
@@ -121,6 +128,7 @@ class SubscriptionsProvider(Provider):
         GetSubscriptionUseCase,
         GetSubscriptionListStatsUseCase,
         UpdateSubscriptionUseCase,
+        ExtendSubscriptionUseCase,
         AdminDeleteAllDevicesUseCase,
         AdminDeleteDeviceUseCase,
         AdminListDevicesUseCase,
@@ -179,6 +187,10 @@ class SubscriptionsProvider(Provider):
         WarnOfExpiryDisableUseCase,
         DisableExpiredSubscriptionUseCase,
         SweepExpiryDisableUseCase,
+        StartSubscriptionBulkDeleteUseCase,
+        StartSubscriptionBulkExtendUseCase,
+        RunSubscriptionBulkLaneUseCase,
+        GetSubscriptionBulkJobUseCase,
     )
     subscription_revoker = alias(source=PanelSubscriptionRevoker, provides=SubscriptionRevoker)
 
@@ -197,6 +209,10 @@ class SubscriptionsProvider(Provider):
     @provide(scope=Scope.APP)
     def process_remnawave_webhook_dispatch(self) -> ProcessRemnawaveWebhookDispatch:
         return cast(ProcessRemnawaveWebhookDispatch, process_remnawave_webhook_task)
+
+    @provide(scope=Scope.APP)
+    def subscription_bulk_lane_dispatch(self) -> SubscriptionBulkLaneDispatch:
+        return cast(SubscriptionBulkLaneDispatch, run_subscription_bulk_lane_task)
 
 
 def get_subscriptions_providers() -> list[Provider]:

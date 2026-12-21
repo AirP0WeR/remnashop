@@ -108,6 +108,7 @@ msg-menu-device =
 msg-menu-device-rename = Send a new name for “{ $device_name }”, up to { $device_name_max_length } characters.
 msg-menu-devices-confirm-delete = Delete this device?
 msg-menu-devices-confirm-delete-all = Delete every device? The connection link changes and every device loses access — each one has to be connected again with the new link.
+msg-menu-devices-confirm-delete-all-keep-link = Delete every device? They lose access, but the connection link stays the same. To connect again, refresh the subscription in the app.
 msg-menu-devices-confirm-reissue = Reissue the connection link? The old link will stop working.
 
 btn-menu =

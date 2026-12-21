@@ -15,6 +15,7 @@ from app.modules.subscriptions.dto import (
     PlanSnapshot,
     ProcessRemnawaveWebhookDto,
     PurchaseSubscriptionDto,
+    RunSubscriptionBulkLaneDto,
     SyncFromPanelOptionsDto,
     SyncToPanelOptionsDto,
 )
@@ -28,6 +29,7 @@ from app.modules.subscriptions.usecases import (
     ProcessRemnawaveWebhookUseCase,
     PruneIdempotencyKeysUseCase,
     RestoreDuePanelConfigsUseCase,
+    RunSubscriptionBulkLaneUseCase,
     SweepExpiryDisableUseCase,
     SweepGraceUseCase,
     SweepSubscriptionHoldsUseCase,
@@ -113,6 +115,15 @@ async def lift_blacklist_switch_offs_task(
     user_id: int, use_case: FromDishka[LiftBlacklistSwitchOffsUseCase]
 ) -> None:
     await use_case.system(user_id)
+
+
+# a redelivered or retried chunk skips the ids it already took
+@broker.task(retry_on_error=True, max_retries=3)
+@inject(patch_module=True)
+async def run_subscription_bulk_lane_task(
+    job_id: str, lane: int, use_case: FromDishka[RunSubscriptionBulkLaneUseCase]
+) -> None:
+    await use_case.system(RunSubscriptionBulkLaneDto(job_id=job_id, lane=lane))
 
 
 @broker.task

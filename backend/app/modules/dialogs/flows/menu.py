@@ -433,7 +433,10 @@ def register_menu_metadata() -> None:
         catalog.CatalogWindow(
             key="menu.device_confirm_delete_all",
             flow=DialogFlow.MENU,
-            text_keys=("msg-menu-devices-confirm-delete-all",),
+            text_keys=(
+                "msg-menu-devices-confirm-delete-all",
+                "msg-menu-devices-confirm-delete-all-keep-link",
+            ),
             banner_name=DEFAULT_BANNER_NAME,
             buttons=(
                 catalog.CatalogButton(

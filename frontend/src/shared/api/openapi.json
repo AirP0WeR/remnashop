@@ -2150,6 +2150,8 @@
           "expiring_paid",
           "api_token_expiring",
           "bot_webhook",
+          "panel_webhooks_off",
+          "panel_webhook_secret",
           "plan_squads_missing",
           "unrated_anchor_amounts"
         ],
@@ -4399,6 +4401,17 @@
         "title": "BroadcastSummaryResponse",
         "type": "object"
       },
+      "BulkJobStatus": {
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "DONE",
+          "FAILED",
+          "DRY_RUN"
+        ],
+        "title": "BulkJobStatus",
+        "type": "string"
+      },
       "ButtonLinkType": {
         "enum": [
           "action",
@@ -4649,6 +4662,10 @@
             ],
             "title": "Channel Url"
           },
+          "device_all_reset_changes_link": {
+            "title": "Device All Reset Changes Link",
+            "type": "boolean"
+          },
           "device_all_reset_cooldown_hours": {
             "title": "Device All Reset Cooldown Hours",
             "type": "integer"
@@ -4716,6 +4733,7 @@
           "device_single_reset_enabled",
           "device_all_reset_enabled",
           "device_all_reset_cooldown_hours",
+          "device_all_reset_changes_link",
           "link_reset_enabled",
           "referral_reset_enabled",
           "bot_username",
@@ -8074,6 +8092,9 @@
           "BACKUP_S3_KEYS_REQUIRED",
           "BACKUP_S3_LIST_FAILED",
           "BACKUP_S3_OBJECT_INVALID",
+          "BULK_FILTER_REQUIRED",
+          "BULK_JOB_NOT_FOUND",
+          "BULK_JOB_RUNNING",
           "BROADCAST_NOT_FOUND",
           "BROADCAST_INVALID_STATUS",
           "BROADCAST_HTML_INVALID",
@@ -8502,6 +8523,17 @@
             ],
             "title": "Actor Name"
           },
+          "bulk_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bulk Job Id"
+          },
           "category": {
             "$ref": "#/components/schemas/EventCategory"
           },
@@ -8544,7 +8576,8 @@
           "actor_login",
           "actor_name",
           "ip_address",
-          "payload"
+          "payload",
+          "bulk_job_id"
         ],
         "title": "EventLogEntryResponse",
         "type": "object"
@@ -13513,6 +13546,11 @@
           "USERS_BOT_MENU_RESET",
           "USERS_TRIAL_MANAGE",
           "USERS_UNBLOCK",
+          "USERS_BULK_DELETE",
+          "USERS_BULK_BLOCK",
+          "USERS_BULK_UNBLOCK",
+          "SUBSCRIPTIONS_BULK_DELETE",
+          "SUBSCRIPTIONS_BULK_EXTEND",
           "USERS_UNBLOCK_BLACKLIST_MATCHES",
           "USERS_MERGE_PREVIEW",
           "USERS_MERGE",
@@ -19030,6 +19068,10 @@
       },
       "ShopSettingsResponse": {
         "properties": {
+          "device_all_reset_changes_link": {
+            "title": "Device All Reset Changes Link",
+            "type": "boolean"
+          },
           "device_all_reset_cooldown_hours": {
             "title": "Device All Reset Cooldown Hours",
             "type": "integer"
@@ -19125,6 +19167,7 @@
           "device_single_reset_cooldown_hours",
           "device_all_reset_enabled",
           "device_all_reset_cooldown_hours",
+          "device_all_reset_changes_link",
           "link_reset_enabled",
           "link_reset_cooldown_hours",
           "referral_reset_enabled",
@@ -19647,6 +19690,246 @@
           "keys"
         ],
         "title": "SubscribePushRequest",
+        "type": "object"
+      },
+      "SubscriptionBulkAction": {
+        "enum": [
+          "delete",
+          "extend"
+        ],
+        "title": "SubscriptionBulkAction",
+        "type": "string"
+      },
+      "SubscriptionBulkExtendRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "maximum": 9999.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionBulkFilterRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "SubscriptionBulkExtendRequest",
+        "type": "object"
+      },
+      "SubscriptionBulkFilterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "search": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "title": "SubscriptionBulkFilterRequest",
+        "type": "object"
+      },
+      "SubscriptionBulkJobFailureResponse": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the record before repeating the action. A repeated extend may add the days twice."
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "SubscriptionBulkJobFailureResponse",
+        "type": "object"
+      },
+      "SubscriptionBulkJobResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SubscriptionBulkAction"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Every failed id, and the first 100 skipped ones; `skipped` counts them all.",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionBulkJobFailureResponse"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BulkJobStatus"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "action",
+          "status",
+          "total",
+          "done",
+          "skipped",
+          "failed",
+          "failures",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "SubscriptionBulkJobResponse",
+        "type": "object"
+      },
+      "SubscriptionBulkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionBulkFilterRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          }
+        },
+        "title": "SubscriptionBulkRequest",
         "type": "object"
       },
       "SubscriptionDetailResponse": {
@@ -24024,6 +24307,17 @@
       },
       "UpdateShopSettingsRequest": {
         "properties": {
+          "device_all_reset_changes_link": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device All Reset Changes Link"
+          },
           "device_all_reset_cooldown_hours": {
             "anyOf": [
               {
@@ -24325,6 +24619,253 @@
           "attribution"
         ],
         "title": "UserAdAttributionResponse",
+        "type": "object"
+      },
+      "UserBulkAction": {
+        "enum": [
+          "delete",
+          "block",
+          "unblock"
+        ],
+        "title": "UserBulkAction",
+        "type": "string"
+      },
+      "UserBulkFilterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "blocked_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlacklistMatchOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created From"
+          },
+          "created_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created To"
+          },
+          "has_discount": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Discount"
+          },
+          "has_subscription": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Subscription"
+          },
+          "is_blocked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Blocked"
+          },
+          "is_trial_available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Trial Available"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
+          }
+        },
+        "title": "UserBulkFilterRequest",
+        "type": "object"
+      },
+      "UserBulkJobFailureResponse": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the record before repeating the action."
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "UserBulkJobFailureResponse",
+        "type": "object"
+      },
+      "UserBulkJobResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/UserBulkAction"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Every failed id, and the first 100 skipped ones; `skipped` counts them all.",
+            "items": {
+              "$ref": "#/components/schemas/UserBulkJobFailureResponse"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BulkJobStatus"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "action",
+          "status",
+          "total",
+          "done",
+          "skipped",
+          "failed",
+          "failures",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "UserBulkJobResponse",
+        "type": "object"
+      },
+      "UserBulkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserBulkFilterRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          }
+        },
+        "title": "UserBulkRequest",
         "type": "object"
       },
       "UserListItemResponse": {

@@ -40,3 +40,6 @@ class EventOutboxEntry(BaseSql):
     processed_at: Mapped[Optional[datetime]]
     attempts: Mapped[int] = mapped_column(default=0)
     last_error: Mapped[Optional[str]] = mapped_column(String())
+
+    # set while a bulk job runs; the general log hides these rows
+    bulk_job_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)

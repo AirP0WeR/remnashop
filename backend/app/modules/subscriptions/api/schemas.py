@@ -1,12 +1,18 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, computed_field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field, field_validator
 from remnapy.enums import TrafficLimitStrategy
 
-from app.core.constants import PANEL_TAG_MAX_LENGTH, PANEL_TAG_PATTERN
+from app.core.bulk_jobs import BulkJobStatus
+from app.core.constants import (
+    INT32_MAX,
+    PANEL_TAG_MAX_LENGTH,
+    PANEL_TAG_PATTERN,
+    SEARCH_MAX_LENGTH,
+)
 from app.core.dto import ResponseModel
 from app.core.enums import (
     AddOnType,
@@ -17,6 +23,7 @@ from app.core.enums import (
     PlanType,
     SubscriptionStatus,
 )
+from app.core.error_codes import ErrorCode
 from app.core.security.connect_signature import sign_subscription_url
 from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
 from app.modules.subscriptions.dto import (
@@ -27,7 +34,11 @@ from app.modules.subscriptions.dto import (
     PlanSnapshot,
     SubscriptionDto,
 )
-from app.modules.subscriptions.events import PanelSyncDirection, SwitchOffSource
+from app.modules.subscriptions.events import (
+    PanelSyncDirection,
+    SubscriptionBulkAction,
+    SwitchOffSource,
+)
 from app.modules.subscriptions.plan_snapshot_response import PlanSnapshotResponse
 
 
@@ -454,3 +465,58 @@ class PanelCandidateResponse(ResponseModel):
 class UserPanelCandidatesResponse(ResponseModel):
     subscriptions: list[UserPanelSubscriptionResponse]
     candidates: list[PanelCandidateResponse]
+
+
+class SubscriptionBulkFilterRequest(BaseModel):
+    # a misspelled field must not turn into an empty filter or a run without dry_run
+    model_config = ConfigDict(extra="forbid")
+
+    status: Optional[SubscriptionStatus] = None
+    search: Optional[str] = Field(default=None, max_length=SEARCH_MAX_LENGTH)
+    user_id: Optional[int] = Field(default=None, ge=1, le=INT32_MAX)
+
+
+class SubscriptionBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: Optional[list[Annotated[int, Field(ge=1, le=INT32_MAX)]]] = Field(
+        default=None, min_length=1, max_length=500
+    )
+    filter: Optional[SubscriptionBulkFilterRequest] = None
+    dry_run: bool = False
+
+    @field_validator("ids")
+    @classmethod
+    def _unique_ids(cls, ids: Optional[list[int]]) -> Optional[list[int]]:
+        if ids is not None and len(set(ids)) != len(ids):
+            raise ValueError("ids must be unique")
+        return ids
+
+
+class SubscriptionBulkExtendRequest(SubscriptionBulkRequest):
+    days: int = Field(ge=1, le=9999)
+
+
+class SubscriptionBulkJobFailureResponse(ResponseModel):
+    id: int
+    code: ErrorCode = Field(
+        description=(
+            "INTERNAL_ERROR and REMNAWAVE_UNAVAILABLE mean the outcome is unknown: check the "
+            "record before repeating the action. A repeated extend may add the days twice."
+        )
+    )
+
+
+class SubscriptionBulkJobResponse(ResponseModel):
+    job_id: Optional[str]
+    action: SubscriptionBulkAction
+    status: BulkJobStatus
+    total: int
+    done: int
+    skipped: int
+    failed: int
+    failures: list[SubscriptionBulkJobFailureResponse] = Field(
+        description="Every failed id, and the first 100 skipped ones; `skipped` counts them all."
+    )
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]

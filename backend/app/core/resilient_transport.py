@@ -13,7 +13,7 @@ from app.core.exceptions import RemnawavePanelUnavailableError
 # handful of calls at a time, so that costs nothing; add HALF_OPEN with a probe
 # token if it ever gets heavy.
 _FAILURE_THRESHOLD: Final[int] = 5
-_RECOVERY_TIMEOUT_S: Final[float] = 30.0
+RECOVERY_TIMEOUT_S: Final[float] = 30.0
 _MAX_RETRY_ATTEMPTS: Final[int] = 3
 _RETRY_BACKOFF_BASE_S: Final[float] = 0.2
 _RETRY_JITTER_S: Final[float] = 0.1
@@ -46,7 +46,7 @@ class ResilientTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         async with self._lock:
             if self._opened_at is not None and (
-                time.monotonic() - self._opened_at < _RECOVERY_TIMEOUT_S
+                time.monotonic() - self._opened_at < RECOVERY_TIMEOUT_S
             ):
                 raise RemnawavePanelUnavailableError("Remnawave panel circuit breaker is open")
 

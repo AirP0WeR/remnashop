@@ -1,4 +1,6 @@
 import json
+from collections import Counter
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 from uuid import uuid4
@@ -147,6 +149,30 @@ def _handle_extend_user(path: str, request: httpx.Request, store: FakeUserStore)
     return httpx.Response(200, json={"response": payload})
 
 
+def _handle_bulk_delete(request: httpx.Request, store: FakeUserStore) -> httpx.Response:
+    # as the panel: ids it doesn't have are skipped
+    for user_id in json.loads(request.content)["userIds"]:
+        store.pop(user_id, None)
+    return httpx.Response(204)
+
+
+def _handle_bulk_extend(request: httpx.Request, store: FakeUserStore) -> httpx.Response:
+    body = json.loads(request.content)
+    now = datetime.now(timezone.utc)
+    for user_id in body["userIds"]:
+        payload = store.get(user_id)
+        if payload is None:
+            continue
+        expire_at = datetime.fromisoformat(payload["expireAt"].replace("Z", "+00:00"))
+        expire_at += timedelta(days=body["extendDays"])
+        payload["expireAt"] = expire_at.isoformat()
+        # as the panel's bulk extend: EXPIRED with a future expiry comes back
+        if payload["status"] == "EXPIRED" and expire_at > now:
+            payload["status"] = "ACTIVE"
+        payload["updatedAt"] = now.isoformat()
+    return httpx.Response(204)
+
+
 def _handle_get_user(path: str, store: FakeUserStore) -> httpx.Response:
     user_id = int(path.rsplit("/", 1)[-1])
     if user_id not in store:
@@ -224,15 +250,20 @@ def _handle_delete_all_hwid_devices(
     return httpx.Response(200, json={"response": {"total": 0, "devices": []}})
 
 
-def _handle_revoke_subscription(path: str, store: FakeUserStore) -> httpx.Response:
+def _handle_revoke_subscription(
+    request: httpx.Request, path: str, store: FakeUserStore
+) -> httpx.Response:
     user_id = int(path.split("/")[-3])
     payload = store.get(user_id)
     if payload is None:
         return httpx.Response(404, json={"message": f"user {user_id} not found"})
-    payload["shortUuid"] = uuid4().hex[:8]
-    payload["subscriptionUrl"] = (
-        f"https://fake-panel.test/sub/{payload['username']}-{payload['shortUuid']}"
-    )
+    body = json.loads(request.content) if request.content else None
+    if not (body or {}).get("revokeOnlyPasswords"):
+        payload["shortUuid"] = uuid4().hex[:8]
+        payload["subscriptionUrl"] = (
+            f"https://fake-panel.test/sub/{payload['username']}-{payload['shortUuid']}"
+        )
+    payload["vlessUuid"] = str(uuid4())
     payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
     return httpx.Response(200, json={"response": payload})
 
@@ -310,11 +341,21 @@ def _route_users(
     if path.endswith("/actions/reset-traffic") and request.method == "POST":
         return _handle_reset_traffic(path, store)
     if path.endswith("/actions/revoke") and request.method == "POST":
-        return _handle_revoke_subscription(path, store)
+        return _handle_revoke_subscription(request, path, store)
     if path.startswith("/api/users/") and request.method == "GET":
         return _handle_get_user(path, store)
     if path.startswith("/api/users/") and request.method == "DELETE":
         return _handle_delete_user(path, store)
+    return None
+
+
+def _route_users_bulk(
+    request: httpx.Request, path: str, store: FakeUserStore
+) -> Optional[httpx.Response]:
+    if path == "/api/users/bulk/delete" and request.method == "POST":
+        return _handle_bulk_delete(request, store)
+    if path == "/api/users/bulk/extend-expiration-date" and request.method == "POST":
+        return _handle_bulk_extend(request, store)
     return None
 
 
@@ -418,16 +459,31 @@ def _route_panel_pages(
     return _route_subpage_configs(request, path, configs)
 
 
+def _counted(
+    handler: Callable[[httpx.Request], httpx.Response], calls: Optional[Counter[str]]
+) -> Callable[[httpx.Request], httpx.Response]:
+    if calls is None:
+        return handler
+
+    def counting(request: httpx.Request) -> httpx.Response:
+        calls[f"{request.method} {request.url.path}"] += 1
+        return handler(request)
+
+    return counting
+
+
 def make_fake_remnawave_transport(
     store: Optional[FakeUserStore] = None,
     hwid_store: Optional[FakeHwidStore] = None,
     panel_version: str = "3.0.0",
     subpage_configs: Optional[dict[str, dict[str, Any]]] = None,
     external_squads: Optional[list[dict[str, Any]]] = None,
+    calls: Optional[Counter[str]] = None,
 ) -> tuple[httpx.MockTransport, FakeUserStore, FakeHwidStore]:
     """Fakes the /users, /hwid/devices, /connections/drop, /subscription-page-configs (uuid ->
     {name, config}) and /external-squads ({uuid, subpageConfigUuid}) endpoints. Any other path
-    404s, so a usecase reaching for an unknown endpoint fails loudly."""
+    404s, so a usecase reaching for an unknown endpoint fails loudly. `calls` counts requests by
+    "METHOD /path"."""
 
     if store is None:
         store = {}
@@ -463,14 +519,16 @@ def make_fake_remnawave_transport(
                     }
                 },
             )
-        response = _route_users(request, path, store, next_id) or _route_hwid(
-            request, path, hwid_store
+        response = (
+            _route_users(request, path, store, next_id)
+            or _route_users_bulk(request, path, store)
+            or _route_hwid(request, path, hwid_store)
         )
         if response is not None:
             return response
         return httpx.Response(404, json={"error": f"fake transport: no handler for {path}"})
 
-    return httpx.MockTransport(handler), store, hwid_store
+    return httpx.MockTransport(_counted(handler, calls)), store, hwid_store
 
 
 def unused_sdk() -> RemnawaveSDK:

@@ -1,3 +1,5 @@
+from typing import Final
+
 import pytest
 
 from app.core.actor import SYSTEM_ACTOR, Actor, SyntheticActor
@@ -18,6 +20,15 @@ from app.modules.users.dto import UserDto
 OWNER = UserDto(id=1, login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 ADMIN = UserDto(id=2, login="admin", name="admin", role=Role.ADMIN, language=Locale.EN)
 REGULAR_USER = UserDto(id=3, name="Bob", role=Role.USER, language=Locale.EN)
+
+
+_BULK_PERMISSIONS: Final[tuple[Permission, ...]] = (
+    Permission.SUBSCRIPTIONS_BULK_DELETE,
+    Permission.SUBSCRIPTIONS_BULK_EXTEND,
+    Permission.USERS_BULK_DELETE,
+    Permission.USERS_BULK_BLOCK,
+    Permission.USERS_BULK_UNBLOCK,
+)
 
 
 def test_owner_has_manage_admins_by_default() -> None:
@@ -167,6 +178,7 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.NOTIFICATION_SETTINGS_VIEW,
         Permission.NOTIFICATION_SETTINGS_MANAGE,
         Permission.USERS_DELETE,
+        *_BULK_PERMISSIONS,
         Permission.STAFF_SELF_MANAGE,
         Permission.USER_SESSIONS_VIEW,
         Permission.USER_SESSIONS_REVOKE,
@@ -366,7 +378,6 @@ def test_token_cannot_take_over_login_bot_or_payments() -> None:
         Permission.GATEWAYS_UPDATE,
         Permission.GATEWAYS_ACTIVE_SET,
         Permission.GATEWAYS_MARKUPS_SET,
-        Permission.USERS_DELETE,
         Permission.BACKUPS_RUN_DELETE,
     ):
         assert permission in GRANTABLE_PERMISSIONS
@@ -383,14 +394,17 @@ def test_token_resource_scopes_follow_resource_and_kind() -> None:
     assert Permission.USERS_BLOCK not in reads
     everything = expand_token_scopes(["users:*"])
     assert {Permission.USERS_VIEW, Permission.USERS_BLOCK} <= everything
+    # irreversible, yet a token may hold it
+    assert Permission.USERS_DELETE in everything
     # excluded permissions never come back through a broader scope
-    assert Permission.USERS_DELETE not in everything
     assert Permission.OAUTH_SETTINGS_MANAGE not in expand_token_scopes(["*"])
 
 
 def test_token_leaf_scope_is_a_single_permission() -> None:
     assert expand_token_scopes(["PLANS_VIEW"]) == {Permission.PLANS_VIEW}
-    assert expand_token_scopes(["USERS_DELETE", "bogus", "users:delete"]) == set()
+    assert expand_token_scopes(["USERS_DELETE", "bogus", "users:delete"]) == {
+        Permission.USERS_DELETE
+    }
 
 
 def test_token_grantable_is_a_subset_of_grantable() -> None:
@@ -530,3 +544,14 @@ def test_refund_permissions_are_owner_only_and_not_for_tokens(permission: Permis
     assert permission not in ROLE_PERMISSIONS[Role.ADMIN]
     assert permission in ROLE_PERMISSIONS[Role.OWNER]
     assert permission not in TOKEN_GRANTABLE_PERMISSIONS
+
+
+def test_bulk_permissions_are_owner_default_and_token_grantable() -> None:
+    wildcard = expand_token_scopes(["*"])
+    for permission in _BULK_PERMISSIONS:
+        assert permission not in ROLE_PERMISSIONS[Role.ADMIN]
+        assert permission in ROLE_PERMISSIONS[Role.OWNER]
+        assert permission in GRANTABLE_PERMISSIONS
+        assert permission in TOKEN_GRANTABLE_PERMISSIONS
+        assert permission in wildcard
+    assert Permission.USERS_DELETE in TOKEN_GRANTABLE_PERMISSIONS

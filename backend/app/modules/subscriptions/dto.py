@@ -443,6 +443,39 @@ class UpdateSubscriptionDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ExtendSubscriptionDto:
+    subscription_id: int
+    days: int
+    # the expiry an unanswered push was counted from: the panel may have the days already
+    counted_from: Optional[datetime] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SubscriptionBulkFilterDto:
+    status: Optional[SubscriptionStatus] = None
+    search: Optional[str] = None
+    user_id: Optional[int] = None
+
+    def is_empty(self) -> bool:
+        return self.status is None and not self.search and self.user_id is None
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartSubscriptionBulkJobDto:
+    ids: Optional[list[int]] = None
+    filter: Optional[SubscriptionBulkFilterDto] = None
+    dry_run: bool = False
+    days: Optional[int] = None
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunSubscriptionBulkLaneDto:
+    job_id: str
+    lane: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateSubscriptionSquadsDto:
     subscription_id: int
     internal_squads: list[UUID]

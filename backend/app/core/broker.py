@@ -40,7 +40,7 @@ retry_schedule_source = ListRedisScheduleSource(
     url=AppConfig.get().redis.dsn, prefix=RETRY_SCHEDULE_PREFIX, **REDIS_CONNECTION_KWARGS
 )
 
-# Longer than resilient_transport's _RECOVERY_TIMEOUT_S (30s, counted from the
+# Longer than resilient_transport's RECOVERY_TIMEOUT_S (30s, counted from the
 # trip), or a retry would hit the still-open breaker and waste an attempt.
 # taskiq's make_delay is linear despite the "exponent" name: retries land at
 # ~45s and ~105s, clear of the window even with the scheduler's 60s poll.
