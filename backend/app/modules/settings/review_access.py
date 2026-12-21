@@ -29,7 +29,7 @@ def review_access_view(
 
 
 async def review_recurring_consent(settings_repository: SettingsRepository, user: UserDto) -> bool:
-    """Whether this buyer is the site review account the owner let consent to auto-renewal."""
+    """True for the review account while the owner allows its auto-renewal consent."""
     if not user.is_review_account:
         return False
     return (await settings_repository.get_cabinet_auth_settings()).review_recurring_consent
