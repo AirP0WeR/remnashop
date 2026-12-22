@@ -147,6 +147,11 @@ function AccountColumn({ label, user }: { label: string; user: UserBase }) {
   );
 }
 
+function customerSideOfStaffMerge({ source, target }: MergePreview): MergeSide | null {
+  if (source.role === "USER" && target.role !== "USER") return "source";
+  return target.role === "USER" && source.role !== "USER" ? "target" : null;
+}
+
 function MergePreviewStep({
   user,
   other,
@@ -188,6 +193,16 @@ function MergePreviewStep({
   const droppedReferrers = data
     ? data.referrer_cycles.filter((cycle) => !hasReferrerChoice || choices.referred_by === cycle.side)
     : [];
+
+  const customerSide = data ? customerSideOfStaffMerge(data) : null;
+  // the customer's Telegram ends up on the staff account
+  const staffTelegram =
+    data && customerSide
+      ? (choices.telegram ?? (data[customerSide === "source" ? "target" : "source"].telegram_id ? null : customerSide)) ===
+        customerSide
+        ? data[customerSide].telegram_id
+        : null
+      : null;
 
   const conflictLabel = (key: string): string => {
     if (!key.startsWith("oauth:")) return t(`users.merge.conflict.${key}` as ParseKeys);
@@ -291,6 +306,13 @@ function MergePreviewStep({
                 {t("users.merge.referrerCycle", { id: cycle.referrer_id })}
               </p>
             ))}
+
+            {staffTelegram !== null && (
+              <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2.5 text-sm text-warning">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                {t("users.merge.staffTelegram", { id: staffTelegram })}
+              </p>
+            )}
 
             <div className="flex items-center gap-2 rounded-xl border border-error/30 bg-error/10 px-3.5 py-3 text-sm text-error">
               <ShieldAlert className="size-4 shrink-0" />
