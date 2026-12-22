@@ -119,6 +119,8 @@ class MergedUserDto:
     last_seen_channel: Optional[PurchaseChannel]
     points: Decimal
     bonus_days: int
+    invitee_reward_points: int
+    invitee_reward_days: int
     is_trial_available: bool
     is_blocked: bool
     marketing_opt_out: bool

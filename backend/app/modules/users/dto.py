@@ -78,6 +78,8 @@ class UserDto(BaseDto, TimestampMixin):
     referral_code_reset_at: Optional[datetime] = None
     points: Decimal = ZERO_AMOUNT
     bonus_days: int = 0
+    invitee_reward_points: int = 0
+    invitee_reward_days: int = 0
     notifications_seen_at: Optional[datetime] = None
     notifications_cleared_at: Optional[datetime] = None
     notification_channels: Optional[dict[str, list[str]]] = None

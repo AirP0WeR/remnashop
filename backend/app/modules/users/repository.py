@@ -292,6 +292,17 @@ class UserRepository:
                 code=ErrorCode.BONUS_DAYS_BELOW_ZERO,
             )
 
+    async def record_invitee_reward(self, user_id: int, *, points: int = 0, days: int = 0) -> None:
+        await self.session.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(
+                invitee_reward_points=User.invitee_reward_points + points,
+                invitee_reward_days=User.invitee_reward_days + days,
+            )
+        )
+        await self.session.flush()
+
     async def debit_bonus_days_floor(self, user_id: int, days: int) -> int:
         # row lock: RETURNING only sees the new value, the old one is needed for "taken"
         old = await self.session.scalar(

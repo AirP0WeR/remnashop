@@ -341,6 +341,8 @@ class AccountMergeRepository:
         db_user.last_seen_channel = merged.last_seen_channel
         db_user.points = merged.points
         db_user.bonus_days = merged.bonus_days
+        db_user.invitee_reward_points = merged.invitee_reward_points
+        db_user.invitee_reward_days = merged.invitee_reward_days
         db_user.is_trial_available = merged.is_trial_available
         db_user.is_blocked = merged.is_blocked
         db_user.marketing_opt_out = merged.marketing_opt_out

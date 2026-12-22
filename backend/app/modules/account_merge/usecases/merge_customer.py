@@ -4,7 +4,11 @@ from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.ports import EventPublisher
-from app.modules.account_merge.customer import customer_sides, ensure_customer_mergeable
+from app.modules.account_merge.customer import (
+    customer_sides,
+    ensure_customer_mergeable,
+    without_repeated_invitee_reward,
+)
 from app.modules.account_merge.dto import MergeCountsDto
 from app.modules.account_merge.events import AccountsMergedEvent
 from app.modules.account_merge.repository import AccountMergeRepository
@@ -58,9 +62,10 @@ class CustomerAccountMerger:
             # the customer's own sessions stay: it is the same person
             await self._session_revoker.revoke_all_by_user(other.id)
             await self._user_repository.anonymize(other.id)
-            merged = await self._merge_repository.write_target(
-                fresh.id, merged_user_fields(other, fresh, sides)
+            fields = without_repeated_invitee_reward(
+                merged_user_fields(other, fresh, sides), fresh, other, links
             )
+            merged = await self._merge_repository.write_target(fresh.id, fields)
             await self._event_publisher.publish(
                 AccountsMergedEvent(
                     actor=current,

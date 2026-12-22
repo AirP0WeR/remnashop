@@ -124,6 +124,9 @@ class User(BaseSql, TimestampMixin):
     referral_code_reset_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     points: Mapped[Decimal] = mapped_column(Numeric(12, 0), default=ZERO_AMOUNT, server_default="0")
     bonus_days: Mapped[int] = mapped_column(default=0, server_default="0")
+    # what the account got for being invited, spent or not: merged accounts keep one such reward
+    invitee_reward_points: Mapped[int] = mapped_column(default=0, server_default="0")
+    invitee_reward_days: Mapped[int] = mapped_column(default=0, server_default="0")
     # One-way latch: True until the first trial activation. Not derived from
     # history: a trial->paid conversion marks the trial row DELETED
     # (NewPurchase._upgrade_trial_in_place).
