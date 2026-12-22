@@ -359,3 +359,34 @@ async def test_only_a_dashboard_session_gets_in(
     assert (await client.request(method, IDENTITIES + path, json=body)).status_code == 401
     refused = await client.request(method, IDENTITIES + path, json=body, headers=cabinet)
     assert (refused.status_code, refused.json()["code"]) == (403, "SESSION_AUDIENCE_MISMATCH")
+
+
+@pytest.mark.parametrize("route", ["own", "card", "replace"])
+async def test_changing_ones_own_telegram_keeps_the_request_session(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+    route: str,
+) -> None:
+    owner = await user_repository.create(
+        CreateUserDto(
+            name="o", login="tgowner", role=Role.OWNER, password_hash="h", telegram_id=8_811
+        )
+    )
+    dashboard = SessionAudience.DASHBOARD
+    other = await bearer(owner.id, session_repository, config, dashboard, device="other")
+    own = await bearer(owner.id, session_repository, config, dashboard)
+
+    if route == "own":
+        response = await client.delete(f"{API_V1}/auth/oauth/telegram", headers=own)
+    elif route == "card":
+        response = await client.delete(f"{API_V1}/users/{owner.id}/telegram", headers=own)
+    else:
+        response = await client.put(
+            f"{API_V1}/users/{owner.id}/telegram", json={"telegram_id": 8_812}, headers=own
+        )
+
+    assert response.is_success
+    assert (await client.get(f"{API_V1}/users/me", headers=other)).status_code == 401
+    assert (await client.get(f"{API_V1}/users/me", headers=own)).status_code == 200

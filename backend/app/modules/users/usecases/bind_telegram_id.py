@@ -10,6 +10,7 @@ from app.modules.blacklist import BlacklistRepository
 from app.modules.users.dto import BindTelegramDto, UserListItemDto
 from app.modules.users.events import TelegramIdChangedEvent
 from app.modules.users.listing import detail_roles
+from app.modules.users.ports import SessionRevoker
 from app.modules.users.repository import UserRepository
 from app.modules.users.visibility import assert_manageable, get_visible_target
 
@@ -20,11 +21,13 @@ class BindTelegramIdUseCase(UseCase[BindTelegramDto, UserListItemDto]):
     def __init__(
         self,
         user_repository: UserRepository,
+        session_revoker: SessionRevoker,
         blacklist_repository: BlacklistRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
     ) -> None:
         self._user_repository = user_repository
+        self._session_revoker = session_revoker
         self._blacklist_repository = blacklist_repository
         self._uow = uow
         self._event_publisher = event_publisher
@@ -58,6 +61,11 @@ class BindTelegramIdUseCase(UseCase[BindTelegramDto, UserListItemDto]):
                     "Telegram ID is blacklisted", code=ErrorCode.TELEGRAM_ID_BLACKLISTED
                 )
             updated = await self._user_repository.set_telegram_id(target.id, data.telegram_id)
+            if target.telegram_id is not None:
+                # whoever got in through the replaced Telegram doesn't stay signed in
+                await self._session_revoker.revoke_all_by_user(
+                    target.id, keep_session_id=data.current_session_id
+                )
             await self._event_publisher.publish(
                 TelegramIdChangedEvent(
                     actor=actor,

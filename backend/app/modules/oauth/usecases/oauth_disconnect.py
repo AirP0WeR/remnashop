@@ -7,7 +7,7 @@ from app.modules.auth import SignInMethodGuard
 from app.modules.oauth.dto import OAuthDisconnectDto
 from app.modules.oauth.events import OAuthIdentityUnlinkedEvent
 from app.modules.oauth.repository import OAuthIdentityRepository
-from app.modules.users import UserDto, UserRepository
+from app.modules.users import SessionRevoker, UserDto, UserRepository
 
 
 class OAuthDisconnectUseCase(UseCase[OAuthDisconnectDto, None, UserDto]):
@@ -17,12 +17,14 @@ class OAuthDisconnectUseCase(UseCase[OAuthDisconnectDto, None, UserDto]):
         self,
         oauth_identity_repository: OAuthIdentityRepository,
         user_repository: UserRepository,
+        session_revoker: SessionRevoker,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
         sign_in_method_guard: SignInMethodGuard,
     ) -> None:
         self._oauth_identity_repository = oauth_identity_repository
         self._user_repository = user_repository
+        self._session_revoker = session_revoker
         self._uow = uow
         self._event_publisher = event_publisher
         self._sign_in_method_guard = sign_in_method_guard
@@ -42,6 +44,9 @@ class OAuthDisconnectUseCase(UseCase[OAuthDisconnectDto, None, UserDto]):
                 # raising here rolls the removal back
                 await self._sign_in_method_guard.assert_one_left(
                     actor, without_provider=data.provider
+                )
+                await self._session_revoker.revoke_all_by_user(
+                    actor.id, keep_session_id=data.current_session_id
                 )
                 await self._event_publisher.publish(
                     OAuthIdentityUnlinkedEvent(

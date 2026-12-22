@@ -457,6 +457,7 @@ async def test_connect_callback_links_identity_to_actor(
         oauth_state_store,
         oauth_identity_repository,
         user_repository,
+        SessionRepository(user_repository.session),
         BlacklistRepository(user_repository.session),
         uow,
         config,
@@ -503,6 +504,7 @@ async def test_connect_callback_reports_provider_exchange_failure(
         oauth_state_store,
         oauth_identity_repository,
         user_repository,
+        SessionRepository(user_repository.session),
         BlacklistRepository(user_repository.session),
         uow,
         config,
@@ -548,6 +550,7 @@ async def test_connect_callback_rejects_state_bound_to_different_actor(
         oauth_state_store,
         oauth_identity_repository,
         user_repository,
+        SessionRepository(user_repository.session),
         BlacklistRepository(user_repository.session),
         uow,
         config,
@@ -607,6 +610,7 @@ async def test_connect_callback_rejects_identity_already_linked_to_another_user(
         oauth_state_store,
         oauth_identity_repository,
         user_repository,
+        SessionRepository(user_repository.session),
         BlacklistRepository(user_repository.session),
         uow,
         config,
@@ -643,7 +647,12 @@ async def test_disconnect_removes_identity(
         )
     )
     interactor = OAuthDisconnectUseCase(
-        oauth_identity_repository, user_repository, uow, event_publisher, sign_in_method_guard
+        oauth_identity_repository,
+        user_repository,
+        SessionRepository(user_repository.session),
+        uow,
+        event_publisher,
+        sign_in_method_guard,
     )
 
     await interactor(owner, OAuthDisconnectDto(provider=OAuthProvider.GITHUB, client_ip=CLIENT_IP))
@@ -665,7 +674,12 @@ async def test_disconnect_is_idempotent_when_nothing_linked(
         user_repository, uow, config, event_publisher, session_repository
     )
     interactor = OAuthDisconnectUseCase(
-        oauth_identity_repository, user_repository, uow, event_publisher, sign_in_method_guard
+        oauth_identity_repository,
+        user_repository,
+        SessionRepository(user_repository.session),
+        uow,
+        event_publisher,
+        sign_in_method_guard,
     )
 
     await interactor(owner, OAuthDisconnectDto(provider=OAuthProvider.GITHUB, client_ip=CLIENT_IP))
@@ -815,6 +829,7 @@ async def test_connect_callback_refuses_an_identity_from_a_replaced_oidc_issuer(
         oauth_state_store,
         oauth_identity_repository,
         user_repository,
+        SessionRepository(user_repository.session),
         BlacklistRepository(user_repository.session),
         uow,
         config,

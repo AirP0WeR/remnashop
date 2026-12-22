@@ -7,7 +7,7 @@ from app.core.usecase import UseCase
 from app.modules.users.dto import UnbindTelegramDto, UserListItemDto
 from app.modules.users.events import TelegramIdChangedEvent
 from app.modules.users.listing import detail_roles
-from app.modules.users.ports import SignInMethodCheck
+from app.modules.users.ports import SessionRevoker, SignInMethodCheck
 from app.modules.users.repository import UserRepository
 from app.modules.users.visibility import assert_manageable, get_visible_target
 
@@ -18,11 +18,13 @@ class UnbindTelegramIdUseCase(UseCase[UnbindTelegramDto, UserListItemDto]):
     def __init__(
         self,
         user_repository: UserRepository,
+        session_revoker: SessionRevoker,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
         sign_in_method_check: SignInMethodCheck,
     ) -> None:
         self._user_repository = user_repository
+        self._session_revoker = session_revoker
         self._uow = uow
         self._event_publisher = event_publisher
         self._sign_in_method_check = sign_in_method_check
@@ -43,6 +45,10 @@ class UnbindTelegramIdUseCase(UseCase[UnbindTelegramDto, UserListItemDto]):
                 await self._sign_in_method_check.assert_one_left(
                     target, without_provider=OAuthProvider.TELEGRAM
                 )
+            # whoever got in through that Telegram doesn't stay signed in
+            await self._session_revoker.revoke_all_by_user(
+                target.id, keep_session_id=data.current_session_id
+            )
             await self._event_publisher.publish(
                 TelegramIdChangedEvent(
                     actor=actor,

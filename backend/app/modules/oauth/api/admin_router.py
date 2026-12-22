@@ -3,6 +3,7 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, Request, status
 
 from app.api.dependencies.admin import require_admin_user
+from app.api.dependencies.public import get_current_session_id
 from app.api.errors import error_responses
 from app.core.enums import OAuthProvider
 from app.core.exceptions import AuthenticationError, ValidationError
@@ -69,6 +70,7 @@ async def oauth_connect_callback(
     request: Request,
     use_case: FromDishka[OAuthConnectCallbackUseCase],
     actor: UserDto = Depends(require_admin_user),
+    current_session_id: int = Depends(get_current_session_id),
 ) -> OAuthIdentityResponse:
     # 401 here would make the dashboard refresh and replay a spent state, then sign out
     try:
@@ -79,6 +81,7 @@ async def oauth_connect_callback(
                 code=payload.code,
                 state=payload.state,
                 client_ip=resolve_client_ip(request),
+                current_session_id=current_session_id,
             ),
         )
     except AuthenticationError as error:
@@ -95,7 +98,13 @@ async def disconnect_oauth_account(
     request: Request,
     use_case: FromDishka[OAuthDisconnectUseCase],
     actor: UserDto = Depends(require_admin_user),
+    current_session_id: int = Depends(get_current_session_id),
 ) -> None:
     await use_case(
-        actor, OAuthDisconnectDto(provider=provider, client_ip=resolve_client_ip(request))
+        actor,
+        OAuthDisconnectDto(
+            provider=provider,
+            client_ip=resolve_client_ip(request),
+            current_session_id=current_session_id,
+        ),
     )

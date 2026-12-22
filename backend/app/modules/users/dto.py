@@ -197,12 +197,16 @@ class BindTelegramDto:
     user_id: int
     telegram_id: int
     client_ip: str
+    # the caller's own, kept when the change ends the account's sessions
+    current_session_id: Optional[int] = None
 
 
 @dataclass(frozen=True, kw_only=True)
 class UnbindTelegramDto:
     user_id: int
     client_ip: str
+    # the caller's own, kept when the change ends the account's sessions
+    current_session_id: Optional[int] = None
 
 
 @dataclass(frozen=True, kw_only=True)

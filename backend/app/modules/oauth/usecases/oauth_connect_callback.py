@@ -14,7 +14,7 @@ from app.modules.oauth.providers.registry import get_oauth_client
 from app.modules.oauth.providers.state_store import OAuthFlowPurpose, OAuthStateStore
 from app.modules.oauth.repository import OAuthIdentityRepository
 from app.modules.settings import SettingsRepository
-from app.modules.users import UserDto, UserRepository
+from app.modules.users import SessionRevoker, UserDto, UserRepository
 
 
 class OAuthConnectCallbackUseCase(UseCase[OAuthCallbackDto, OAuthIdentityDto, UserDto]):
@@ -26,6 +26,7 @@ class OAuthConnectCallbackUseCase(UseCase[OAuthCallbackDto, OAuthIdentityDto, Us
         state_store: OAuthStateStore,
         oauth_identity_repository: OAuthIdentityRepository,
         user_repository: UserRepository,
+        session_revoker: SessionRevoker,
         blacklist_repository: BlacklistRepository,
         uow: UnitOfWork,
         config: AppConfig,
@@ -35,6 +36,7 @@ class OAuthConnectCallbackUseCase(UseCase[OAuthCallbackDto, OAuthIdentityDto, Us
         self._state_store = state_store
         self._oauth_identity_repository = oauth_identity_repository
         self._user_repository = user_repository
+        self._session_revoker = session_revoker
         self._blacklist_repository = blacklist_repository
         self._uow = uow
         self._config = config
@@ -80,6 +82,11 @@ class OAuthConnectCallbackUseCase(UseCase[OAuthCallbackDto, OAuthIdentityDto, Us
                             "Telegram ID is blacklisted", code=ErrorCode.TELEGRAM_ID_BLACKLISTED
                         )
                     await self._user_repository.set_telegram_id(actor.id, telegram_id)
+                    if actor.telegram_id is not None:
+                        # whoever got in through the replaced Telegram doesn't stay signed in
+                        await self._session_revoker.revoke_all_by_user(
+                            actor.id, keep_session_id=data.current_session_id
+                        )
                     await self._event_publisher.publish(
                         OAuthIdentityLinkedEvent(
                             user=actor,
