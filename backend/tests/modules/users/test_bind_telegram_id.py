@@ -10,6 +10,7 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.core.ports import EventPublisher
+from app.modules.auth.repository import SessionRepository
 from app.modules.blacklist import BlacklistRepository
 from app.modules.blacklist.dto import BlacklistKind
 from app.modules.users.dto import BindTelegramDto, CreateUserDto, UserDto
@@ -27,11 +28,14 @@ async def owner(user_repository: UserRepository) -> UserDto:
 @pytest.fixture
 def use_case(
     user_repository: UserRepository,
+    session_repository: SessionRepository,
     blacklist_repository: BlacklistRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
 ) -> BindTelegramIdUseCase:
-    return BindTelegramIdUseCase(user_repository, blacklist_repository, uow, event_publisher)
+    return BindTelegramIdUseCase(
+        user_repository, session_repository, blacklist_repository, uow, event_publisher
+    )
 
 
 async def test_bind_sets_id_and_clears_username(use_case, user_repository, owner) -> None:

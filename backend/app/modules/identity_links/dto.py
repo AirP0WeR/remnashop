@@ -108,6 +108,7 @@ class MergeTicketDto:
 class UnlinkIdentityDto:
     kind: IdentityKind
     client_ip: str
+    current_session_id: int
 
 
 @dataclass(frozen=True, kw_only=True)

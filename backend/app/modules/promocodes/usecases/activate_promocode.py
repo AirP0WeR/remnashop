@@ -1,3 +1,4 @@
+from contextlib import suppress
 from typing import Optional
 
 from loguru import logger
@@ -125,6 +126,16 @@ class ActivatePromocodeUseCase(UseCase[ActivatePromocodeDto, PromocodeDto, UserD
             )
 
         async with self._uow:
+            # one trial per customer, whether from the button or a promocode
+            if (
+                reward_plan is not None
+                and reward_plan.is_trial
+                and not await self._user_repository.spend_trial(actor.id)
+            ):
+                raise ValidationError(
+                    f"Trial is not available for user '{actor.id}'",
+                    code=ErrorCode.TRIAL_NOT_AVAILABLE,
+                )
             activation = await claim_activation(
                 self._promocode_repository,
                 promo.id,
@@ -184,6 +195,13 @@ class ActivatePromocodeUseCase(UseCase[ActivatePromocodeDto, PromocodeDto, UserD
                 f"{actor.log} Promocode '{promo.code}' activation recorded but reward "
                 f"application failed -- possible orphaned activation"
             )
+            if reward_plan is not None and reward_plan.is_trial:
+                # nothing was granted: the trial button still works
+                with suppress(Exception):
+                    async with self._uow:
+                        await self._user_repository.update_fields(
+                            actor.id, UpdateUserDto(is_trial_available=True)
+                        )
             raise
 
     async def _extend_subscription(

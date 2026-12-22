@@ -64,11 +64,12 @@ async def bearer(
     session_repository: SessionRepository,
     config: AppConfig,
     audience: SessionAudience = SessionAudience.CABINET,
+    device: str = "own",
 ) -> dict[str, str]:
     session = await session_repository.create(
         CreateSessionDto(
             user_id=user_id,
-            refresh_token_hash=hash_refresh_token(f"identity-links-{user_id}-{audience}"),
+            refresh_token_hash=hash_refresh_token(f"identity-links-{user_id}-{audience}-{device}"),
             ip_address="127.0.0.1",
             user_agent=None,
             expires_at=datetime.now(timezone.utc) + timedelta(days=30),

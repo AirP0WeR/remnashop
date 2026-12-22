@@ -51,8 +51,10 @@ async def reward_invitee(
         return
     if settings.invitee_reward_type is ReferralRewardType.EXTRA_DAYS:
         await user_repository.credit_bonus_days(user.id, amount)
+        await user_repository.record_invitee_reward(user.id, days=amount)
     else:
         await user_repository.credit_points(user.id, Decimal(amount))
+        await user_repository.record_invitee_reward(user.id, points=amount)
     await event_publisher.publish(
         InviteeRewardIssuedEvent(user=user, reward_type=settings.invitee_reward_type, amount=amount)
     )

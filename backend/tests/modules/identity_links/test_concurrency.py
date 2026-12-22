@@ -36,7 +36,7 @@ from tests.fakes.events import RecordingEventPublisher
 
 
 def _unlink(kind: IdentityKind) -> UnlinkIdentityDto:
-    return UnlinkIdentityDto(kind=kind, client_ip="127.0.0.1")
+    return UnlinkIdentityDto(kind=kind, client_ip="127.0.0.1", current_session_id=0)
 
 
 @pytest.fixture
@@ -89,20 +89,15 @@ async def test_parallel_unlinks_keep_one_method(sessions, created: list[int]) ->
         return UnlinkIdentityUseCase(
             UserRepository(session),
             OAuthIdentityRepository(session),
+            SessionRepository(session),
             RecordingEventPublisher(),
             UnitOfWork(session),
         )
 
     first, second = await sessions(), await sessions()
     results = await asyncio.gather(
-        _outcome(
-            unlink(first)(
-                user, UnlinkIdentityDto(kind=IdentityKind.TELEGRAM, client_ip="127.0.0.1")
-            )
-        ),
-        _outcome(
-            unlink(second)(user, UnlinkIdentityDto(kind=IdentityKind.EMAIL, client_ip="127.0.0.1"))
-        ),
+        _outcome(unlink(first)(user, _unlink(IdentityKind.TELEGRAM))),
+        _outcome(unlink(second)(user, _unlink(IdentityKind.EMAIL))),
     )
 
     assert sorted(results) == ["LAST_SIGN_IN_METHOD", "ok"]

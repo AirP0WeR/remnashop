@@ -6,6 +6,7 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.api.dependencies.admin import require_admin, require_admin_user
+from app.api.dependencies.public import get_current_session_id
 from app.api.errors import error_responses
 from app.core.actor import Actor
 from app.core.constants import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SEARCH_MAX_LENGTH
@@ -440,6 +441,7 @@ async def bind_user_telegram(
     request: Request,
     use_case: FromDishka[BindTelegramIdUseCase],
     actor: Actor = Depends(require_admin),
+    current_session_id: int = Depends(get_current_session_id),
 ) -> UserListItemResponse:
     updated = await use_case(
         actor,
@@ -447,6 +449,7 @@ async def bind_user_telegram(
             user_id=user_id,
             telegram_id=payload.telegram_id,
             client_ip=resolve_client_ip(request),
+            current_session_id=current_session_id,
         ),
     )
     return UserListItemResponse.model_validate(updated, from_attributes=True)
@@ -463,9 +466,15 @@ async def unbind_user_telegram(
     request: Request,
     use_case: FromDishka[UnbindTelegramIdUseCase],
     actor: Actor = Depends(require_admin),
+    current_session_id: int = Depends(get_current_session_id),
 ) -> UserListItemResponse:
     updated = await use_case(
-        actor, UnbindTelegramDto(user_id=user_id, client_ip=resolve_client_ip(request))
+        actor,
+        UnbindTelegramDto(
+            user_id=user_id,
+            client_ip=resolve_client_ip(request),
+            current_session_id=current_session_id,
+        ),
     )
     return UserListItemResponse.model_validate(updated, from_attributes=True)
 

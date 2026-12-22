@@ -332,6 +332,113 @@ async def test_telegram_card_shows_the_customer_but_not_the_system_actor(
     assert "SYSTEM" not in hidden
 
 
+async def test_telegram_card_hides_staff_contacts_from_other_admins(
+    user_repository: UserRepository, uow: UnitOfWork, telegram_queue: FakeTelegramQueue
+) -> None:
+    await _user(user_repository, uow, "owner", Role.OWNER, telegram_id=777)
+    await _staff(user_repository, uow, "admin", telegram_id=778)
+    subject = await _staff(user_repository, uow, "subject", telegram_id=779)
+    snapshot = {"id": subject.id, "name": "Boss", "role": "ADMIN", "email": "boss@x.io"}
+
+    await _use_case(user_repository, uow, FakePush(), "token", telegram_queue).system(
+        DeliverNotificationDto(
+            event_type="LoginFailedEvent",
+            payload={"login": "x", "user": snapshot},
+            actor_id=None,
+            ip_address=None,
+        )
+    )
+
+    cards = dict(telegram_queue.calls)
+    assert "boss@x.io" in cards[777] and "boss@x.io" in cards[779]
+    assert "Boss" in cards[778] and "boss@x.io" not in cards[778]
+
+
+async def test_telegram_card_hides_a_staff_members_order_from_other_admins(
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    telegram_queue: FakeTelegramQueue,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    money = {NotificationGroup.MONEY.value: [NotificationChannel.TELEGRAM.value]}
+    for login, role, chat in (("owner", Role.OWNER, 777), ("admin", Role.ADMIN, 778)):
+        reader = await _user(user_repository, uow, login, role, telegram_id=chat)
+        async with uow:
+            await user_repository.set_notification_channels(reader.id, money)
+    subject = await _staff(user_repository, uow, "subject", email="boss@x.io")
+
+    async def _load(*_: Any, **__: Any) -> CardData:
+        return CardData(owner=subject, user=subject)
+
+    monkeypatch.setattr(FakeCardDataLoader, "load", _load)
+
+    await _use_case(user_repository, uow, FakePush(), "token", telegram_queue).system(
+        DeliverNotificationDto(
+            event_type="TransactionRefundedEvent",
+            payload={"user_id": subject.id},
+            actor_id=None,
+            ip_address=None,
+        )
+    )
+
+    cards = dict(telegram_queue.calls)
+    assert "boss@x.io" in cards[777] and "boss@x.io" not in cards[778]
+
+
+async def test_telegram_card_hides_a_staff_members_device_from_other_admins(
+    user_repository: UserRepository, uow: UnitOfWork, telegram_queue: FakeTelegramQueue
+) -> None:
+    subscriptions = {NotificationGroup.SUBSCRIPTIONS.value: [NotificationChannel.TELEGRAM.value]}
+    for login, role, chat in (("owner", Role.OWNER, 777), ("admin", Role.ADMIN, 778)):
+        reader = await _user(user_repository, uow, login, role, telegram_id=chat)
+        async with uow:
+            await user_repository.set_notification_channels(reader.id, subscriptions)
+
+    await _use_case(user_repository, uow, FakePush(), "token", telegram_queue).system(
+        DeliverNotificationDto(
+            event_type="SubscriptionDeviceAddedEvent",
+            payload={
+                "user": {"id": 5, "name": "Boss", "role": "ADMIN"},
+                "hwid": "secret-hwid",
+                "device_model": "Phone 9",
+            },
+            actor_id=None,
+            ip_address=None,
+        )
+    )
+
+    cards = dict(telegram_queue.calls)
+    assert "secret-hwid" in cards[777] and "Phone 9" in cards[777]
+    assert "Boss" in cards[778]
+    assert "secret-hwid" not in cards[778] and "Phone 9" not in cards[778]
+
+
+async def test_telegram_card_hides_where_a_colleagues_torrent_went(
+    user_repository: UserRepository, uow: UnitOfWork, telegram_queue: FakeTelegramQueue
+) -> None:
+    customers = {NotificationGroup.CUSTOMERS.value: [NotificationChannel.TELEGRAM.value]}
+    for login, role, chat in (("owner", Role.OWNER, 777), ("admin", Role.ADMIN, 778)):
+        reader = await _user(user_repository, uow, login, role, telegram_id=chat)
+        async with uow:
+            await user_repository.set_notification_channels(reader.id, customers)
+
+    await _use_case(user_repository, uow, FakePush(), "token", telegram_queue).system(
+        DeliverNotificationDto(
+            event_type="TorrentBlockerReportEvent",
+            payload={
+                "user": {"id": 5, "name": "Boss", "role": "ADMIN"},
+                "node_name": "node",
+                "destination": "1.2.3.4:6881",
+            },
+            actor_id=None,
+            ip_address=None,
+        )
+    )
+
+    cards = dict(telegram_queue.calls)
+    assert "1.2.3.4:6881" in cards[777] and "1.2.3.4:6881" not in cards[778]
+
+
 _MONEY_PUSH = {NotificationGroup.MONEY.value: [NotificationChannel.PUSH.value]}
 
 

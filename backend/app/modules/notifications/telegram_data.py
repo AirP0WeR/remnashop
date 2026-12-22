@@ -43,6 +43,8 @@ class CardSection(UpperStrEnum):
 class CardData:
     """What a card shows beyond the event payload, looked up once per event."""
 
+    # whose order or subscription the card shows; decides who may see them
+    owner: Optional[UserDto] = None
     user: Optional[UserDto] = None
     order: Optional[TransactionDto] = None
     subscription: Optional[SubscriptionDto] = None
@@ -107,6 +109,10 @@ class TelegramCardDataLoader:
                     subscription = await _find(
                         self._subscription_repository.get_by_id(subscription_id)
                     )
+            owner = user
+            owner_id = (order and order.user_id) or (subscription and subscription.user_id)
+            if owner is None and owner_id:
+                owner = await self._user_repository.find_by_id(owner_id)
             promocode_id = _int(payload, "promocode_id")
             if CardSection.PROMOCODE in sections and promocode_id is not None:
                 promocode = await _find(self._promocode_repository.get_by_id(promocode_id))
@@ -117,6 +123,7 @@ class TelegramCardDataLoader:
             # outside the transaction: a slow panel mustn't hold a connection
             used_traffic = await self._usage.used_traffic(subscription)
         return CardData(
+            owner=owner,
             user=user,
             order=order,
             subscription=subscription,

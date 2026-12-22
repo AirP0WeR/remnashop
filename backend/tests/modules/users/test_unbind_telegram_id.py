@@ -7,6 +7,7 @@ from app.core.enums import OAuthProvider, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.ports import EventPublisher
+from app.modules.auth.repository import SessionRepository
 from app.modules.users.dto import CreateUserDto, UnbindTelegramDto, UserDto
 from app.modules.users.repository import UserRepository
 from app.modules.users.usecases import UnbindTelegramIdUseCase
@@ -45,11 +46,12 @@ def check() -> _LastMethod:
 @pytest.fixture
 def use_case(
     user_repository: UserRepository,
+    session_repository: SessionRepository,
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     check: _LastMethod,
 ) -> UnbindTelegramIdUseCase:
-    return UnbindTelegramIdUseCase(user_repository, uow, event_publisher, check)
+    return UnbindTelegramIdUseCase(user_repository, session_repository, uow, event_publisher, check)
 
 
 async def test_unbind_clears_id_and_username(use_case, user_repository, owner) -> None:

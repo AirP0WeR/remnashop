@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.api.dependencies.public import (
     get_cabinet_customer,
     get_cabinet_user,
+    get_current_session_id,
     get_linkable_cabinet_user,
 )
 from app.api.dependencies.rate_limit import FailureLimit, failure_rate_limit, rate_limit
@@ -94,8 +95,16 @@ async def unlink_identity(
     request: Request,
     use_case: FromDishka[UnlinkIdentityUseCase],
     user: UserDto = Depends(get_cabinet_user),
+    current_session_id: int = Depends(get_current_session_id),
 ) -> None:
-    await use_case(user, UnlinkIdentityDto(kind=kind, client_ip=resolve_client_ip(request)))
+    await use_case(
+        user,
+        UnlinkIdentityDto(
+            kind=kind,
+            client_ip=resolve_client_ip(request),
+            current_session_id=current_session_id,
+        ),
+    )
 
 
 @router.post(

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.actor import SyntheticActor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, PermissionDeniedError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.modules.loyalty.dto import LoyaltyTierDto, SetUserLoyaltyExcludedDto
@@ -121,6 +121,25 @@ async def test_exclusion_of_a_staff_account_needs_admins_manage(
         await _set_excluded(session, uow, event_publisher, RecordingDispatch())(
             ADMIN, SetUserLoyaltyExcludedDto(user_id=staff.id, excluded=True)
         )
+
+
+async def test_own_exclusion_needs_staff_self_manage(
+    session: AsyncSession,
+    uow: UnitOfWork,
+    user_repository: UserRepository,
+    event_publisher: EventPublisher,
+) -> None:
+    admin = await user_repository.create(
+        CreateUserDto(name="s", role=Role.ADMIN, login="loyaltyself")
+    )
+    exclude = SetUserLoyaltyExcludedDto(user_id=admin.id, excluded=True)
+    use_case = _set_excluded(session, uow, event_publisher, RecordingDispatch())
+
+    granted = admin.model_copy(update={"permission_grants": [Permission.STAFF_SELF_MANAGE.value]})
+    assert (await use_case(granted, exclude)).excluded is True
+
+    with pytest.raises(PermissionDeniedError):
+        await use_case(admin, exclude)
 
 
 async def test_a_token_cannot_read_a_staff_accounts_loyalty(

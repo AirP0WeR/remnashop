@@ -99,6 +99,7 @@ def _connect_use_case(
         oauth_state_store,
         oauth_identity_repository,
         user_repository,
+        SessionRepository(user_repository.session),
         BlacklistRepository(user_repository.session),
         uow,
         config,
@@ -385,7 +386,12 @@ async def test_telegram_disconnect_clears_telegram_id(
 ) -> None:
     admin = await _create_user(user_repository, uow, "adm", Role.ADMIN, TELEGRAM_ID)
     use_case = OAuthDisconnectUseCase(
-        oauth_identity_repository, user_repository, uow, event_publisher, sign_in_method_guard
+        oauth_identity_repository,
+        user_repository,
+        SessionRepository(user_repository.session),
+        uow,
+        event_publisher,
+        sign_in_method_guard,
     )
 
     # a password left to sign in with
@@ -410,7 +416,12 @@ async def test_telegram_disconnect_refuses_the_last_way_to_sign_in(
 ) -> None:
     admin = await _create_user(user_repository, uow, "adm", Role.ADMIN, TELEGRAM_ID)
     use_case = OAuthDisconnectUseCase(
-        oauth_identity_repository, user_repository, uow, event_publisher, sign_in_method_guard
+        oauth_identity_repository,
+        user_repository,
+        SessionRepository(user_repository.session),
+        uow,
+        event_publisher,
+        sign_in_method_guard,
     )
 
     with pytest.raises(ConflictError):
@@ -433,7 +444,12 @@ async def test_telegram_disconnect_without_telegram_id_is_noop(
 ) -> None:
     admin = await _create_user(user_repository, uow, "adm", Role.ADMIN)
     use_case = OAuthDisconnectUseCase(
-        oauth_identity_repository, user_repository, uow, event_publisher, sign_in_method_guard
+        oauth_identity_repository,
+        user_repository,
+        SessionRepository(user_repository.session),
+        uow,
+        event_publisher,
+        sign_in_method_guard,
     )
 
     await use_case(admin, OAuthDisconnectDto(provider=OAuthProvider.TELEGRAM, client_ip=CLIENT_IP))

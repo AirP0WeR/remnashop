@@ -1,7 +1,7 @@
 from loguru import logger
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import OAuthProvider
+from app.core.enums import OAuthProvider, SessionAudience
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.ports import EventPublisher
@@ -10,7 +10,7 @@ from app.core.usecase import UseCase
 from app.modules.identity_links.dto import IdentityKind, UnlinkIdentityDto, can_edit_identity
 from app.modules.identity_links.events import SignInMethodUnlinkedEvent
 from app.modules.oauth import OAuthIdentityRepository
-from app.modules.users import UserDto, UserRepository
+from app.modules.users import SessionRevoker, UserDto, UserRepository
 
 
 class UnlinkIdentityUseCase(UseCase[UnlinkIdentityDto, None, UserDto]):
@@ -20,11 +20,13 @@ class UnlinkIdentityUseCase(UseCase[UnlinkIdentityDto, None, UserDto]):
         self,
         user_repository: UserRepository,
         oauth_identity_repository: OAuthIdentityRepository,
+        session_revoker: SessionRevoker,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
     ) -> None:
         self._user_repository = user_repository
         self._oauth_identity_repository = oauth_identity_repository
+        self._session_revoker = session_revoker
         self._event_publisher = event_publisher
         self._uow = uow
 
@@ -65,6 +67,12 @@ class UnlinkIdentityUseCase(UseCase[UnlinkIdentityDto, None, UserDto]):
                 await self._oauth_identity_repository.delete_by_user_and_provider(
                     fresh.id, OAuthProvider(kind.value)
                 )
+            # whoever got in through the unlinked method doesn't stay signed in
+            await self._session_revoker.revoke_all_by_user(
+                fresh.id,
+                keep_session_id=data.current_session_id,
+                audience=SessionAudience.CABINET,
+            )
             await self._event_publisher.publish(
                 SignInMethodUnlinkedEvent(user=fresh, kind=kind, ip_address=data.client_ip)
             )

@@ -623,6 +623,97 @@ async def test_unlimited_subscription_promocode_grants_a_2099_subscription(
     assert active[0].is_unlimited
 
 
+async def _trial_promocode(repository: PromocodeRepository, code: str) -> None:
+    plans = PlanRepository(repository.session)
+    plan = await plans.create(
+        CreatePlanDto(
+            public_code=f"trial-{code}".lower(),
+            name="Trial",
+            type=PlanType.BOTH,
+            traffic_limit=10,
+            device_limit=1,
+            is_trial=True,
+        )
+    )
+    await plans.set_durations(
+        plan.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal(0))]
+    )
+    await plans.update_squads(
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
+    )
+    await plans.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
+    await repository.create(
+        CreatePromocodeDto(
+            code=code,
+            reward_type=PromocodeRewardType.SUBSCRIPTION,
+            reward_plan_id=plan.id,
+            reward_duration_days=3,
+        )
+    )
+
+
+async def test_a_trial_plan_from_a_promocode_spends_the_trial(
+    promocode_repository: PromocodeRepository,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk,
+    uow,
+    event_publisher,
+) -> None:
+    actor = await user_repository.create(CreateUserDto(name="Trial", telegram_id=341))
+    await _trial_promocode(promocode_repository, "TRIALGIFT")
+    use_case = _activate_use_case(
+        promocode_repository,
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        uow,
+        event_publisher,
+    )
+
+    await use_case(actor, ActivatePromocodeDto(code="TRIALGIFT"))
+
+    fresh = await user_repository.find_by_id(actor.id)
+    assert fresh is not None and fresh.is_trial_available is False
+
+
+async def test_a_trial_promocode_that_failed_gives_the_trial_back(
+    promocode_repository: PromocodeRepository,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk,
+    uow,
+    event_publisher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor = await user_repository.create(CreateUserDto(name="Trial", telegram_id=342))
+    await _trial_promocode(promocode_repository, "TRIALFAIL")
+    use_case = _activate_use_case(
+        promocode_repository,
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        uow,
+        event_publisher,
+    )
+    spent: list[bool] = []
+
+    async def _panel_down(*_: object) -> None:
+        fresh = await user_repository.find_by_id(actor.id)
+        assert fresh is not None
+        spent.append(not fresh.is_trial_available)
+        raise RuntimeError("panel is down")
+
+    monkeypatch.setattr(use_case, "_purchase_subscription_use_case", _panel_down)
+
+    with pytest.raises(RuntimeError):
+        await use_case(actor, ActivatePromocodeDto(code="TRIALFAIL"))
+
+    fresh = await user_repository.find_by_id(actor.id)
+    assert spent == [True]
+    assert fresh is not None and fresh.is_trial_available is True
+
+
 async def test_activate_subscription_reward_for_unavailable_plan_does_not_spend_the_code(
     promocode_repository: PromocodeRepository,
     subscription_repository: SubscriptionRepository,

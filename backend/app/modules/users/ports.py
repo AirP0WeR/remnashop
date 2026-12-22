@@ -2,13 +2,17 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import Optional, Protocol
 
-from app.core.enums import OAuthProvider
+from app.core.enums import OAuthProvider, SessionAudience
 from app.modules.users.dto import UserDto
 
 
 class SessionRevoker(Protocol):
     async def revoke_all_by_user(
-        self, user_id: int, *, keep_session_id: Optional[int] = None
+        self,
+        user_id: int,
+        *,
+        keep_session_id: Optional[int] = None,
+        audience: Optional[SessionAudience] = None,
     ) -> None: ...
 
 

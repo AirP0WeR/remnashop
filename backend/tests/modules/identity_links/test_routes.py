@@ -130,6 +130,24 @@ async def test_unlink_telegram_keeps_email(
     assert fresh is not None and fresh.telegram_id is None and fresh.email == "me@gmail.com"
 
 
+async def test_unlink_ends_the_other_cabinet_sessions(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+) -> None:
+    user = await user_repository.create(
+        CreateUserDto(name="me", telegram_id=6014, email="stolen@gmail.com")
+    )
+    thief = await bearer(user.id, session_repository, config, device="thief")
+    own = await bearer(user.id, session_repository, config)
+
+    assert (await client.delete(f"{IDENTITIES}/email", headers=own)).status_code == 204
+
+    assert (await client.get(IDENTITIES, headers=thief)).status_code == 401
+    assert (await client.get(IDENTITIES, headers=own)).status_code == 200
+
+
 async def test_unlink_email_with_only_non_cabinet_identity_conflict(
     client: httpx.AsyncClient,
     user_repository: UserRepository,

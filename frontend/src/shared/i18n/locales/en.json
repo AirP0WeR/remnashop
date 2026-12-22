@@ -1479,6 +1479,7 @@
       },
       "warning": "This can’t be undone. The merged-in account is deleted.",
       "referrerCycle": "The link to inviter #{{id}} will be removed: they were themselves invited through one of these accounts.",
+      "staffTelegram": "Telegram {{id}} moves to the admin’s account: it can then sign in to the dashboard if Telegram sign-in is on.",
       "confirm": "Merge",
       "done": "Accounts merged.",
       "error": "Failed to merge accounts."

@@ -1,10 +1,13 @@
-from typing import Final
+from dataclasses import replace
+from decimal import Decimal
+from typing import Final, Optional
 
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError
 from app.modules.account_merge.dto import (
     OAUTH_CONFLICT_PREFIX,
     MergeConflictKey,
+    MergedUserDto,
     MergeLinksDto,
     MergeSide,
 )
@@ -63,3 +66,36 @@ def customer_sides(current: UserDto, other: UserDto, links: MergeLinksDto) -> di
             )
             sides[key] = "source" if earlier else "target"
     return sides
+
+
+def _has_invitee_reward(user: UserDto) -> bool:
+    return user.invitee_reward_points > 0 or user.invitee_reward_days > 0
+
+
+def _unearned_side(current: UserDto, other: UserDto, links: MergeLinksDto) -> Optional[UserDto]:
+    # an account invited by the one it merges with was never a new customer
+    if links.source_referrer_id == current.id:
+        return other
+    if links.target_referrer_id == other.id:
+        return current
+    if _has_invitee_reward(current) and _has_invitee_reward(other):
+        return other
+    return None
+
+
+def without_repeated_invitee_reward(
+    merged: MergedUserDto, current: UserDto, other: UserDto, links: MergeLinksDto
+) -> MergedUserDto:
+    """One person is invited once: otherwise signing up again and merging, over
+    and over, farms the reward."""
+    unearned = _unearned_side(current, other, links)
+    if unearned is None:
+        return merged
+    return replace(
+        merged,
+        # a spent reward counts too: what it bought moves over; only the total stops at zero
+        points=max(merged.points - unearned.invitee_reward_points, Decimal(0)),
+        bonus_days=max(merged.bonus_days - unearned.invitee_reward_days, 0),
+        invitee_reward_points=merged.invitee_reward_points - unearned.invitee_reward_points,
+        invitee_reward_days=merged.invitee_reward_days - unearned.invitee_reward_days,
+    )

@@ -182,6 +182,8 @@ def merged_user_fields(
         last_seen_channel=seen.last_seen_channel,
         points=source.points + target.points,
         bonus_days=source.bonus_days + target.bonus_days,
+        invitee_reward_points=source.invitee_reward_points + target.invitee_reward_points,
+        invitee_reward_days=source.invitee_reward_days + target.invitee_reward_days,
         # a spent trial stays spent
         is_trial_available=source.is_trial_available and target.is_trial_available,
         # a blocked customer must not lock staff out
