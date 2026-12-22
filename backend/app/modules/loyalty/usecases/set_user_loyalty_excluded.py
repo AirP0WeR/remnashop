@@ -17,7 +17,7 @@ from app.modules.transactions import TransactionRepository
 from app.modules.users import (
     UpdateUserDto,
     UserRepository,
-    assert_manageable,
+    assert_own_or_manageable,
     get_visible_target,
 )
 
@@ -48,7 +48,7 @@ class SetUserLoyaltyExcludedUseCase(UseCase[SetUserLoyaltyExcludedDto, UserLoyal
             target = await get_visible_target(
                 self._user_repository, actor, data.user_id, for_update=True
             )
-            assert_manageable(actor, target, allow_self=True)
+            assert_own_or_manageable(actor, target)
 
             updated = target
             if target.loyalty_excluded != data.excluded:
