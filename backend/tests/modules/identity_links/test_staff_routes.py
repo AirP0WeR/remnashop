@@ -290,6 +290,24 @@ async def test_email_linked_and_unlinked(
     assert fresh is not None and fresh.email is None
 
 
+async def test_unlinking_the_email_ends_cabinet_sessions_only(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+    boss: UserDto,
+    headers: dict[str, str],
+) -> None:
+    await user_repository.set_email(boss.id, "boss@gmail.com")
+    cabinet = await bearer(boss.id, session_repository, config)
+    assert (await client.get(CABINET_IDENTITIES, headers=cabinet)).status_code == 200
+
+    assert (await client.delete(f"{IDENTITIES}/email", headers=headers)).status_code == 204
+
+    assert (await client.get(CABINET_IDENTITIES, headers=cabinet)).status_code == 401
+    assert (await client.get(IDENTITIES, headers=headers)).status_code == 200
+
+
 @pytest.mark.usefixtures("email_enabled")
 async def test_staff_email_skips_the_sign_up_domain_allowlist(
     client: httpx.AsyncClient,
