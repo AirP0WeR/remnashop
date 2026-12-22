@@ -109,7 +109,7 @@ const STEP_ICON_COMPONENTS: Record<StepIcon, LucideIcon> = {
 // the backend catalog's limits
 const MAX_APPS = 12;
 const MAX_STEPS = 10;
-const MAX_BUTTONS = 4;
+const MAX_BUTTONS = 8;
 const APP_NAME_MAX_LENGTH = 40;
 const LINE_MAX_LENGTH = 120;
 const PARAGRAPH_MAX_LENGTH = 1000;
