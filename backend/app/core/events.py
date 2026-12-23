@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from enum import auto
@@ -8,6 +8,7 @@ from pydantic import BeforeValidator, PlainSerializer, TypeAdapter
 
 from app.core.actor import Actor
 from app.core.enums import Role, UpperStrEnum
+from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.utils.time import datetime_now
 
 
@@ -171,7 +172,24 @@ def changed_fields(before: object, after: object, names: Iterable[str]) -> list[
     return sorted(name for name in names if getattr(before, name) != getattr(after, name))
 
 
-MASKED_IP: Final[str] = "***"
+MASKED: Final[str] = "***"
+# payload keys holding an ActorSnapshot, and what it keeps to name someone without contacts
+SNAPSHOT_KEYS: Final[frozenset[str]] = frozenset({"user", "target", "actor", "source"})
+_NAMING_FIELDS: Final[frozenset[str]] = frozenset({"id", "login", "name", "role"})
+# payload fields that tell about the person an event is about: contacts, devices, traffic
+PERSONAL_FIELDS: Final[frozenset[str]] = frozenset(
+    {
+        "browser",
+        "credential_name",
+        "destination",
+        "device_model",
+        "hwid",
+        "last4",
+        "os_version",
+        "platform",
+        "previous_telegram_id",
+    }
+)
 # no actor recorded, yet the address is a staff member's sign-in attempt
 _STAFF_SIGN_IN_EVENT_TYPES: Final[frozenset[str]] = frozenset(
     {
@@ -193,7 +211,7 @@ def visible_ip(
     if ip_address is None or reader.id == owner_id:
         return ip_address
     if owner_role.includes(Role.ADMIN) and not reader.role > owner_role:
-        return MASKED_IP
+        return MASKED
     return ip_address
 
 
@@ -214,7 +232,7 @@ def visible_event_ip(
         if owner_id == 0:
             if ip_address is None or reader.role >= Role.OWNER:
                 return ip_address
-            return MASKED_IP
+            return MASKED
     elif event_type in _STAFF_SIGN_IN_EVENT_TYPES:
         owner_id, owner_role = None, Role.ADMIN
     else:
@@ -222,3 +240,43 @@ def visible_event_ip(
     if current_role is not None:
         owner_role = max(owner_role, current_role)
     return visible_ip(reader, owner_id, owner_role, ip_address)
+
+
+def without_contacts(snapshot: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in snapshot.items() if k in _NAMING_FIELDS}
+
+
+def payload_user_ids(payload: dict[str, Any]) -> set[int]:
+    snapshots = (payload.get(key) for key in SNAPSHOT_KEYS)
+    return {s["id"] for s in snapshots if isinstance(s, dict) and isinstance(s.get("id"), int)}
+
+
+def _is_colleague(reader: Actor, snapshot: object, current_roles: Mapping[int, Role]) -> bool:
+    if not isinstance(snapshot, dict) or snapshot.get("id") == reader.id:
+        return False
+    role = Role.__members__.get(str(snapshot.get("role")), Role.USER)
+    # a customer promoted since counts as staff
+    current_role = current_roles.get(snapshot.get("id", 0), Role.USER)
+    return max(role, current_role).includes(Role.ADMIN)
+
+
+def visible_payload(
+    reader: Actor, payload: dict[str, Any], current_roles: Mapping[int, Role]
+) -> dict[str, Any]:
+    """Another staff member is only named, unless the reader manages admins."""
+    if PermissionPolicy.has_permission(reader, Permission.ADMINS_MANAGE):
+        return payload
+    colleagues = {
+        key for key in SNAPSHOT_KEYS if _is_colleague(reader, payload.get(key), current_roles)
+    }
+    if not colleagues:
+        return payload
+    shown = {
+        key: without_contacts(value) if key in colleagues else value
+        for key, value in payload.items()
+    }
+    # the acting person's own contacts are in the snapshot; the rest is about the other one
+    if colleagues & {"user", "target"}:
+        for key in PERSONAL_FIELDS & shown.keys():
+            shown[key] = None if shown[key] is None else MASKED
+    return shown

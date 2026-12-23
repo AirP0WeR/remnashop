@@ -24,6 +24,7 @@ FTL = (
     "ntf-suppressed = { $count } more not sent.\n"
     "ntf-sources-merged = Sources merged.\n"
     "ntf-transaction-refunded = Refunded via { $gateway_type }\n    .title = Refund\n"
+    "ntf-torrent-blocker-report = { $user } went to { $destination }\n    .title = Torrent\n"
     "gateway-name =\n    .YOOKASSA = YooKassa\n"
 )
 BLOCKED_CHAT: int = 403
@@ -437,6 +438,37 @@ async def test_telegram_card_hides_where_a_colleagues_torrent_went(
 
     cards = dict(telegram_queue.calls)
     assert "1.2.3.4:6881" in cards[777] and "1.2.3.4:6881" not in cards[778]
+
+
+async def test_push_hides_where_a_colleagues_torrent_went(
+    user_repository: UserRepository, uow: UnitOfWork
+) -> None:
+    customers = {NotificationGroup.CUSTOMERS.value: [NotificationChannel.PUSH.value]}
+    owner = await _user(user_repository, uow, "owner", Role.OWNER)
+    admin = await _user(user_repository, uow, "admin", Role.ADMIN)
+    subject = await _user(user_repository, uow, "boss", Role.ADMIN)
+    async with uow:
+        for reader in (owner, admin, subject):
+            await user_repository.set_notification_channels(reader.id, customers)
+    push = FakePush()
+
+    # a customer when it happened, staff by the time it is sent
+    await _use_case(user_repository, uow, push, None).system(
+        DeliverNotificationDto(
+            event_type="TorrentBlockerReportEvent",
+            payload={
+                "user": {"id": subject.id, "name": "Boss", "role": "USER", "username": "boss_tg"},
+                "node_name": "node",
+                "destination": "1.2.3.4:6881",
+            },
+            actor_id=None,
+            ip_address=None,
+        )
+    )
+
+    bodies = {user_id: message.body for user_id, message in push.sent}
+    assert bodies[owner.id] == bodies[subject.id] == "@boss_tg went to 1.2.3.4:6881"
+    assert bodies[admin.id] == "Boss went to ***"
 
 
 _MONEY_PUSH = {NotificationGroup.MONEY.value: [NotificationChannel.PUSH.value]}

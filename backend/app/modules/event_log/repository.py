@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_PAGE_SIZE, INT32_MAX
-from app.core.db.filters import in_ids
+from app.core.db.filters import in_ids, visible_rows
 from app.core.db.models.event_log import EventLogEntry
 from app.core.db.models.user import User
 from app.core.db.user_search import user_search_filter
@@ -42,6 +42,35 @@ def _notification_filters(
         EventLogEntry.event_type.in_(event_types),
         or_(EventLogEntry.actor_id.is_(None), EventLogEntry.actor_id != exclude_actor_id),
     ]
+
+
+def _search_filter(search: str, staff_contacts_hidden_from: Optional[int]) -> ColumnElement[bool]:
+    by_contact: ColumnElement[bool] = EventLogEntry.actor_email.icontains(search, autoescape=True)
+    if staff_contacts_hidden_from is not None:
+        by_contact = and_(
+            visible_rows(EventLogEntry.actor_id, staff_contacts_hidden_from), by_contact
+        )
+    filters: list[ColumnElement[bool]] = [
+        EventLogEntry.actor_login.icontains(search, autoescape=True),
+        EventLogEntry.actor_name.icontains(search, autoescape=True),
+        by_contact,
+    ]
+    # snapshots carry no telegram_id/username and go stale on rename; a row reads
+    # "actor → target", so the target is found too
+    for person in (EventLogEntry.actor_id, EventLogEntry.target_id):
+        found: ColumnElement[bool] = person.in_(select(User.id).where(user_search_filter(search)))
+        if staff_contacts_hidden_from is not None:
+            by_name = user_search_filter(search, include_contacts=False)
+            found = or_(
+                and_(visible_rows(person, staff_contacts_hidden_from), found),
+                person.in_(select(User.id).where(by_name)),
+            )
+        filters.append(found)
+    # actor_id is Integer, not BigInteger: a longer digit string would
+    # make asyncpg raise NumericValueOutOfRange
+    if search.isascii() and search.isdigit() and int(search) <= INT32_MAX:
+        filters.append(EventLogEntry.actor_id == int(search))
+    return or_(*filters)
 
 
 def _bulk_job_filter(bulk_job_id: Optional[str], target_id: Optional[int]) -> ColumnElement[bool]:
@@ -137,6 +166,7 @@ class EventLogRepository:
         bulk_job_id: Optional[str] = None,
         event_type: Optional[str] = None,
         search: Optional[str] = None,
+        staff_contacts_hidden_from: Optional[int] = None,
         occurred_from: Optional[datetime] = None,
         occurred_to: Optional[datetime] = None,
         before_id: Optional[int] = None,
@@ -154,20 +184,7 @@ class EventLogRepository:
         if event_type is not None:
             filters.append(EventLogEntry.event_type == event_type)
         if search:
-            search_filters: list[ColumnElement[bool]] = [
-                EventLogEntry.actor_login.icontains(search, autoescape=True),
-                EventLogEntry.actor_name.icontains(search, autoescape=True),
-                EventLogEntry.actor_email.icontains(search, autoescape=True),
-                # snapshots carry no telegram_id/username and go stale on rename
-                EventLogEntry.actor_id.in_(select(User.id).where(user_search_filter(search))),
-                # a row reads "actor → target", so the target is found too
-                EventLogEntry.target_id.in_(select(User.id).where(user_search_filter(search))),
-            ]
-            # actor_id is Integer, not BigInteger: a longer digit string would
-            # make asyncpg raise NumericValueOutOfRange
-            if search.isascii() and search.isdigit() and int(search) <= INT32_MAX:
-                search_filters.append(EventLogEntry.actor_id == int(search))
-            filters.append(or_(*search_filters))
+            filters.append(_search_filter(search, staff_contacts_hidden_from))
         if occurred_from is not None:
             filters.append(EventLogEntry.occurred_at >= occurred_from)
         if occurred_to is not None:
