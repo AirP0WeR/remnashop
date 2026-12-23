@@ -75,6 +75,7 @@ from app.modules.subscriptions.tasks import apply_blacklist_subscription_action_
 from app.modules.transactions.events import (
     PaidOrderNotFulfilledEvent,
     TransactionCanceledEvent,
+    TransactionChargebackEvent,
     TransactionExpiredEvent,
     TransactionPartiallyRefundedEvent,
     TransactionRefundedEvent,
@@ -120,6 +121,9 @@ _REGISTERED_EVENTS: dict[str, BaseEvent] = {
             gateway_type="YOOKASSA",
             amount="10.00",
             currency="USD",
+        ),
+        TransactionChargebackEvent(
+            order_id=1, user_id=1, gateway_type="PLATEGA", amount="5.00", currency="RUB"
         ),
         TransactionPartiallyRefundedEvent(
             order_id=1, user_id=1, gateway_type="YOOKASSA", amount="5.00", currency="USD"

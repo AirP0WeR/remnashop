@@ -268,6 +268,14 @@
         "why": "The customer paid but has no access. This leads to support requests and refunds.",
         "fix": "The shop retries delivery automatically. If the item persists, check the panel connection and the worker, then fulfill the order manually in transactions. Two kinds of orders wait for you: one paid after its cancel whose one-shot discount was already used again, and a renewal of a subscription whose plan has changed since (fulfilling renews the new plan). Fulfill the order or refund it."
       },
+      "chargeback": {
+        "title": "Chargeback, but the subscription works",
+        "sub_one": "{{formatted}} order in the last 30 days",
+        "sub_other": "{{formatted}} orders in the last 30 days",
+        "what": "The customer disputed the payment and got the money back. The subscription from that order still works: the shop doesn’t switch it off on its own.",
+        "why": "The customer is using a subscription the shop has lost the money for. The payment provider may also charge a dispute fee.",
+        "fix": "Open the order and find its subscription. If no other order paid for it, pause it with the reason “Payment review” or delete it. If you decide to keep it, the item goes away 30 days after the chargeback."
+      },
       "stalePending": {
         "title": "Payments awaiting confirmation",
         "sub_one": "{{formatted}} transaction without a reply for longer than 15 minutes",
@@ -893,6 +901,7 @@
       "PanelSyncCompletedEvent": "Panel sync finished",
       "SubscriptionConfigSyncedEvent": "Subscription settings updated from panel",
       "TransactionPartiallyRefundedEvent": "Transaction partially refunded",
+      "TransactionChargebackEvent": "Order charged back",
       "TransactionFulfilledManuallyEvent": "Order issued manually",
       "TransactionPaymentConfirmedEvent": "Payment confirmed with the gateway",
       "TransactionRefundedManuallyEvent": "Stars refunded manually",
@@ -4245,8 +4254,10 @@
       "statusAll": "All statuses",
       "gatewayAll": "All gateways",
       "purchaseTypeAll": "All types",
-      "unfulfilled": "Paid, not issued"
+      "unfulfilled": "Paid, not issued",
+      "chargeback": "Chargeback"
     },
+    "chargeback": "Chargeback",
     "status": {
       "PENDING": "Pending",
       "PAID": "Paid",
@@ -4300,6 +4311,7 @@
       "customerEmail": "Receipt email",
       "idempotencyKey": "Idempotency key",
       "createdAt": "Created at",
+      "chargebackAt": "Chargeback",
       "id": "ID",
       "gateway": "Gateway",
       "channel": "Channel",

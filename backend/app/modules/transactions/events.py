@@ -17,6 +17,18 @@ class TransactionRefundedEvent(SystemEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class TransactionChargebackEvent(SystemEvent):
+    """Published beside TransactionRefundedEvent, which carries a refund's consequences."""
+
+    category: ClassVar[EventCategory] = EventCategory.PAYMENT
+    order_id: int
+    user_id: int
+    gateway_type: PaymentGatewayType
+    amount: str
+    currency: Currency
+
+
+@dataclass(frozen=True, kw_only=True)
 class TransactionPartiallyRefundedEvent(SystemEvent):
     category: ClassVar[EventCategory] = EventCategory.PAYMENT
     order_id: int

@@ -65,6 +65,7 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
             "RequiredChannelCheckFailedEvent",
             "SavedChargeUnknownEvent",
             "TelegramWebhookFailedEvent",
+            "TransactionChargebackEvent",
         }
     ),
     NotificationGroup.INFRASTRUCTURE: frozenset(

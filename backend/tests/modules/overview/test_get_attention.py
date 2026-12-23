@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from functools import partial
 from typing import Optional
 from uuid import UUID, uuid4
 
@@ -742,3 +743,74 @@ async def test_panel_webhooks_with_a_wrong_secret_are_listed(
     (item,) = (await _kinds(session, settings_repository, uow, redis_alive))["panel_webhook_secret"]
 
     assert item.since == now
+
+
+async def _charged_back(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    uow: UnitOfWork,
+    plan_id: int,
+    *,
+    n: int,
+    status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
+    is_chargeback: bool = True,
+    renewal: bool = False,
+    age: timedelta = timedelta(days=1),
+) -> None:
+    repo = TransactionRepository(session)
+    subscription = await create_subscription(
+        subscription_repository,
+        user_repository,
+        telegram_id=841_000 + n,
+        remnawave_user_id=841_000 + n,
+        status=status,
+    )
+    async with uow:
+        order = await repo.create(
+            _paid_order_dto(
+                user_id=subscription.user_id, plan_id=plan_id, idempotency_key=f"att-cb{n}"
+            )
+        )
+        await repo.mark_status(order.id, TransactionStatus.PAID)
+        await repo.mark_status_if(
+            order.id,
+            TransactionStatus.REFUNDED,
+            current=frozenset({TransactionStatus.PAID}),
+            is_chargeback=is_chargeback,
+        )
+        # a renewal charged back before its delivery was recorded knows only its target
+        link = "target_subscription_id" if renewal else "fulfilled_subscription_id"
+        values: dict[str, object] = {link: subscription.id}
+        if is_chargeback:
+            values["chargeback_at"] = datetime_now() - age
+        await session.execute(
+            update(Transaction).where(Transaction.id == order.id).values(**values)
+        )
+
+
+async def test_chargebacks_are_listed_while_their_subscription_works(
+    session: AsyncSession,
+    settings_repository: SettingsRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    uow: UnitOfWork,
+    redis_alive: Redis,
+    plan_id: int,
+) -> None:
+    seed = partial(_charged_back, session, user_repository, subscription_repository, uow, plan_id)
+    await seed(n=1, age=timedelta(days=3))
+    await seed(n=2, status=SubscriptionStatus.LIMITED)
+    await seed(n=3, renewal=True)
+    # paused, over, deleted, an ordinary refund, too long ago
+    await seed(n=4, status=SubscriptionStatus.DISABLED)
+    await seed(n=5, status=SubscriptionStatus.EXPIRED)
+    await seed(n=6, status=SubscriptionStatus.DELETED)
+    await seed(n=7, is_chargeback=False)
+    await seed(n=8, age=timedelta(days=31))
+
+    (item,) = (await _kinds(session, settings_repository, uow, redis_alive))["chargeback"]
+
+    assert item.count == 3
+    assert item.since is not None
+    assert timedelta(days=2) < datetime_now() - item.since < timedelta(days=4)

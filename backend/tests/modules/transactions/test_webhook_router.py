@@ -480,6 +480,48 @@ async def _events(session, event_type):
     ).all()
 
 
+async def test_webhook_chargeback_is_recorded_once_and_alerts(
+    client, transaction_repository, uow, session, user_id, plan_id, monkeypatch
+) -> None:
+    async with uow:
+        order = await transaction_repository.create(
+            _pending_order_dto(user_id=user_id, plan_id=plan_id, idempotency_key="wh-chargeback")
+        )
+        await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
+    signal = WebhookSignal(
+        reference="wh-chargeback",
+        claims_paid=False,
+        reported_status=TransactionStatus.REFUNDED,
+        is_chargeback=True,
+    )
+    _install_stub(monkeypatch, _StubGateway(signal=signal))
+
+    await client.post("/api/v1/payments/yookassa", content=b"{}")
+    first = await transaction_repository.get_by_id(order.id)
+    await client.post("/api/v1/payments/yookassa", content=b"{}")
+
+    assert first.status is TransactionStatus.REFUNDED
+    assert first.chargeback_at is not None
+    assert (await transaction_repository.get_by_id(order.id)).chargeback_at == first.chargeback_at
+    # the refund's own consequences (rewards, loyalty) run off the first one
+    for event_type in ("TransactionRefundedEvent", "TransactionChargebackEvent"):
+        events = await _events(session, event_type)
+        assert [event.payload["order_id"] for event in events] == [order.id]
+
+
+async def test_webhook_plain_refund_is_no_chargeback(
+    client, transaction_repository, uow, session, user_id, plan_id, monkeypatch
+) -> None:
+    order = await _refund_webhook(
+        client, transaction_repository, uow, user_id, plan_id, monkeypatch, "wh-no-cb", None
+    )
+
+    refunded = await transaction_repository.get_by_id(order.id)
+    assert refunded.status is TransactionStatus.REFUNDED
+    assert refunded.chargeback_at is None
+    assert await _events(session, "TransactionChargebackEvent") == []
+
+
 async def test_webhook_partial_refund_keeps_paid_and_alerts(
     client, transaction_repository, uow, session, user_id, plan_id, monkeypatch
 ) -> None:

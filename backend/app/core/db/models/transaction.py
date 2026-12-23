@@ -65,6 +65,11 @@ class Transaction(BaseSql, TimestampMixin):
             "currency",
             postgresql_where=text("anchor_unrated IS TRUE"),
         ),
+        Index(
+            "ix_transactions_chargeback_at",
+            "chargeback_at",
+            postgresql_where=text("chargeback_at IS NOT NULL"),
+        ),
         # per gateway: two providers may hand out the same id, and a collision
         # would fail a checkout whose payment the customer can still complete
         UniqueConstraint(
@@ -152,6 +157,8 @@ class Transaction(BaseSql, TimestampMixin):
     added_days: Mapped[Optional[int]]
     # set once, on the first move to PAID; a refund or a later write leaves it
     paid_at: Mapped[Optional[datetime]]
+    # the bank took the money back, as the provider reported it; the order is REFUNDED
+    chargeback_at: Mapped[Optional[datetime]]
     # Dashboard gateway check: never provisioned, excluded from every revenue query.
     is_test: Mapped[bool] = mapped_column(default=False, server_default="false")
     recurring_consent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("recurring_consents.id"))

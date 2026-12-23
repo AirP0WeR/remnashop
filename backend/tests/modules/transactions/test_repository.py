@@ -357,6 +357,32 @@ async def test_list_paginated_and_summarize_filter_unfulfilled(
     assert [(status, count) for status, count, _, _ in rows] == [(TransactionStatus.PAID, 1)]
 
 
+async def test_list_paginated_and_summarize_filter_chargebacks(
+    transaction_repository: TransactionRepository, uow: UnitOfWork, user_id: int, plan_id: int
+) -> None:
+    async with uow:
+        orders = [
+            await transaction_repository.create(
+                _order_dto(user_id=user_id, plan_id=plan_id, idempotency_key=f"key-chargeback-{n}")
+            )
+            for n in range(2)
+        ]
+        for order, chargeback in zip(orders, (True, False), strict=True):
+            await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
+            await transaction_repository.mark_status_if(
+                order.id,
+                TransactionStatus.REFUNDED,
+                current=frozenset({TransactionStatus.PAID}),
+                is_chargeback=chargeback,
+            )
+
+    listed, total = await transaction_repository.list_paginated(chargeback=True)
+    assert ([order.id for order in listed], total) == ([orders[0].id], 1)
+
+    rows = await transaction_repository.summarize(chargeback=True)
+    assert [(status, count) for status, count, _, _ in rows] == [(TransactionStatus.REFUNDED, 1)]
+
+
 async def test_list_paginated_before_id_continues_past_new_orders(
     transaction_repository: TransactionRepository, uow: UnitOfWork, user_id: int, plan_id: int
 ) -> None:

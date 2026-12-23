@@ -35,6 +35,8 @@ export interface TransactionListFilters {
   subscriptionId?: number;
   /** paid, but no subscription recorded for it yet */
   unfulfilled?: boolean;
+  /** the bank took the money back */
+  chargeback?: boolean;
   /** keyset cursor: orders listed after this one (the list only) */
   beforeId?: number;
   page?: number;
@@ -54,6 +56,7 @@ export function listTransactions(
   if (filters.search) params.set("search", filters.search);
   if (filters.userId !== undefined) params.set("user_id", String(filters.userId));
   if (filters.unfulfilled) params.set("unfulfilled", "true");
+  if (filters.chargeback) params.set("chargeback", "true");
   if (filters.beforeId !== undefined) params.set("before_id", String(filters.beforeId));
   params.set("page", String(filters.page ?? 1));
   params.set("page_size", String(filters.pageSize ?? DEFAULT_PAGE_SIZE));
@@ -87,6 +90,7 @@ export function getTransactionSummary(
   if (filters.userId !== undefined) params.set("user_id", String(filters.userId));
   if (filters.subscriptionId !== undefined) params.set("subscription_id", String(filters.subscriptionId));
   if (filters.unfulfilled) params.set("unfulfilled", "true");
+  if (filters.chargeback) params.set("chargeback", "true");
   return apiGet<TransactionSummary>(`/transactions/summary?${params.toString()}`, signal);
 }
 
@@ -167,6 +171,9 @@ export const PURCHASE_TYPES = allValues<PurchaseType>()(["NEW", "RENEW", "CHANGE
 
 /** The status filter's "paid, not issued" choice; sent as `unfulfilled`, not as a status. */
 export const UNFULFILLED_STATUS = "UNFULFILLED";
+
+/** The status filter's "charged back" choice; sent as `chargeback`. */
+export const CHARGEBACK_STATUS = "CHARGEBACK";
 
 export const CURRENCY_ICON: Record<string, LucideIcon> = { USD: DollarSign, XTR: Star, RUB: RussianRuble };
 

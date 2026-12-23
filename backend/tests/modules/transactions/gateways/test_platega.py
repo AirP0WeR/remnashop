@@ -105,12 +105,14 @@ async def test_parse_webhook_canceled_reports_canceled() -> None:
     signal = await _gateway().parse_webhook(webhook(_callback("CANCELED"), _HEADERS))
     assert signal is not None and signal.claims_paid is False
     assert signal.reported_status is TransactionStatus.CANCELED
+    assert signal.is_chargeback is False
 
 
-async def test_parse_webhook_chargeback_reports_refunded() -> None:
+async def test_parse_webhook_chargeback_reports_a_refund_marked_as_chargeback() -> None:
     signal = await _gateway().parse_webhook(webhook(_callback("CHARGEBACKED"), _HEADERS))
     assert signal is not None and signal.claims_paid is False
     assert signal.reported_status is TransactionStatus.REFUNDED
+    assert signal.is_chargeback is True
 
 
 async def test_confirm_rejects_a_transaction_of_another_order() -> None:

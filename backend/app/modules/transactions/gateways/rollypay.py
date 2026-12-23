@@ -24,11 +24,12 @@ from app.modules.transactions.gateways.common import (
 
 _API_BASE: Final[str] = "https://rollypay.io/api/v1"
 _PAID_STATUS: Final[str] = "paid"
+_CHARGEBACK_STATUS: Final[str] = "chargeback"
 _REPORTED_STATUSES: Final[dict[str, TransactionStatus]] = {
     "canceled": TransactionStatus.CANCELED,
     "expired": TransactionStatus.CANCELED,
     "refunded": TransactionStatus.REFUNDED,
-    "chargeback": TransactionStatus.REFUNDED,
+    _CHARGEBACK_STATUS: TransactionStatus.REFUNDED,
 }
 
 
@@ -92,6 +93,7 @@ class RollyPayGateway(PaymentGateway[RollyPaySettings]):
             claims_paid=_is_paid(data),
             provider_payment_id=str(payment_id),
             reported_status=_REPORTED_STATUSES.get(str(data.get("status"))),
+            is_chargeback=data.get("status") == _CHARGEBACK_STATUS,
         )
 
     async def fetch_payment(self, order: TransactionDto, signal: WebhookSignal) -> ProviderPayment:

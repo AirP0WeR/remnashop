@@ -140,6 +140,7 @@ class TransactionDto(BaseDto, TimestampMixin):
     fulfilled_subscription_id: Optional[int] = None
     added_days: Optional[int] = None
     paid_at: Optional[datetime] = None
+    chargeback_at: Optional[datetime] = None
     is_test: bool = False
     recurring_consent_id: Optional[int] = None
     is_recurring: bool = False
@@ -320,6 +321,7 @@ class GetTransactionSummaryDto:
     user_id: Optional[int] = None
     subscription_id: Optional[int] = None
     unfulfilled: bool = False
+    chargeback: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -345,6 +347,7 @@ class ListTransactionsDto:
     search: Optional[str] = None
     user_id: Optional[int] = None
     unfulfilled: bool = False
+    chargeback: bool = False
     # keyset cursor: orders listed after this one, so new orders don't shift "load more"
     before_id: Optional[int] = None
     page: int = 1

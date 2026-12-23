@@ -2143,6 +2143,7 @@
           "backup_overdue",
           "broadcast_failed",
           "paid_not_fulfilled",
+          "chargeback",
           "panel_users_missing",
           "stale_pending",
           "broadcast_stalled",
@@ -21248,6 +21249,18 @@
           "channel": {
             "$ref": "#/components/schemas/PurchaseChannel"
           },
+          "chargeback_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chargeback At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -21457,6 +21470,7 @@
           "idempotency_key",
           "is_test",
           "fulfillment_hold",
+          "chargeback_at",
           "expires_at",
           "fulfilled_subscription_id",
           "created_at",

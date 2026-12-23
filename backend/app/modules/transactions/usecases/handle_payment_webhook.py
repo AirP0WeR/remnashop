@@ -15,6 +15,7 @@ from app.modules.subscriptions import PurchaseSubscriptionDispatch
 from app.modules.transactions.dto import HandleWebhookDto, TransactionDto
 from app.modules.transactions.events import (
     TransactionCanceledEvent,
+    TransactionChargebackEvent,
     TransactionPartiallyRefundedEvent,
     TransactionRefundedEvent,
 )
@@ -247,6 +248,7 @@ class HandlePaymentWebhookUseCase(UseCase[HandleWebhookDto, WebhookAck]):
                     and status is TransactionStatus.CANCELED
                     else None
                 ),
+                is_chargeback=signal.is_chargeback,
             )
             if changed and order.is_recurring and status is TransactionStatus.CANCELED:
                 await self._recurring_hooks.on_canceled(order.id, signal.cancellation_reason)
@@ -276,6 +278,16 @@ class HandlePaymentWebhookUseCase(UseCase[HandleWebhookDto, WebhookAck]):
                         currency=order.currency,
                     )
                 )
+                if signal.is_chargeback:
+                    await self._event_publisher.publish(
+                        TransactionChargebackEvent(
+                            order_id=order.id,
+                            user_id=order.user_id,
+                            gateway_type=gateway_type,
+                            amount=str(order.final_price),
+                            currency=order.currency,
+                        )
+                    )
         if not changed:
             return
         logger.info(f"Order '{order.id}' marked {status.value} by {gateway_type.value} webhook")

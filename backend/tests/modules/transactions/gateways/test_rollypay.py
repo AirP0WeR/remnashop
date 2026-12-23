@@ -97,6 +97,7 @@ async def test_parse_webhook_reports_unpaid_outcomes(
     raw, headers = _signed(status=status, event_type=f"payment.{status}")
     signal = await _gateway().parse_webhook(webhook(raw, headers))
     assert signal is not None and signal.reported_status is reported_status
+    assert signal.is_chargeback is (status == "chargeback")
 
 
 async def test_confirm_reads_the_payment() -> None:
