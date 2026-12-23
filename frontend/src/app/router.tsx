@@ -46,6 +46,7 @@ import {
   SettingsPage,
   SubscriptionsPage,
   TranslationsSettingsPage,
+  SupportPage,
   UsersPage,
 } from "./lazy-pages";
 
@@ -101,6 +102,7 @@ export const router = createBrowserRouter([
               },
               { path: "profile", element: <ProfilePage /> },
               { path: "admins", element: <AdminsPage /> },
+              { path: "support", element: <SupportPage /> },
               { path: "users", element: <UsersPage /> },
               { path: "subscriptions", element: <SubscriptionsPage /> },
               {

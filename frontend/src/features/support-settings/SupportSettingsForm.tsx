@@ -11,6 +11,8 @@ import { useFieldValidation } from "@shared/lib/use-field-validation";
 import { ErrorState } from "@shared/ui/glass/EmptyState";
 import { Field } from "@shared/ui/glass/Field";
 import { Input } from "@shared/ui/glass/Input";
+import { Row } from "@shared/ui/glass/Row";
+import { Switch } from "@shared/ui/glass/Switch";
 import { Section, SectionFields } from "@shared/ui/glass/Section";
 import { SaveFooter } from "@shared/ui/SaveFooter";
 import { Spinner } from "@shared/ui/Spinner";
@@ -18,13 +20,14 @@ import { Spinner } from "@shared/ui/Spinner";
 // what the backend takes for the support chat: "name", "@name", "t.me/name" or "https://t.me/name"
 const SUPPORT_TELEGRAM = /^(?:@|(?:https?:\/\/)?t\.me\/)?[A-Za-z0-9_]{4,32}\/?(?:\?direct)?$/;
 
-/** Where the bot's and the cabinet's "Support" leads: a Telegram chat, a web page, or both.
+/** Where the bot's and the cabinet's "Support" leads: a chat, a web page or cabinet tickets.
  *  Shop settings underneath, saved on their own (a partial PATCH). */
 export function SupportSettingsForm() {
   const { t } = useTranslation();
   const canManage = usePermissions().includes("SHOP_SETTINGS_MANAGE");
   const [state, , setData] = useAsyncResource(getShopSettings);
   const [telegram, setTelegram] = useState("");
+  const [tickets, setTickets] = useState(false);
   const [url, setUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const id = useId();
@@ -33,6 +36,7 @@ export function SupportSettingsForm() {
   useEffect(() => {
     if (state.kind !== "ready") return;
     setTelegram(state.data.support_telegram ?? "");
+    setTickets(state.data.support_tickets_enabled);
     setUrl(state.data.support_url ?? "");
   }, [state]);
 
@@ -48,7 +52,8 @@ export function SupportSettingsForm() {
   });
 
   const saved = state.kind === "ready" ? state.data : null;
-  const dirty = saved !== null && (telegram !== (saved.support_telegram ?? "") || url !== (saved.support_url ?? ""));
+  const dirty = saved !== null && (
+    tickets !== saved.support_tickets_enabled || telegram !== (saved.support_telegram ?? "") || url !== (saved.support_url ?? ""));
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -57,7 +62,11 @@ export function SupportSettingsForm() {
     setIsSubmitting(true);
     try {
       // blank clears it; the backend takes "@name" and t.me links as well
-      setData(await updateShopSettings({ support_telegram: telegram.trim() || null, support_url: url.trim() || null }));
+      setData(await updateShopSettings({
+        support_telegram: telegram.trim() || null,
+        support_url: url.trim() || null,
+        support_tickets_enabled: tickets,
+      }));
       validation.reset();
       toast.success(t("common.saved"));
     } catch (err) {
@@ -100,6 +109,9 @@ export function SupportSettingsForm() {
                   {...watch("url")}
                 />
               </Field>
+              <Row icon={LifeBuoy} label={t("tickets.enable")} hint={t("tickets.hint")}>
+                <Switch checked={tickets} onChange={setTickets} />
+              </Row>
             </SectionFields>
           </fieldset>
         )}

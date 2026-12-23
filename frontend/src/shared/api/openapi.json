@@ -4723,6 +4723,10 @@
             ],
             "title": "Support Telegram"
           },
+          "support_tickets_enabled": {
+            "title": "Support Tickets Enabled",
+            "type": "boolean"
+          },
           "support_url": {
             "anyOf": [
               {
@@ -4746,6 +4750,7 @@
           "bot_username",
           "channel_url",
           "support_telegram",
+          "support_tickets_enabled",
           "support_url",
           "payments_enabled",
           "plan_change_credit_enabled"
@@ -8413,6 +8418,8 @@
           "TARGET_SUBSCRIPTION_REQUIRED",
           "TELEGRAM_ID_BLACKLISTED",
           "TELEGRAM_ID_TAKEN",
+          "SUPPORT_TICKET_CLOSED",
+          "SUPPORT_TICKETS_DISABLED",
           "TEST_PAYMENT_NOT_FOUND",
           "TOKEN_INVALID",
           "TRANSACTION_NOT_REFUNDABLE",
@@ -11774,6 +11781,30 @@
         "title": "OnlineChartResponse",
         "type": "object"
       },
+      "OpenSupportTicketRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 3000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 90,
+            "minLength": 2,
+            "pattern": "^[^\\r\\n\\x00]+$",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "subject"
+        ],
+        "title": "OpenSupportTicketRequest",
+        "type": "object"
+      },
       "OverviewPeriodDays": {
         "enum": [
           0,
@@ -13299,6 +13330,10 @@
           "BOT_RESTART",
           "BOT_PROXY_SET",
           "BOT_PROXY_REMOVE",
+          "SUPPORT_TICKETS_VIEW",
+          "SUPPORT_TICKETS_DETAIL_VIEW",
+          "SUPPORT_TICKETS_REPLY",
+          "SUPPORT_TICKETS_CLOSE",
           "SHOP_SETTINGS_VIEW",
           "SHOP_SETTINGS_MANAGE",
           "GRACE_SETTINGS_VIEW",
@@ -19134,6 +19169,10 @@
             ],
             "title": "Support Telegram"
           },
+          "support_tickets_enabled": {
+            "title": "Support Tickets Enabled",
+            "type": "boolean"
+          },
           "support_url": {
             "anyOf": [
               {
@@ -19162,6 +19201,7 @@
           "referral_reset_enabled",
           "referral_reset_cooldown_hours",
           "support_telegram",
+          "support_tickets_enabled",
           "support_url",
           "payment_email",
           "plan_change_credit_enabled",
@@ -20789,6 +20829,142 @@
         ],
         "title": "SubscriptionStatus",
         "type": "string"
+      },
+      "SupportConversationResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SupportMessageResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/SupportTicketResponse"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ticket",
+          "items",
+          "total"
+        ],
+        "title": "SupportConversationResponse",
+        "type": "object"
+      },
+      "SupportMessageResponse": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "staff": {
+            "title": "Staff",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "staff",
+          "body",
+          "created_at"
+        ],
+        "title": "SupportMessageResponse",
+        "type": "object"
+      },
+      "SupportReplyRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 3000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "SupportReplyRequest",
+        "type": "object"
+      },
+      "SupportTicketPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SupportTicketResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SupportTicketPageResponse",
+        "type": "object"
+      },
+      "SupportTicketResponse": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "boolean"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "subject",
+          "closed",
+          "answered",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SupportTicketResponse",
+        "type": "object"
       },
       "SwitchAnchorRequest": {
         "properties": {
@@ -24490,6 +24666,17 @@
               }
             ],
             "title": "Support Telegram"
+          },
+          "support_tickets_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Tickets Enabled"
           },
           "support_url": {
             "anyOf": [

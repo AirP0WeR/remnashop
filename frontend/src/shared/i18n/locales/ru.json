@@ -960,6 +960,7 @@
       "UserPersonalDiscountChangedEvent": "Персональная скидка изменена",
       "UserMarkupChangedEvent": "Наценка изменена",
       "UserPurchaseDiscountChangedEvent": "Скидка на покупку изменена",
+      "SupportTicketChangedEvent": "Обращение обновлено",
       "UserBotMenuResetEvent": "Меню бота клиента сброшено",
       "UserEmailUndeliverableClearedEvent": "Отметка о недоставке почты снята",
       "UserTrialAvailabilityChangedEvent": "Доступ к пробному периоду изменён",
@@ -1069,6 +1070,10 @@
       "RecurringPaymentManagedEvent": "Управление автоплатежом"
     },
     "eventVariants": {
+      "SupportTicketChangedEvent": {
+        "reply": "Ответ на обращение",
+        "close": "Обращение закрыто"
+      },
       "trialActivated": "Пробная подписка активирована",
       "SubscriptionPurchasedEvent": {
         "RENEW": "Подписка продлена",
@@ -1293,7 +1298,28 @@
       }
     }
   },
+  "tickets": {
+    "title": "Обращения",
+    "enable": "Обращения в кабинете",
+    "hint": "Клиенты смогут писать в поддержку из кабинета. После отключения переписка останется в панели.",
+    "empty": "Обращений пока нет",
+    "denied": "Нет доступа к обращениям",
+    "customer": "Клиент №{{id}}",
+    "staff": "Поддержка",
+    "closed": "Закрыто",
+    "waiting": "Ждёт ответа",
+    "answered": "Отвечено",
+    "reply": "Ответить",
+    "placeholder": "Введите ответ",
+    "close": "Закрыть обращение",
+    "confirm": "После закрытия обе стороны смогут читать переписку. Отправлять новые сообщения будет нельзя.",
+    "next": "Далее",
+    "previous": "Назад",
+    "older": "Более ранние",
+    "newer": "Более поздние"
+  },
   "sidebar": {
+    "supportTickets": "Обращения",
     "collapse": "Свернуть меню",
     "expand": "Развернуть меню",
     "tagline": "Панель управления",
@@ -2746,6 +2772,10 @@
     "BOT_RESTART": "Перезапуск бота",
     "BOT_PROXY_SET": "Настройка прокси бота",
     "BOT_PROXY_REMOVE": "Удаление прокси бота",
+    "SUPPORT_TICKETS_VIEW": "Просмотр списка обращений",
+    "SUPPORT_TICKETS_DETAIL_VIEW": "Чтение переписки",
+    "SUPPORT_TICKETS_REPLY": "Ответы на обращения",
+    "SUPPORT_TICKETS_CLOSE": "Закрытие обращений",
     "SHOP_SETTINGS_VIEW": "Просмотр настроек магазина",
     "GRACE_SETTINGS_VIEW": "Просмотр настроек грейс-периода",
     "GRACE_SETTINGS_MANAGE": "Изменение настроек грейс-периода",
@@ -3017,6 +3047,7 @@
   },
   "permissionCategories": {
     "botSettings": "Telegram-бот",
+    "supportTickets": "Обращения",
     "shopSettings": "Магазин",
     "oauthSettings": "OAuth-провайдеры",
     "banners": "Баннеры",
@@ -5300,6 +5331,8 @@
     "progress": "{{shown}} из {{total}}"
   },
   "apiErrors": {
+    "SUPPORT_TICKET_CLOSED": "Обращение закрыто.",
+    "SUPPORT_TICKETS_DISABLED": "Обращения отключены.",
     "REVIEW_ACCOUNT_RESTRICTED": "Учётной записи для проверки это недоступно.",
     "ACCESS_RESTRICTED": "Сервис временно закрыт на техработы.",
     "ADDON_NAME_TAKEN": "Дополнение с таким названием уже есть.",

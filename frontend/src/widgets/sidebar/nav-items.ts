@@ -11,6 +11,7 @@ import {
   Languages,
   Layers,
   LayoutGrid,
+  LifeBuoy,
   Link2,
   Megaphone,
   Package,
@@ -46,6 +47,7 @@ export function isNavItemVisible(item: NavItem, permissions: Permission[]): bool
 export const NAV_ITEMS: NavItem[] = [
   { key: "overview", to: "/dashboard", icon: LayoutGrid, end: true },
   { key: "analytics", to: "/dashboard/analytics", icon: BarChart3, anyOf: Object.values(ANALYTICS_TAB_PERMISSIONS) },
+  { key: "supportTickets", to: "/dashboard/support", icon: LifeBuoy, anyOf: ["SUPPORT_TICKETS_VIEW"] },
   { key: "users", to: "/dashboard/users", icon: Users, anyOf: ["USERS_VIEW"] },
   { key: "subscriptions", to: "/dashboard/subscriptions", icon: Layers, anyOf: ["SUBSCRIPTIONS_VIEW"] },
   { key: "plans", to: "/dashboard/plans", icon: Package, anyOf: ["PLANS_VIEW"] },

@@ -107,6 +107,7 @@ export const SettingsPage = lazy(() =>
 export const SubscriptionsPage = lazy(() =>
   import("@pages/subscriptions/SubscriptionsPage").then((m) => ({ default: m.SubscriptionsPage })),
 );
+export const SupportPage = lazy(() => import("@pages/support/SupportPage").then((m) => ({ default: m.SupportPage })));
 export const UsersPage = lazy(() => import("@pages/users/UsersPage").then((m) => ({ default: m.UsersPage })));
 export const DebugKitPage = lazy(() =>
   import("@pages/debug/DebugPage").then((m) => ({ default: m.DebugKitPage })),

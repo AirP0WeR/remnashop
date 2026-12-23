@@ -138,7 +138,7 @@ export function revokeReviewAccess(): Promise<void> {
 // plan_change_traffic_cap_enabled: a never-resetting traffic limit caps the credit of the running term
 export type ShopSettings = ApiSchema<"ShopSettingsResponse">;
 
-// a PATCH: only the fields sent change (the support card saves its two on their own)
+// a PATCH: only the fields sent change (the support card saves its fields separately)
 export type UpdateShopSettingsPayload = ApiSchema<"UpdateShopSettingsRequest">;
 
 export function getShopSettings(signal?: AbortSignal): Promise<ShopSettings> {

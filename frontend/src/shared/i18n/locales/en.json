@@ -882,6 +882,7 @@
       "UserPersonalDiscountChangedEvent": "Personal discount changed",
       "UserMarkupChangedEvent": "Markup changed",
       "UserPurchaseDiscountChangedEvent": "Purchase discount changed",
+      "SupportTicketChangedEvent": "Support ticket updated",
       "UserBotMenuResetEvent": "Customer’s bot menu reset",
       "UserEmailUndeliverableClearedEvent": "Undeliverable email mark cleared",
       "UserTrialAvailabilityChangedEvent": "Trial availability changed",
@@ -991,6 +992,10 @@
       "RecurringPaymentManagedEvent": "Recurring payment managed"
     },
     "eventVariants": {
+      "SupportTicketChangedEvent": {
+        "reply": "Support ticket answered",
+        "close": "Support ticket closed"
+      },
       "trialActivated": "Trial activated",
       "SubscriptionPurchasedEvent": {
         "RENEW": "Subscription renewed",
@@ -1213,7 +1218,28 @@
       }
     }
   },
+  "tickets": {
+    "title": "Support tickets",
+    "enable": "Tickets in the cabinet",
+    "hint": "Customers can write to staff from the cabinet. Turning this off keeps past conversations in the dashboard.",
+    "empty": "No support tickets yet",
+    "denied": "You don’t have access to the support queue",
+    "customer": "Customer #{{id}}",
+    "staff": "Support",
+    "closed": "Closed",
+    "waiting": "Needs reply",
+    "answered": "Answered",
+    "reply": "Reply",
+    "placeholder": "Write a reply",
+    "close": "Close ticket",
+    "confirm": "Both sides can read a closed ticket, but no one can add replies.",
+    "next": "Next",
+    "previous": "Previous",
+    "older": "Older messages",
+    "newer": "Newer messages"
+  },
   "sidebar": {
+    "supportTickets": "Support tickets",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
     "tagline": "Admin panel",
@@ -2652,6 +2678,10 @@
     "BOT_RESTART": "Restart bot",
     "BOT_PROXY_SET": "Set bot proxy",
     "BOT_PROXY_REMOVE": "Remove bot proxy",
+    "SUPPORT_TICKETS_VIEW": "View the support queue",
+    "SUPPORT_TICKETS_DETAIL_VIEW": "Read conversations",
+    "SUPPORT_TICKETS_REPLY": "Reply to tickets",
+    "SUPPORT_TICKETS_CLOSE": "Close tickets",
     "SHOP_SETTINGS_VIEW": "View shop settings",
     "GRACE_SETTINGS_VIEW": "View grace period settings",
     "GRACE_SETTINGS_MANAGE": "Edit grace period settings",
@@ -2923,6 +2953,7 @@
   },
   "permissionCategories": {
     "botSettings": "Telegram bot",
+    "supportTickets": "Support tickets",
     "shopSettings": "Shop",
     "oauthSettings": "OAuth providers",
     "banners": "Banners",
@@ -5164,6 +5195,8 @@
     "progress": "{{shown}} of {{total}}"
   },
   "apiErrors": {
+    "SUPPORT_TICKET_CLOSED": "This ticket is closed.",
+    "SUPPORT_TICKETS_DISABLED": "Support tickets are disabled.",
     "REVIEW_ACCOUNT_RESTRICTED": "This isn’t available to the site review account.",
     "ACCESS_RESTRICTED": "The service is temporarily closed for maintenance.",
     "ADDON_NAME_TAKEN": "An add-on with this name already exists.",

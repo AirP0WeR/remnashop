@@ -200,6 +200,7 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   AddOnChangedEvent: PackagePlus,
   AdLinkChangedEvent: Link2,
   BannerChangedEvent: Image,
+  SupportTicketChangedEvent: MessagesSquare,
   DialogChangedEvent: MessagesSquare,
   EmojiPackChangedEvent: Smile,
   BotSettingsChangedEvent: Bot,

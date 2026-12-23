@@ -69,6 +69,7 @@ const RESOURCE_ICONS: Record<string, LucideIcon> = {
   oauth_settings: KeyRound,
   banners: Image,
   emoji_packs: Smile,
+  support_tickets: MessagesSquare,
   dialogs: MessagesSquare,
   locales: Globe,
   translations: Languages,
