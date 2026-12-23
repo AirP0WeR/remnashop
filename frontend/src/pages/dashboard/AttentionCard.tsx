@@ -21,6 +21,7 @@ import {
   MegaphoneOff,
   MemoryStick,
   Network,
+  Landmark,
   PackageX,
   ServerCrash,
   ServerOff,
@@ -38,7 +39,7 @@ import { useNavigate } from "react-router-dom";
 
 import type { BackupKind } from "@entities/backups/api";
 import { getAttention } from "@entities/overview/api";
-import { UNFULFILLED_STATUS } from "@entities/transactions/api";
+import { CHARGEBACK_STATUS, UNFULFILLED_STATUS } from "@entities/transactions/api";
 import type { AttentionItem, AttentionKind } from "@entities/overview/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { formatDateTime } from "@shared/lib/relative-time";
@@ -91,6 +92,7 @@ const KIND_ICON: Record<AttentionKind, ComponentType<{ className?: string }>> = 
   backup_overdue: DatabaseBackup,
   broadcast_failed: MegaphoneOff,
   paid_not_fulfilled: PackageX,
+  chargeback: Landmark,
   panel_users_missing: UserX,
   stale_pending: TimerOff,
   broadcast_stalled: Hourglass,
@@ -160,6 +162,7 @@ const KIND_LINK: Partial<Record<AttentionKind, AttentionLink>> = {
   broadcast_failed: broadcastsLink,
   broadcast_stalled: broadcastsLink,
   paid_not_fulfilled: transactionsLink(UNFULFILLED_STATUS),
+  chargeback: transactionsLink(CHARGEBACK_STATUS),
   panel_users_missing: {
     to: "/dashboard/subscriptions",
     label: "dashboard.attention.actions.subscriptions",
@@ -294,6 +297,8 @@ function itemText(item: AttentionItem, t: TFunction, language: string): { title:
         title: t("dashboard.attention.paidNotFulfilled.title"),
         sub: counted("dashboard.attention.paidNotFulfilled.sub"),
       };
+    case "chargeback":
+      return { title: t("dashboard.attention.chargeback.title"), sub: counted("dashboard.attention.chargeback.sub") };
     case "panel_users_missing":
       return {
         title: t("dashboard.attention.panelUsersMissing.title"),
@@ -385,6 +390,7 @@ const KIND_KEY: Record<AttentionKind, string> = {
   broadcast_failed: "broadcastFailed",
   broadcast_stalled: "broadcastStalled",
   paid_not_fulfilled: "paidNotFulfilled",
+  chargeback: "chargeback",
   panel_users_missing: "panelUsersMissing",
   stale_pending: "stalePending",
   email_undeliverable: "emailUndeliverable",

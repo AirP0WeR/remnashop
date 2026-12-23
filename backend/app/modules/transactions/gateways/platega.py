@@ -25,9 +25,10 @@ _API_BASE: Final[str] = "https://app.platega.io"
 _SINGLE_METHOD_ENDPOINT: Final[str] = "transaction/process"
 _MULTI_METHOD_ENDPOINT: Final[str] = "v2/transaction/process"
 _PAID_STATUS: Final[str] = "CONFIRMED"
+_CHARGEBACK_STATUS: Final[str] = "CHARGEBACKED"
 _REPORTED_STATUSES: Final[dict[str, TransactionStatus]] = {
     "CANCELED": TransactionStatus.CANCELED,
-    "CHARGEBACKED": TransactionStatus.REFUNDED,
+    _CHARGEBACK_STATUS: TransactionStatus.REFUNDED,
 }
 
 
@@ -100,6 +101,7 @@ class PlategaGateway(PaymentGateway[PlategaSettings]):
             claims_paid=data.get("status") == _PAID_STATUS,
             provider_payment_id=str(transaction_id),
             reported_status=_REPORTED_STATUSES.get(str(data.get("status"))),
+            is_chargeback=data.get("status") == _CHARGEBACK_STATUS,
         )
 
     async def fetch_payment(self, order: TransactionDto, signal: WebhookSignal) -> ProviderPayment:

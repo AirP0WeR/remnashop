@@ -78,6 +78,7 @@ async def list_transactions(
     search: Optional[str] = Query(None, max_length=SEARCH_MAX_LENGTH),
     user_id: Optional[int] = Query(None, ge=1, le=INT32_MAX),
     unfulfilled: bool = False,
+    chargeback: bool = False,
     before_id: Optional[int] = Query(None, ge=1, le=INT32_MAX),
     page: int = Query(1, ge=1),
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
@@ -93,6 +94,7 @@ async def list_transactions(
             search=search,
             user_id=user_id,
             unfulfilled=unfulfilled,
+            chargeback=chargeback,
             before_id=before_id,
             page=page,
             page_size=page_size,
@@ -116,6 +118,7 @@ async def get_transaction_summary(
     user_id: Optional[int] = Query(None, ge=1, le=INT32_MAX),
     subscription_id: Optional[int] = Query(None, ge=1, le=INT32_MAX),
     unfulfilled: bool = False,
+    chargeback: bool = False,
 ) -> TransactionSummaryResponse:
     summary = await use_case(
         actor,
@@ -129,6 +132,7 @@ async def get_transaction_summary(
             user_id=user_id,
             subscription_id=subscription_id,
             unfulfilled=unfulfilled,
+            chargeback=chargeback,
         ),
     )
     return TransactionSummaryResponse.model_validate(summary, from_attributes=True)

@@ -120,6 +120,8 @@ class TransactionResponse(ResponseModel):
     is_test: bool
     # set: paid, left to an admin to issue or refund
     fulfillment_hold: Optional[FulfillmentHold]
+    # set: the bank took the money back
+    chargeback_at: Optional[datetime]
     expires_at: datetime
     # the subscription the order provisioned, once reconciliation has seen it
     fulfilled_subscription_id: Optional[int]

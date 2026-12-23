@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import type { ParseKeys, TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import { PAYMENT_STATUS_BADGE_TONE, PURCHASE_TYPES, getTransactionSummary, hasDiscount, listTransactions, listTransactionsAfter, type TransactionItem } from "@entities/transactions/api";
+import { PURCHASE_TYPES, getTransactionSummary, hasDiscount, listTransactions, listTransactionsAfter, type TransactionItem } from "@entities/transactions/api";
+import { transactionStatusLabel, transactionStatusTone } from "@entities/transactions/display";
 import { listUserPromocodeActivations, type UserPromocodeActivation } from "@entities/promocodes/api";
 import { getUserReferralStats } from "@entities/referrals/api";
 import { SUBSCRIPTION_STATUS_BADGE_TONE, listSubscriptions } from "@entities/subscriptions/api";
@@ -215,11 +216,11 @@ export function TransactionsTab({ userId }: { userId: number }) {
               key={order.id}
               size="sm"
               glyph={<span className="text-xs font-bold">{symbol}</span>}
-              tone={PAYMENT_STATUS_BADGE_TONE[order.status]}
+              tone={transactionStatusTone(order)}
               label={`${order.plan_snapshot.name} · ${formatDuration(order.duration_days, t)}`}
               description={
                 <>
-                  {order.status !== "PAID" && <span className="md:hidden">{t(`transactions.status.${order.status}`)} · </span>}
+                  {order.status !== "PAID" && <span className="md:hidden">{transactionStatusLabel(order, t)} · </span>}
                   {t(`transactions.purchaseType.${order.purchase_type}`)} ·{" "}
                   <span className="font-mono">#{order.id}</span> ·{" "}
                   <span className="font-mono">{formatDate(order.created_at, i18n.language)}</span>
@@ -231,8 +232,8 @@ export function TransactionsTab({ userId }: { userId: number }) {
                 {formatMoney(order.final_price, order.currency, i18n.language, true)}
               </span>
               {/* phone: an unpaid status moves into the caption, paid shows in the glyph's tone */}
-              <Badge tone={PAYMENT_STATUS_BADGE_TONE[order.status]} className="max-md:hidden">
-                {t(`transactions.status.${order.status}`)}
+              <Badge tone={transactionStatusTone(order)} className="max-md:hidden">
+                {transactionStatusLabel(order, t)}
               </Badge>
             </Row>
           );

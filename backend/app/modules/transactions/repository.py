@@ -86,6 +86,7 @@ def _order_filters(
     search: Optional[str] = None,
     user_id: Optional[int] = None,
     unfulfilled: bool = False,
+    chargeback: bool = False,
     search_staff: bool = True,
 ) -> list[ColumnElement[bool]]:
     filters: list[ColumnElement[bool]] = [_NOT_TEST]
@@ -99,6 +100,8 @@ def _order_filters(
             Transaction.status == TransactionStatus.PAID,
             Transaction.fulfilled_at.is_(None),
         ]
+    if chargeback:
+        filters.append(Transaction.chargeback_at.is_not(None))
     if gateway_type is not None:
         filters.append(Transaction.gateway_type == gateway_type)
     if purchase_type is not None:
@@ -165,6 +168,7 @@ class TransactionRepository:
             fulfilled_subscription_id=row.fulfilled_subscription_id,
             added_days=row.added_days,
             paid_at=row.paid_at,
+            chargeback_at=row.chargeback_at,
             is_test=row.is_test,
             recurring_consent_id=row.recurring_consent_id,
             is_recurring=row.is_recurring,
@@ -339,6 +343,7 @@ class TransactionRepository:
         *,
         current: frozenset[TransactionStatus],
         external_payment_id: Optional[str] = None,
+        is_chargeback: bool = False,
     ) -> bool:
         # conditional in SQL so a status that landed meanwhile (e.g. PAID) wins
         values: dict[str, Any] = {"status": status, "updated_at": NOW_FUNC}
@@ -346,6 +351,8 @@ class TransactionRepository:
             values["paid_at"] = func.coalesce(Transaction.paid_at, NOW_FUNC)
         if external_payment_id is not None:
             values["external_payment_id"] = external_payment_id
+        if is_chargeback:
+            values["chargeback_at"] = NOW_FUNC
         result = await self.session.execute(
             update(Transaction)
             .where(Transaction.id == order_id, Transaction.status.in_(current))
@@ -647,6 +654,7 @@ class TransactionRepository:
         search: Optional[str] = None,
         user_id: Optional[int] = None,
         unfulfilled: bool = False,
+        chargeback: bool = False,
         before_id: Optional[int] = None,
         search_staff: bool = True,
         page: int = 1,
@@ -661,6 +669,7 @@ class TransactionRepository:
             search=search,
             user_id=user_id,
             unfulfilled=unfulfilled,
+            chargeback=chargeback,
             search_staff=search_staff,
         )
 
@@ -701,6 +710,7 @@ class TransactionRepository:
         user_id: Optional[int] = None,
         subscription_id: Optional[int] = None,
         unfulfilled: bool = False,
+        chargeback: bool = False,
         search_staff: bool = True,
     ) -> list[tuple[TransactionStatus, int, Decimal, Decimal]]:
         filters = _order_filters(
@@ -712,6 +722,7 @@ class TransactionRepository:
             search=search,
             user_id=user_id,
             unfulfilled=unfulfilled,
+            chargeback=chargeback,
             search_staff=search_staff,
         )
         if subscription_id is not None:

@@ -39,6 +39,7 @@ class ListTransactionsUseCase(
                 search=data.search,
                 user_id=data.user_id,
                 unfulfilled=data.unfulfilled,
+                chargeback=data.chargeback,
                 before_id=data.before_id,
                 search_staff=PermissionPolicy.has_permission(actor, Permission.ADMINS_MANAGE),
                 page=data.page,

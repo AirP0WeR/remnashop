@@ -55,6 +55,7 @@ def test_group_of_maps_event_types() -> None:
     assert group_of("LoginSucceededEvent") is None
     # in a group that is on by default: nobody should miss them
     assert group_of("PaidOrderNotFulfilledEvent") == "failures"
+    assert group_of("TransactionChargebackEvent") == "failures"
     assert group_of("BroadcastFailedEvent") == "failures"
 
 

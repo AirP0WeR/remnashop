@@ -26,8 +26,15 @@ from sqlalchemy.orm import aliased
 
 from app.core.constants import TIME_1D, UNLIMITED_COVERAGE_DAYS
 from app.core.db.filters import in_ids, visible_rows
+from app.core.db.models.subscription import Subscription
 from app.core.db.models.transaction import Transaction
-from app.core.enums import Currency, PaymentGatewayType, PurchaseType, TransactionStatus
+from app.core.enums import (
+    Currency,
+    PaymentGatewayType,
+    PurchaseType,
+    SubscriptionStatus,
+    TransactionStatus,
+)
 from app.modules.transactions.dto import (
     PaidTotalsDto,
     PaidTransactionDto,
@@ -39,6 +46,10 @@ from app.modules.transactions.repository import PAID_AT
 _PAID: Final[tuple[ColumnElement[bool], ...]] = (
     Transaction.status == TransactionStatus.PAID,
     Transaction.is_test.is_(False),
+)
+_WORKING_STATUSES: Final[tuple[SubscriptionStatus, ...]] = (
+    SubscriptionStatus.ACTIVE,
+    SubscriptionStatus.LIMITED,
 )
 
 
@@ -162,6 +173,26 @@ class TransactionStatsRepository:
             )
             or 0
         )
+
+    async def count_working_chargebacks(self, since: datetime) -> tuple[int, Optional[datetime]]:
+        """Orders charged back since then whose subscription still works, and the oldest's time."""
+        count, oldest = (
+            await self.session.execute(
+                select(func.count(), func.min(Transaction.chargeback_at))
+                .join(
+                    Subscription,
+                    Subscription.id
+                    == func.coalesce(
+                        Transaction.fulfilled_subscription_id, Transaction.target_subscription_id
+                    ),
+                )
+                .where(
+                    Transaction.chargeback_at >= since,
+                    Subscription.status.in_(_WORKING_STATUSES),
+                )
+            )
+        ).one()
+        return int(count), oldest
 
     def _paid_coverage(
         self, before: datetime, user_ids: Optional[Collection[int]] = None

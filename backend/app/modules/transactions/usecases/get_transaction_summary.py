@@ -36,6 +36,7 @@ class GetTransactionSummaryUseCase(UseCase[GetTransactionSummaryDto, Transaction
                 user_id=data.user_id,
                 subscription_id=data.subscription_id,
                 unfulfilled=data.unfulfilled,
+                chargeback=data.chargeback,
                 search_staff=PermissionPolicy.has_permission(actor, Permission.ADMINS_MANAGE),
             )
             rate_table = await self._pricing_repository.get_rate_table()

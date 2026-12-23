@@ -43,6 +43,8 @@ class WebhookSignal:
     # None where the provider only ever notifies about successful payments.
     reported_status: Optional[TransactionStatus] = None
     cancellation_reason: Optional[str] = None
+    # a REFUNDED the bank forced, not the shop
+    is_chargeback: bool = False
     # Amount of a refund, when the provider states one; None means unknown and
     # is handled as a full refund.
     refund_amount: Optional[Decimal] = None

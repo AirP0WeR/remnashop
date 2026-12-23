@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CircleCheck,
   Filter,
+  Landmark,
   PackageX,
   Receipt,
   RefreshCw,
@@ -17,8 +18,8 @@ import { useMemo, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useSearchParams } from "react-router-dom";
 
-import { DEFAULT_PAGE_SIZE, getTransactionSummary, hasDiscount, totalDiscountPercent, PAYMENT_STATUS_BADGE_TONE, PAYMENT_STATUS_DOT_CLASSNAME, PURCHASE_TYPES, listTransactionGateways, listTransactionsAfter, UNFULFILLED_STATUS, type TransactionItem, type TransactionListFilters, type TransactionStatus, type TransactionSummary, type PurchaseType } from "@entities/transactions/api";
-import { transactionGatewayLabel } from "@entities/transactions/display";
+import { DEFAULT_PAGE_SIZE, getTransactionSummary, hasDiscount, totalDiscountPercent, PAYMENT_STATUS_DOT_CLASSNAME, PURCHASE_TYPES, listTransactionGateways, listTransactionsAfter, CHARGEBACK_STATUS, UNFULFILLED_STATUS, type TransactionItem, type TransactionListFilters, type TransactionStatus, type TransactionSummary, type PurchaseType } from "@entities/transactions/api";
+import { transactionGatewayLabel, transactionStatusLabel, transactionStatusTone } from "@entities/transactions/display";
 import { userName } from "@entities/user/display";
 import { usePermissions } from "@entities/user/use-current-user";
 import { TransactionDetailsDialog } from "@features/transaction-details/TransactionDetailsDialog";
@@ -62,7 +63,7 @@ const PURCHASE_TYPE_ICONS: Record<PurchaseType, ComponentType<{ className?: stri
 const ROW_GRID_CLASSNAME =
   "grid grid-cols-[32px_minmax(0,1fr)_150px_112px_16px] md:grid-cols-[32px_minmax(0,1fr)_140px_150px_80px_112px_16px] items-center gap-3";
 
-const STATUS_FILTERS: readonly string[] = [...STATUSES, UNFULFILLED_STATUS];
+const STATUS_FILTERS: readonly string[] = [...STATUSES, UNFULFILLED_STATUS, CHARGEBACK_STATUS];
 
 function TransactionsListPage() {
   const { t, i18n } = useTranslation();
@@ -88,8 +89,9 @@ function TransactionsListPage() {
   const hasFilters = Boolean(status || gatewayType || purchaseType || period);
   const baseFilters = useMemo<TransactionListFilters>(
     () => ({
-      status: (status && status !== UNFULFILLED_STATUS ? status : undefined) as TransactionStatus | undefined,
+      status: STATUSES.find((value) => value === status),
       unfulfilled: status === UNFULFILLED_STATUS || undefined,
+      chargeback: status === CHARGEBACK_STATUS || undefined,
       gatewayType: gatewayType || undefined,
       purchaseType: (purchaseType || undefined) as PurchaseType | undefined,
       createdFrom: period ? new Date(Date.now() - period * DAY_MS).toISOString() : undefined,
@@ -187,6 +189,7 @@ function TransactionsListPage() {
                   icon: STATUS_DOT_ICONS[value],
                 })),
                 { value: UNFULFILLED_STATUS, label: t("transactions.filters.unfulfilled"), icon: PackageX },
+                { value: CHARGEBACK_STATUS, label: t("transactions.filters.chargeback"), icon: Landmark },
               ]}
             />
           </div>
@@ -353,7 +356,7 @@ function TransactionsListPage() {
                                   className={ROW_GRID_CLASSNAME}
                                 >
                                   <IconCircle
-                                    tone={PAYMENT_STATUS_BADGE_TONE[order.status]}
+                                    tone={transactionStatusTone(order)}
                                     glyph={<span className="text-sm font-bold">{symbol}</span>}
                                   />
                                   <span className="min-w-0">
@@ -397,8 +400,8 @@ function TransactionsListPage() {
                                     {formatTime(order.created_at, i18n.language)}
                                   </span>
                                   <span>
-                                    <Badge tone={PAYMENT_STATUS_BADGE_TONE[order.status]}>
-                                      {t(`transactions.status.${order.status}`)}
+                                    <Badge tone={transactionStatusTone(order)}>
+                                      {transactionStatusLabel(order, t)}
                                     </Badge>
                                   </span>
                                   {canViewDetails ? <ChevronRight className="size-4 text-muted-foreground" /> : <span />}
