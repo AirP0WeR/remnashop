@@ -147,7 +147,8 @@ async def turnstile(
         ("other.example.com", "login_email", True, False),
         (None, "login_email", True, False),
         ("cab.example.com", "signup", True, False),
-        ("cab.example.com", None, True, False),
+        ("cab.example.com", None, True, True),
+        ("cab.example.com", "", True, True),
         ("cab.example.com", "login_email", False, False),
     ],
 )
@@ -178,20 +179,31 @@ async def test_turnstile_checks_the_email_action_and_cabinet_before_sending(
         assert response.json()["code"] == ErrorCode.CAPTCHA_FAILED
 
 
-@pytest.mark.parametrize(
-    ("hostname", "token"),
-    [(None, "token"), ("cab.example.com", "x" * 2049), ("cab.example.com", " ")],
-)
-async def test_turnstile_skips_siteverify_for_invalid_input(
+@pytest.mark.parametrize(("action", "accepted"), [(None, True), ("signup", False)])
+async def test_turnstile_without_a_cabinet_domain_checks_only_the_action(
     client: httpx.AsyncClient,
     config: AppConfig,
     monkeypatch: pytest.MonkeyPatch,
     email_dispatch: RecordingDispatch,
     turnstile: AsyncMock,
-    hostname: Optional[str],
+    action: Optional[str],
+    accepted: bool,
+) -> None:
+    monkeypatch.setattr(config.cabinet, "domain", None)
+    turnstile.return_value = {"success": True, "hostname": "cab.example.com", "action": action}
+    response = await client.post(_CODE_URL, json={"email": "a@mail.ru", "captcha_token": "token"})
+
+    assert response.status_code == (204 if accepted else 403)
+    assert bool(email_dispatch.messages) is accepted
+
+
+@pytest.mark.parametrize("token", ["x" * 2049, " "])
+async def test_turnstile_skips_siteverify_for_invalid_input(
+    client: httpx.AsyncClient,
+    email_dispatch: RecordingDispatch,
+    turnstile: AsyncMock,
     token: str,
 ) -> None:
-    monkeypatch.setattr(config.cabinet, "domain", hostname)
     response = await client.post(_CODE_URL, json={"email": "a@mail.ru", "captcha_token": token})
 
     assert response.status_code == 403

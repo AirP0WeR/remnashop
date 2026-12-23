@@ -38,7 +38,10 @@ def _passed(reply: Any, hostname: Optional[str], provider: CaptchaProvider) -> b
     # solved on another site under the same keys doesn't count
     solved_on = reply.get("hostname")
     if provider == CaptchaProvider.TURNSTILE:
-        return bool(hostname) and solved_on == hostname and reply.get("action") == _TURNSTILE_ACTION
+        # cabinets up to 1.3 render the widget without an action
+        if reply.get("action") not in (None, "", _TURNSTILE_ACTION):
+            return False
+        return hostname is None or solved_on == hostname
     return hostname is None or solved_on is None or solved_on == hostname
 
 
@@ -52,7 +55,7 @@ async def verify_captcha(
     if not await captcha_required(cabinet, redis) or cabinet.captcha_secret_key is None:
         return
     if cabinet.captcha_provider == CaptchaProvider.TURNSTILE and (
-        not hostname or not token or len(token) > _TURNSTILE_MAX_LENGTH or not token.strip()
+        not token or len(token) > _TURNSTILE_MAX_LENGTH or not token.strip()
     ):
         raise PermissionDeniedError("Captcha check failed", code=ErrorCode.CAPTCHA_FAILED)
     if token:
@@ -67,7 +70,8 @@ async def verify_captcha(
             logger.warning(
                 f"Captcha rejected by '{cabinet.captcha_provider}': "
                 f"error_codes={details.get('error-codes')!r}, "
-                f"hostname={details.get('hostname')!r}, expected_hostname={hostname!r}"
+                f"hostname={details.get('hostname')!r}, expected_hostname={hostname!r}, "
+                f"action={details.get('action')!r}"
             )
         # an unreachable provider fails closed: the other sign-in methods don't depend on it
         except (httpx.HTTPError, ValueError) as error:
