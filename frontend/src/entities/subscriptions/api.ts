@@ -47,6 +47,12 @@ export function daysUntil(iso: string): number {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / DAY_MS);
 }
 
+/** calendar days in the browser's zone, as the date next to it: later today is 0, tomorrow is 1 */
+export function calendarDaysUntil(iso: string): number {
+  // rounded: a day with a clock change isn't 24 hours long
+  return Math.round((new Date(iso).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY_MS);
+}
+
 export function expiryToneClassName(days: number): string {
   if (days < 0) return "text-error";
   return days <= EXPIRING_SOON_DAYS ? "text-warning" : "text-muted-foreground";

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { listAddons } from "@entities/addons/api";
 import { listPlans } from "@entities/plans/api";
-import { daysUntil, expiryToneClassName } from "@entities/subscriptions/api";
+import { calendarDaysUntil, daysUntil, expiryToneClassName } from "@entities/subscriptions/api";
 import {
   DEFAULT_PAGE_SIZE,
   getPromocodeSummary,
@@ -247,7 +247,7 @@ export function PromocodesPage() {
                                 {formatDate(promo.expires_at, i18n.language)}
                               </span>
                               <span className={`block text-xs ${expiryToneClassName(daysUntil(promo.expires_at))}`}>
-                                {relativeTime.format(daysUntil(promo.expires_at), "day")}
+                                {relativeTime.format(calendarDaysUntil(promo.expires_at), "day")}
                               </span>
                             </>
                           ) : (
