@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Final
 
@@ -13,6 +13,7 @@ from app.core.config import AppConfig
 from app.core.db.crypt_key import reset_encrypted_secrets
 from app.core.db.standalone import standalone_session
 from app.core.logger import setup_logger
+from app.modules.auth import owner_setup_code
 from app.modules.settings import disable_appearance_themes, enable_password_login
 
 # Break-glass tool, run via `docker compose run --rm remnashop cli`.
@@ -25,6 +26,7 @@ _MENU: Final[str] = """Remnashop Rescue CLI
     6. Roll back the migration
     7. Delete old-version data
     8. Switch off custom colors and CSS (dashboard and cabinet)
+    9. Show the setup code (to create the owner account)
     0. Exit
 """
 
@@ -36,6 +38,12 @@ async def _enable_password_login() -> None:
         await record_rescue(session, "enable_password_login")
         await session.commit()
     print("Password authentication enabled.")
+
+
+async def _show_setup_code() -> None:
+    code = owner_setup_code(AppConfig.get().jwt_secret.get_secret_value())
+    print(f"Setup code: {code}")
+    print("The dashboard asks for it only while the shop has no owner account.")
 
 
 async def _disable_appearance_themes() -> None:
@@ -60,18 +68,19 @@ async def _reset_owner_access() -> None:
         return
 
     config = AppConfig.get()
+    setup_code = owner_setup_code(config.jwt_secret.get_secret_value())
     async with standalone_session(config) as session:
         try:
             result = await reset_owner_access(session, config.crypt_key.get_secret_value())
         except OwnerNotRegisteredError:
             print(
                 "The owner hasn't registered yet: open the dashboard and "
-                "register the owner account."
+                f"register the owner account. Setup code: {setup_code}"
             )
             return
 
     if result is None:
-        print("No owner exists yet -- bootstrap one from the dashboard.")
+        print(f"No owner exists yet: create one from the dashboard. Setup code: {setup_code}")
         return
 
     # a new password is useless if password login itself is switched off
@@ -184,29 +193,26 @@ async def _delete_legacy() -> None:
         print("Old-version data deleted.")
 
 
+_ACTIONS: Final[dict[str, Callable[[], Awaitable[None]]]] = {
+    "1": _enable_password_login,
+    "2": _restore_backup,
+    "3": _reset_owner_access,
+    "4": _reset_encrypted_secrets,
+    "5": _migrate_legacy,
+    "6": _rollback_legacy,
+    "7": _delete_legacy,
+    "8": _disable_appearance_themes,
+    "9": _show_setup_code,
+}
+
+
 async def _run() -> None:
     print(_MENU)
     choice = input("> ").strip()
 
-    if choice == "1":
-        await _enable_password_login()
-    elif choice == "2":
-        await _restore_backup()
-    elif choice == "3":
-        await _reset_owner_access()
-    elif choice == "4":
-        await _reset_encrypted_secrets()
-    elif choice == "5":
-        await _migrate_legacy()
-    elif choice == "6":
-        await _rollback_legacy()
-    elif choice == "7":
-        await _delete_legacy()
-    elif choice == "8":
-        await _disable_appearance_themes()
-    elif choice == "0":
-        pass
-    else:
+    if choice in _ACTIONS:
+        await _ACTIONS[choice]()
+    elif choice != "0":
         print(f"Unknown option: {choice!r}")
 
 

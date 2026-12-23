@@ -79,7 +79,7 @@ def transform_users(
 ) -> list[dict[str, Any]]:
     owner_id = pick_owner_id(rows, bot_owner_id)
     if owner_id is None:
-        report.notes.append("No owner in the legacy data: create one via POST /auth/bootstrap")
+        report.notes.append("No owner in the legacy data: create one from the dashboard")
     email_holders = _email_holders(rows, live_subscription_user_ids)
     taken_codes = {
         row["referral_code"]

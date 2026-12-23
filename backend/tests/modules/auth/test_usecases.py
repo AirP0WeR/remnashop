@@ -23,6 +23,7 @@ from app.core.exceptions import (
 from app.core.ports import EventPublisher
 from app.core.security import hash_password, hash_refresh_token, verify_password
 from app.core.security.permissions import Permission
+from app.modules.auth import owner_setup_code
 from app.modules.auth.api.schemas import BootstrapRequest
 from app.modules.auth.dto import RevokeSessionDto, RevokeUserSessionDto
 from app.modules.auth.events import (
@@ -59,6 +60,10 @@ from app.modules.users.repository import UserRepository
 PASSWORD = "Sup3rSecretPassw0rd1234567890"
 CLIENT_IP = "203.0.113.1"
 USER_AGENT = "pytest"
+
+
+def _setup_code(config: AppConfig) -> str:
+    return owner_setup_code(config.jwt_secret.get_secret_value())
 
 
 async def _newest_outbox_row(session: AsyncSession, event_type: str) -> EventOutboxEntry:
@@ -117,7 +122,13 @@ async def _bootstrap_owner(
 ) -> UserDto:
     owner, _ = await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
     return owner
 
 
@@ -133,7 +144,11 @@ async def test_bootstrap_creates_owner(
     )
 
     owner, issued = await use_case.execute(
-        login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
     )
 
     assert owner.login == "admin"
@@ -152,12 +167,20 @@ async def test_bootstrap_rejects_second_owner(
         user_repository, uow, config, event_publisher, session_repository
     )
     await use_case.execute(
-        login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
     )
 
     with pytest.raises(ConflictError):
         await use_case.execute(
-            login="someone-else", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT
+            login="someone-else",
+            password=PASSWORD,
+            setup_code=_setup_code(config),
+            client_ip=CLIENT_IP,
+            user_agent=USER_AGENT,
         )
 
 
@@ -198,7 +221,13 @@ async def test_login_succeeds_with_correct_password(
 ) -> None:
     await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
 
     user, issued = await _login_use_case(
         user_repository, uow, config, event_publisher, session_repository, settings_repository
@@ -218,7 +247,13 @@ async def test_login_rejects_wrong_password(
 ) -> None:
     await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
 
     with pytest.raises(AuthenticationError):
         await _login_use_case(
@@ -284,7 +319,13 @@ async def test_login_rejects_when_password_login_disabled(
 ) -> None:
     await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
     await settings_repository.update_oauth_settings(
         UpdateOAuthSettingsDto(password_login_enabled=False)
     )
@@ -310,7 +351,13 @@ async def test_status_reflects_owner_existence(
 
     await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
 
     result = await status_use_case.execute()
     assert result.owner_exists
@@ -400,7 +447,13 @@ async def test_login_publishes_success_and_failure_events(
 ) -> None:
     await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
 
     await _login_use_case(
         user_repository, uow, config, event_publisher, session_repository, settings_repository
@@ -432,7 +485,13 @@ async def test_bootstrap_publishes_owner_bootstrapped_event(
 ) -> None:
     await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
 
     row = await _newest_outbox_row(session, OwnerBootstrappedEvent.__name__)
     assert row.payload["user"]["login"] == "admin"
@@ -944,7 +1003,11 @@ async def test_bootstrap_claims_the_migrated_owner(
     )
 
     owner, issued = await use_case.execute(
-        login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
     )
 
     assert owner.id == migrated.id
@@ -960,7 +1023,11 @@ async def test_bootstrap_claims_the_migrated_owner(
     assert status.owner_exists
     with pytest.raises(ConflictError) as exc_info:
         await use_case.execute(
-            login="intruder", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT
+            login="intruder",
+            password=PASSWORD,
+            setup_code=_setup_code(config),
+            client_ip=CLIENT_IP,
+            user_agent=USER_AGENT,
         )
     assert exc_info.value.code is ErrorCode.OWNER_ALREADY_EXISTS
 
@@ -983,7 +1050,13 @@ async def test_bootstrap_claim_with_taken_login_keeps_the_claim_pending(
     with pytest.raises(ConflictError) as exc_info:
         await _bootstrap_use_case(
             user_repository, uow, config, event_publisher, session_repository
-        ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+        ).execute(
+            login="admin",
+            password=PASSWORD,
+            setup_code=_setup_code(config),
+            client_ip=CLIENT_IP,
+            user_agent=USER_AGENT,
+        )
 
     assert exc_info.value.code is ErrorCode.LOGIN_TAKEN
     assert (await settings_repository.get_oauth_settings()).owner_claim_pending
@@ -1008,7 +1081,13 @@ async def test_passwordless_owner_is_not_claimable_without_the_marker(
     with pytest.raises(ConflictError) as exc_info:
         await _bootstrap_use_case(
             user_repository, uow, config, event_publisher, session_repository
-        ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+        ).execute(
+            login="admin",
+            password=PASSWORD,
+            setup_code=_setup_code(config),
+            client_ip=CLIENT_IP,
+            user_agent=USER_AGENT,
+        )
     assert exc_info.value.code is ErrorCode.OWNER_ALREADY_EXISTS
     unchanged = await user_repository.find_by_id(owner.id)
     assert unchanged is not None and unchanged.login is None and unchanged.password_hash is None

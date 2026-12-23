@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import AsyncIterator, Optional
@@ -461,7 +462,19 @@ async def test_docs_trade_a_ticket_for_a_cookie_tied_to_the_session(
         # spent: a second exchange of the same ticket fails
         assert (await client.get(DOCS_PATH, params={"ott": ott})).status_code == 401
 
-        assert (await client.get(DOCS_PATH)).status_code == 200
+        for path in (DOCS_PATH, f"{DOCS_PATH}/redoc"):
+            page = await client.get(path)
+            assert page.status_code == 200
+            assert "script-src 'self'" in page.headers["content-security-policy"]
+            # everything the page loads is our own
+            loaded = re.findall(r"""(?:src|href)=["']([^"']+)""", page.text)
+            assert loaded
+            for url in loaded:
+                assert url.startswith("/")
+                if url.startswith(DOCS_PATH):
+                    assert (await client.get(url)).status_code == 200, url
+        for outside in ("../app.py", "%2e%2e/app.py", "nope.js"):
+            assert (await client.get(f"{DOCS_PATH}/assets/{outside}")).status_code == 404
         schema = await client.get(f"{DOCS_PATH}/openapi.json")
         assert schema.status_code == 200
         assert f"{API_V1}/api-tokens" in schema.json()["paths"]

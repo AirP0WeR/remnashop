@@ -8,9 +8,14 @@ from fastapi import FastAPI
 from app.core.config import AppConfig
 from app.core.constants import API_V1, CSRF_COOKIE_NAME, REFRESH_COOKIE_NAME
 from app.core.security.session_token import derive_csrf_token
+from app.modules.auth import owner_setup_code
 from app.modules.auth.usecases import LogoutUseCase
 
 _BOOTSTRAP_PASSWORD = "Sup3rSecurePassword12345"
+
+
+def _setup_code(config: AppConfig) -> str:
+    return owner_setup_code(config.jwt_secret.get_secret_value())
 
 
 @pytest.fixture
@@ -24,15 +29,21 @@ async def auth_client(
         yield async_client
 
 
-async def _bootstrap(client: httpx.AsyncClient) -> httpx.Response:
+async def _bootstrap(client: httpx.AsyncClient, config: AppConfig) -> httpx.Response:
     return await client.post(
         f"{API_V1}/auth/bootstrap",
-        json={"login": "csrf-owner", "password": _BOOTSTRAP_PASSWORD},
+        json={
+            "login": "csrf-owner",
+            "password": _BOOTSTRAP_PASSWORD,
+            "setup_code": _setup_code(config),
+        },
     )
 
 
-async def test_refresh_succeeds_with_the_issued_csrf_token(auth_client: httpx.AsyncClient) -> None:
-    bootstrap_response = await _bootstrap(auth_client)
+async def test_refresh_succeeds_with_the_issued_csrf_token(
+    auth_client: httpx.AsyncClient, config: AppConfig
+) -> None:
+    bootstrap_response = await _bootstrap(auth_client, config)
     assert bootstrap_response.status_code == 201
     csrf_token = auth_client.cookies.get("csrf_token")
     assert csrf_token
@@ -45,8 +56,10 @@ async def test_refresh_succeeds_with_the_issued_csrf_token(auth_client: httpx.As
     assert response.json()["access_token"]
 
 
-async def test_refresh_rejects_a_missing_csrf_header(auth_client: httpx.AsyncClient) -> None:
-    assert (await _bootstrap(auth_client)).status_code == 201
+async def test_refresh_rejects_a_missing_csrf_header(
+    auth_client: httpx.AsyncClient, config: AppConfig
+) -> None:
+    assert (await _bootstrap(auth_client, config)).status_code == 201
 
     response = await auth_client.post(f"{API_V1}/auth/refresh")
 
@@ -55,11 +68,11 @@ async def test_refresh_rejects_a_missing_csrf_header(auth_client: httpx.AsyncCli
 
 
 async def test_refresh_rejects_a_forged_cookie_mirrored_into_the_header(
-    auth_client: httpx.AsyncClient,
+    auth_client: httpx.AsyncClient, config: AppConfig
 ) -> None:
     # a plain double-submit check (cookie == header) would pass this; only an
     # HMAC of the real refresh token is accepted
-    assert (await _bootstrap(auth_client)).status_code == 201
+    assert (await _bootstrap(auth_client, config)).status_code == 201
     auth_client.cookies.set("csrf_token", "attacker-controlled-value")
 
     response = await auth_client.post(
@@ -69,8 +82,10 @@ async def test_refresh_rejects_a_forged_cookie_mirrored_into_the_header(
     assert response.status_code == 403
 
 
-async def test_logout_succeeds_with_the_issued_csrf_token(auth_client: httpx.AsyncClient) -> None:
-    assert (await _bootstrap(auth_client)).status_code == 201
+async def test_logout_succeeds_with_the_issued_csrf_token(
+    auth_client: httpx.AsyncClient, config: AppConfig
+) -> None:
+    assert (await _bootstrap(auth_client, config)).status_code == 201
     csrf_token = auth_client.cookies.get("csrf_token")
     assert csrf_token
 
@@ -80,9 +95,9 @@ async def test_logout_succeeds_with_the_issued_csrf_token(auth_client: httpx.Asy
 
 
 async def test_logout_rejects_a_forged_cookie_mirrored_into_the_header(
-    auth_client: httpx.AsyncClient,
+    auth_client: httpx.AsyncClient, config: AppConfig
 ) -> None:
-    assert (await _bootstrap(auth_client)).status_code == 201
+    assert (await _bootstrap(auth_client, config)).status_code == 201
     auth_client.cookies.set("csrf_token", "attacker-controlled-value")
 
     response = await auth_client.post(
@@ -109,9 +124,9 @@ async def test_refresh_rejection_carries_an_error_code(
 
 
 async def test_logout_clears_cookies_when_the_revoke_fails(
-    auth_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+    auth_client: httpx.AsyncClient, config: AppConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert (await _bootstrap(auth_client)).status_code == 201
+    assert (await _bootstrap(auth_client, config)).status_code == 201
     csrf_token = auth_client.cookies.get("csrf_token")
     assert csrf_token
 

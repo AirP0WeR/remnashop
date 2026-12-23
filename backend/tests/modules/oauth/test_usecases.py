@@ -9,7 +9,7 @@ from app.core.enums import Locale, OAuthProvider, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AuthenticationError, ConflictError, PermissionDeniedError
 from app.core.ports import EventPublisher
-from app.modules.auth import SessionIssuer, SessionRepository
+from app.modules.auth import SessionIssuer, SessionRepository, owner_setup_code
 from app.modules.auth.sign_in_methods import SignInMethodGuard
 from app.modules.auth.usecases import BootstrapOwnerUseCase
 from app.modules.blacklist import BlacklistRepository
@@ -43,6 +43,10 @@ PASSWORD = "Sup3rSecretPassw0rd1234567890"
 CLIENT_IP = "203.0.113.1"
 REGULAR_USER = UserDto(id=999, name="Bob", role=Role.USER, language=Locale.EN)
 USER_AGENT = "pytest"
+
+
+def _setup_code(config: AppConfig) -> str:
+    return owner_setup_code(config.jwt_secret.get_secret_value())
 
 
 async def _newest_outbox_row(session: AsyncSession, event_type: str) -> EventOutboxEntry:
@@ -105,7 +109,13 @@ async def _bootstrap_owner(
 ) -> UserDto:
     owner, _ = await _bootstrap_use_case(
         user_repository, uow, config, event_publisher, session_repository
-    ).execute(login="admin", password=PASSWORD, client_ip=CLIENT_IP, user_agent=USER_AGENT)
+    ).execute(
+        login="admin",
+        password=PASSWORD,
+        setup_code=_setup_code(config),
+        client_ip=CLIENT_IP,
+        user_agent=USER_AGENT,
+    )
     return owner
 
 
@@ -346,6 +356,7 @@ async def test_oauth_login_callback_succeeds_for_linked_identity(
     ).execute(
         login="admin",
         password=PASSWORD,
+        setup_code=_setup_code(config),
         client_ip=CLIENT_IP,
         user_agent=USER_AGENT,
     )

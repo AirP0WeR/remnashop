@@ -13,6 +13,7 @@ from app.modules.auth.session_cookies import (
 )
 from app.modules.auth.session_issuer import IssuedSession, SessionIssuer
 from app.modules.auth.session_response import AuthResponse, set_session_cookies, to_auth_response
+from app.modules.auth.setup_code import owner_setup_code
 from app.modules.auth.sign_in_methods import SignInMethodGuard
 from app.modules.auth.usecases import RevokeOtherCabinetSessionsUseCase, RevokeOtherSessionsUseCase
 
@@ -32,6 +33,7 @@ __all__ = [
     "SignInMethodGuard",
     "clear_oauth_binding_cookie",
     "get_auth_providers",
+    "owner_setup_code",
     "revoke_restored_sessions",
     "set_audience_cookies",
     "set_oauth_binding_cookie",

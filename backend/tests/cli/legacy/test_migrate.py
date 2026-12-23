@@ -26,6 +26,7 @@ from app.core.exceptions import ConflictError
 from app.core.outbox_event_publisher import OutboxEventPublisher
 from app.core.security import verify_password
 from app.core.utils.time import datetime_now
+from app.modules.auth import owner_setup_code
 from app.modules.auth.repository import SessionRepository
 from app.modules.auth.session_issuer import SessionIssuer
 from app.modules.auth.usecases import BootstrapOwnerUseCase
@@ -58,6 +59,10 @@ _OWNER_PASSWORD: str = "Sup3rSecretPassw0rd1234567890"
 _INDEX = PanelIndex(
     by_short_uuid={"short1": 501, "short2": 502, "short3": 502, "short4": 503},
 )
+
+
+def _setup_code(config: AppConfig) -> str:
+    return owner_setup_code(config.jwt_secret.get_secret_value())
 
 
 def _crypt_key(config: AppConfig) -> str:
@@ -331,7 +336,11 @@ def _bootstrap(session: AsyncSession, config: AppConfig) -> BootstrapOwnerUseCas
 async def _claim(engine: AsyncEngine, config: AppConfig, login: str) -> UserDto:
     async with AsyncSession(engine, expire_on_commit=False) as session:
         owner, _ = await _bootstrap(session, config).execute(
-            login=login, password=_OWNER_PASSWORD, client_ip="203.0.113.1", user_agent=None
+            login=login,
+            password=_OWNER_PASSWORD,
+            setup_code=_setup_code(config),
+            client_ip="203.0.113.1",
+            user_agent=None,
         )
     return owner
 

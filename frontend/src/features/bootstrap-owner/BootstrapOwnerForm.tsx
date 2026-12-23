@@ -32,6 +32,7 @@ export function BootstrapOwnerForm({ onSuccess }: BootstrapOwnerFormProps) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [setupCode, setSetupCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -72,7 +73,7 @@ export function BootstrapOwnerForm({ onSuccess }: BootstrapOwnerFormProps) {
     setIsSubmitting(true);
 
     try {
-      const result = await bootstrapOwner({ login, password });
+      const result = await bootstrapOwner({ login, password, setup_code: setupCode });
       saveAccessToken(result.access_token);
       setIsLeaving(true);
     } catch (err) {
@@ -90,6 +91,19 @@ export function BootstrapOwnerForm({ onSuccess }: BootstrapOwnerFormProps) {
       animate={isLeaving ? "leave" : "rest"}
       onAnimationComplete={(definition) => definition === "leave" && onSuccess()}
     >
+      <motion.div variants={FORM_ITEM_VARIANTS} className="flex flex-col">
+        <Field label={t("auth.setupCode")} htmlFor="setup-code" required>
+          <Input
+            id="setup-code"
+            value={setupCode}
+            onChange={(event) => setSetupCode(event.target.value)}
+            autoComplete="one-time-code"
+            maxLength={64}
+            placeholder={t("auth.setupCodePlaceholder")}
+          />
+        </Field>
+      </motion.div>
+
       <motion.div variants={FORM_ITEM_VARIANTS} className="flex flex-col">
         <Field
           label={t("auth.login")}
@@ -151,7 +165,7 @@ export function BootstrapOwnerForm({ onSuccess }: BootstrapOwnerFormProps) {
           variant="glassSolid"
           type="submit"
           isLoading={isSubmitting}
-          disabled={isLoginInvalid}
+          disabled={isLoginInvalid || setupCode.trim() === ""}
         >
           {t("auth.createOwnerAccount")}
         </Button>

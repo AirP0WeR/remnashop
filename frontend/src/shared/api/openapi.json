@@ -2980,11 +2980,17 @@
           "password": {
             "title": "Password",
             "type": "string"
+          },
+          "setup_code": {
+            "maxLength": 64,
+            "title": "Setup Code",
+            "type": "string"
           }
         },
         "required": [
           "login",
-          "password"
+          "password",
+          "setup_code"
         ],
         "title": "BootstrapRequest",
         "type": "object"
@@ -8386,6 +8392,7 @@
           "SAVED_METHOD_PRICE_REQUIRED",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",
+          "SETUP_CODE_INVALID",
           "SHOP_SUBSCRIPTION_LIMIT_INVALID",
           "STAFF_TELEGRAM_BIND_REFUSED",
           "SUBSCRIPTION_DELETED",

@@ -11,6 +11,8 @@ from app.core.security import PASSWORD_MIN_LENGTH, PASSWORD_PATTERN
 class BootstrapRequest(BaseModel):
     login: str = Field(min_length=3, max_length=64)
     password: str
+    # printed to the api's log while there is no owner
+    setup_code: str = Field(max_length=64)
 
     @field_validator("login")
     @classmethod
