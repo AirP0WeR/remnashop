@@ -24,7 +24,8 @@ FTL = (
     "ntf-suppressed = { $count } more not sent.\n"
     "ntf-sources-merged = Sources merged.\n"
     "ntf-transaction-refunded = Refunded via { $gateway_type }\n    .title = Refund\n"
-    "ntf-torrent-blocker-report = { $user } went to { $destination }\n    .title = Torrent\n"
+    "ntf-torrent-blocker-report = { $user } went to { $destination } from { $ip }\n"
+    "    .title = Torrent\n"
     "gateway-name =\n    .YOOKASSA = YooKassa\n"
 )
 BLOCKED_CHAT: int = 403
@@ -448,7 +449,7 @@ async def test_push_hides_where_a_colleagues_torrent_went(
     admin = await _user(user_repository, uow, "admin", Role.ADMIN)
     subject = await _user(user_repository, uow, "boss", Role.ADMIN)
     async with uow:
-        for reader in (owner, admin, subject):
+        for reader in (owner, admin):
             await user_repository.set_notification_channels(reader.id, customers)
     push = FakePush()
 
@@ -461,14 +462,16 @@ async def test_push_hides_where_a_colleagues_torrent_went(
                 "node_name": "node",
                 "destination": "1.2.3.4:6881",
             },
-            actor_id=None,
-            ip_address=None,
+            actor_id=subject.id,
+            ip_address="203.0.113.7",
         )
     )
 
     bodies = {user_id: message.body for user_id, message in push.sent}
-    assert bodies[owner.id] == bodies[subject.id] == "@boss_tg went to 1.2.3.4:6881"
-    assert bodies[admin.id] == "Boss went to ***"
+    assert bodies == {
+        owner.id: "@boss_tg went to 1.2.3.4:6881 from 203.0.113.7",
+        admin.id: "Boss went to *** from ***",
+    }
 
 
 _MONEY_PUSH = {NotificationGroup.MONEY.value: [NotificationChannel.PUSH.value]}

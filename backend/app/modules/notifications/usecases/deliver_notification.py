@@ -153,7 +153,13 @@ class DeliverNotificationUseCase(UseCase[DeliverNotificationDto, None]):
         staff_roles = {user.id: user.role for user in users}
         for user, channels in targets:
             payload = visible_payload(user, data.payload, staff_roles)
-            ip = visible_event_ip(user, data.event_type, data.payload, data.ip_address)
+            ip = visible_event_ip(
+                user,
+                data.event_type,
+                data.payload,
+                data.ip_address,
+                staff_roles.get(data.actor_id) if data.actor_id is not None else None,
+            )
             args = _with_gateway_name(
                 renderer, user.language, notification_args(payload, ip, user.language)
             )

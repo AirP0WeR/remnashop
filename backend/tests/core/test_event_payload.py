@@ -103,6 +103,23 @@ def test_a_colleague_acting_on_a_customer_hides_only_their_own_contacts() -> Non
     assert shown["previous_telegram_id"] == 5
 
 
+@pytest.mark.parametrize(
+    ("source_role", "target_role"), [(Role.USER, Role.ADMIN), (Role.ADMIN, Role.USER)]
+)
+def test_a_merge_with_a_colleague_hides_both_accounts(source_role: Role, target_role: Role) -> None:
+    payload = {"source": _person(source_role, 1), "target": _person(target_role, 2)}
+
+    shown = visible_payload(_reader(), payload, {})
+
+    assert "email" not in shown["source"]
+    assert "email" not in shown["target"]
+
+
+def test_a_source_that_is_not_a_person_stays() -> None:
+    payload = {"target": _person(Role.ADMIN), "source": "BLACKLIST"}
+    assert visible_payload(_reader(), payload, {})["source"] == "BLACKLIST"
+
+
 def test_the_stored_payload_is_not_changed() -> None:
     payload = _device(Role.ADMIN)
     visible_payload(_reader(), payload, {})

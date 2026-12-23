@@ -271,6 +271,9 @@ def visible_payload(
     }
     if not colleagues:
         return payload
+    # a merge: both accounts are one person's
+    if colleagues & {"target", "source"} and isinstance(payload.get("source"), dict):
+        colleagues |= {"target", "source"}
     shown = {
         key: without_contacts(value) if key in colleagues else value
         for key, value in payload.items()
