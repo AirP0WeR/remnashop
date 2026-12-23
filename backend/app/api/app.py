@@ -63,6 +63,18 @@ _SPA_CONTENT_SECURITY_POLICY: Final[str] = (
     "font-src 'self' data:; connect-src 'self' https://api.github.com; "
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
+# vendored, never a CDN: these pages run on the dashboard's origin
+_DOCS_STATIC: Final[Path] = Path(__file__).parent / "docs_static"
+_DOCS_ASSETS_PATH: Final[str] = f"{DOCS_PATH}/assets"
+_SWAGGER_ASSETS: Final[str] = f"{_DOCS_ASSETS_PATH}/swagger-ui-5.36.0"
+_REDOC_ASSETS: Final[str] = f"{_DOCS_ASSETS_PATH}/redoc-2.5.4"
+_DOCS_FAVICON: Final[str] = "/favicon.svg"
+# the pages start from an inline script; ReDoc searches in a blob worker
+_DOCS_CONTENT_SECURITY_POLICY: Final[str] = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
 _MIN_PROXY_SECRET_LENGTH: Final[int] = 32
 _RESTORE_STATUS_PATH: Final[re.Pattern[str]] = re.compile(
     rf"{API_V1}/backups/restores/[0-9a-f-]{{36}}"
@@ -149,6 +161,7 @@ def _setup_docs(app: FastAPI, config: AppConfig) -> None:
             )
             return response
         await _require_docs_cookie(request, sessions)
+        page.headers["Content-Security-Policy"] = _DOCS_CONTENT_SECURITY_POLICY
         return page
 
     async def _require_docs_cookie(request: Request, sessions: SessionRepository) -> None:
@@ -163,6 +176,17 @@ def _setup_docs(app: FastAPI, config: AppConfig) -> None:
                 code=ErrorCode.NOT_AUTHENTICATED,
             )
 
+    docs_static = _ImmutableStaticFiles(directory=_DOCS_STATIC)
+
+    # a route, not a mount: a mount skips the app's dependencies
+    @app.get(
+        f"{_DOCS_ASSETS_PATH}/{{file:path}}",
+        include_in_schema=False,
+        dependencies=[Depends(refuse_outside_cabinet)],
+    )
+    async def docs_asset(file: str, request: Request) -> Response:
+        return await docs_static.get_response(file, request.scope)
+
     @app.get(DOCS_PATH, include_in_schema=False, dependencies=[Depends(refuse_outside_cabinet)])
     @inject
     async def swagger_ui(
@@ -171,7 +195,15 @@ def _setup_docs(app: FastAPI, config: AppConfig) -> None:
         sessions: FromDishka[SessionRepository],
         ott: Optional[str] = None,
     ) -> Response:
-        page = get_swagger_ui_html(openapi_url=openapi_url, title=f"{app.title} - Swagger UI")
+        page = get_swagger_ui_html(
+            openapi_url=openapi_url,
+            title=f"{app.title} - Swagger UI",
+            swagger_js_url=f"{_SWAGGER_ASSETS}/swagger-ui-bundle.js",
+            swagger_css_url=f"{_SWAGGER_ASSETS}/swagger-ui.css",
+            swagger_favicon_url=_DOCS_FAVICON,
+            # by default the schema's address goes to validator.swagger.io
+            swagger_ui_parameters={"validatorUrl": None},
+        )
         return await _enter(request, redis, sessions, ott, page)
 
     @app.get(
@@ -186,7 +218,13 @@ def _setup_docs(app: FastAPI, config: AppConfig) -> None:
         sessions: FromDishka[SessionRepository],
         ott: Optional[str] = None,
     ) -> Response:
-        page = get_redoc_html(openapi_url=openapi_url, title=f"{app.title} - ReDoc")
+        page = get_redoc_html(
+            openapi_url=openapi_url,
+            title=f"{app.title} - ReDoc",
+            redoc_js_url=f"{_REDOC_ASSETS}/redoc.standalone.js",
+            redoc_favicon_url=_DOCS_FAVICON,
+            with_google_fonts=False,
+        )
         return await _enter(request, redis, sessions, ott, page)
 
     @app.get(openapi_url, include_in_schema=False, dependencies=[Depends(refuse_outside_cabinet)])

@@ -189,6 +189,7 @@ async def test_customer_and_staff_routes_through_the_proxy_need_a_cabinet_sessio
         "/admins",
         "/system/metadata",
         "/docs",
+        "/docs/assets/swagger-ui-5.36.0/swagger-ui.css",
         "/auth/passkeys/authenticate/options",
     ],
 )
