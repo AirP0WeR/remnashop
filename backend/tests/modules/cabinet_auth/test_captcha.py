@@ -1,7 +1,11 @@
+from typing import Optional
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 from redis.asyncio import Redis
 
+from app.core.config import AppConfig
 from app.core.constants import API_V1
 from app.core.db.uow import UnitOfWork
 from app.core.enums import CaptchaMode, CaptchaProvider
@@ -95,7 +99,7 @@ async def test_methods_hand_the_widget_its_public_key_only(client: httpx.AsyncCl
 def test_a_reply_passes_only_as_a_successful_object_from_the_cabinet(
     reply: object, hostname: str, passed: bool
 ) -> None:
-    assert captcha._passed(reply, hostname) is passed
+    assert captcha._passed(reply, hostname, CaptchaProvider.HCAPTCHA) is passed
 
 
 async def test_surge_mode_asks_for_the_captcha_only_during_a_surge(
@@ -117,3 +121,80 @@ async def test_surge_mode_asks_for_the_captcha_only_during_a_surge(
     surge = await client.post(_CODE_URL, json={"email": "surge@mail.ru"})
     assert surge.status_code == 403
     assert surge.json()["code"] == ErrorCode.CAPTCHA_FAILED
+
+
+@pytest.fixture
+async def turnstile(
+    settings_repository: SettingsRepository,
+    uow: UnitOfWork,
+    config: AppConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncMock:
+    async with uow:
+        await settings_repository.update_cabinet_auth_settings(
+            UpdateCabinetAuthSettingsDto(captcha_provider=CaptchaProvider.TURNSTILE)
+        )
+    monkeypatch.setattr(config.cabinet, "domain", "cab.example.com")
+    verify = AsyncMock()
+    monkeypatch.setattr(captcha, "_siteverify", verify)
+    return verify
+
+
+@pytest.mark.parametrize(
+    ("hostname", "action", "success", "accepted"),
+    [
+        ("cab.example.com", "login_email", True, True),
+        ("other.example.com", "login_email", True, False),
+        (None, "login_email", True, False),
+        ("cab.example.com", "signup", True, False),
+        ("cab.example.com", None, True, False),
+        ("cab.example.com", "login_email", False, False),
+    ],
+)
+async def test_turnstile_checks_the_email_action_and_cabinet_before_sending(
+    client: httpx.AsyncClient,
+    email_dispatch: RecordingDispatch,
+    turnstile: AsyncMock,
+    hostname: Optional[str],
+    action: Optional[str],
+    success: bool,
+    accepted: bool,
+) -> None:
+    reply: dict[str, object] = {"success": success}
+    if hostname is not None:
+        reply["hostname"] = hostname
+    if action is not None:
+        reply["action"] = action
+    turnstile.return_value = reply
+    response = await client.post(_CODE_URL, json={"email": "a@mail.ru", "captcha_token": "token"})
+
+    turnstile.assert_awaited_once()
+    url, form = turnstile.await_args.args
+    assert url == "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+    assert form["response"] == "token"
+    assert response.status_code == (204 if accepted else 403)
+    assert bool(email_dispatch.messages) is accepted
+    if not accepted:
+        assert response.json()["code"] == ErrorCode.CAPTCHA_FAILED
+
+
+@pytest.mark.parametrize(
+    ("hostname", "token"),
+    [(None, "token"), ("cab.example.com", "x" * 2049), ("cab.example.com", " ")],
+)
+async def test_turnstile_skips_siteverify_for_invalid_input(
+    client: httpx.AsyncClient,
+    config: AppConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    email_dispatch: RecordingDispatch,
+    turnstile: AsyncMock,
+    hostname: Optional[str],
+    token: str,
+) -> None:
+    monkeypatch.setattr(config.cabinet, "domain", hostname)
+    response = await client.post(_CODE_URL, json={"email": "a@mail.ru", "captcha_token": token})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == ErrorCode.CAPTCHA_FAILED
+    assert email_dispatch.messages == []
+    turnstile.assert_not_awaited()

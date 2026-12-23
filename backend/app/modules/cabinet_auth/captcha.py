@@ -15,6 +15,8 @@ _VERIFY_URLS: Final[dict[CaptchaProvider, str]] = {
     CaptchaProvider.HCAPTCHA: "https://api.hcaptcha.com/siteverify",
 }
 _TIMEOUT_S: Final[float] = 5.0
+_TURNSTILE_ACTION: Final[str] = "login_email"
+_TURNSTILE_MAX_LENGTH: Final[int] = 2048
 
 
 async def captcha_required(cabinet: CabinetAuthSettingsDto, redis: Redis) -> bool:
@@ -30,11 +32,13 @@ async def _siteverify(url: str, form: dict[str, str]) -> Any:
     return response.json()
 
 
-def _passed(reply: Any, hostname: Optional[str]) -> bool:
+def _passed(reply: Any, hostname: Optional[str], provider: CaptchaProvider) -> bool:
     if not isinstance(reply, dict) or reply.get("success") is not True:
         return False
     # solved on another site under the same keys doesn't count
     solved_on = reply.get("hostname")
+    if provider == CaptchaProvider.TURNSTILE:
+        return bool(hostname) and solved_on == hostname and reply.get("action") == _TURNSTILE_ACTION
     return hostname is None or solved_on is None or solved_on == hostname
 
 
@@ -47,13 +51,17 @@ async def verify_captcha(
 ) -> None:
     if not await captcha_required(cabinet, redis) or cabinet.captcha_secret_key is None:
         return
+    if cabinet.captcha_provider == CaptchaProvider.TURNSTILE and (
+        not hostname or not token or len(token) > _TURNSTILE_MAX_LENGTH or not token.strip()
+    ):
+        raise PermissionDeniedError("Captcha check failed", code=ErrorCode.CAPTCHA_FAILED)
     if token:
         form = {"secret": cabinet.captcha_secret_key.get_secret_value(), "response": token}
         if client_ip:
             form["remoteip"] = client_ip
         try:
             reply = await _siteverify(_VERIFY_URLS[cabinet.captcha_provider], form)
-            if _passed(reply, hostname):
+            if _passed(reply, hostname, cabinet.captcha_provider):
                 return
             details = reply if isinstance(reply, dict) else {}
             logger.warning(
