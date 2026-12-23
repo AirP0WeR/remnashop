@@ -24,7 +24,6 @@ import { isNavItemVisible, NAV_ITEMS } from "@widgets/sidebar/nav-items";
 import { Sidebar } from "@widgets/sidebar/Sidebar";
 import { SnowDriftLayer } from "@widgets/snowfall/Snowfall";
 import { Spinner } from "@shared/ui/Spinner";
-import { MobileNotice } from "./MobileNotice";
 
 // Keyed by the first segment under /dashboard, so switching tabs inside
 // settings doesn't fade the whole page. useOutlet() instead of <Outlet /> keeps
@@ -168,7 +167,6 @@ function DashboardShell({ onLogout, isLeaving, onLeft }: DashboardShellProps) {
           {/* dialogs portal here, not into `main` (see DialogPortal) */}
           <div id="dialog-root" />
         </motion.div>
-        <MobileNotice />
       </motion.div>
       </EntityDialogHost>
     </RefreshSignalContext.Provider>
