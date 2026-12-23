@@ -74,6 +74,7 @@ class ShopSettingsResponse(ResponseModel):
     referral_reset_enabled: bool
     referral_reset_cooldown_hours: int
     support_telegram: Optional[str]
+    support_tickets_enabled: bool
     support_url: Optional[str]
     payment_email: Optional[str]
     plan_change_credit_enabled: bool
@@ -106,6 +107,7 @@ class UpdateShopSettingsRequest(BaseModel):
     referral_reset_cooldown_hours: Optional[int] = Field(
         default=None, ge=0, le=MAX_RESET_COOLDOWN_HOURS
     )
+    support_tickets_enabled: Optional[bool] = None
     # null or "" clears either
     support_telegram: Optional[str] = None
     support_url: Optional[str] = Field(default=None, pattern=r"^https://.+", max_length=512)
@@ -497,6 +499,7 @@ class CabinetSettingsResponse(ResponseModel):
     bot_username: Optional[str]
     channel_url: Optional[str]
     support_telegram: Optional[str]
+    support_tickets_enabled: bool
     support_url: Optional[str]
     payments_enabled: bool
     plan_change_credit_enabled: bool

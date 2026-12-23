@@ -39,6 +39,10 @@ class Permission(UpperStrEnum):
     BOT_RESTART = auto()
     BOT_PROXY_SET = auto()
     BOT_PROXY_REMOVE = auto()
+    SUPPORT_TICKETS_VIEW = auto()
+    SUPPORT_TICKETS_DETAIL_VIEW = auto()
+    SUPPORT_TICKETS_REPLY = auto()
+    SUPPORT_TICKETS_CLOSE = auto()
     SHOP_SETTINGS_VIEW = auto()
     SHOP_SETTINGS_MANAGE = auto()
     GRACE_SETTINGS_VIEW = auto()
@@ -309,6 +313,10 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.BOT_RESTART: PermissionMeta(resource="bot_settings", kind="write"),
     Permission.BOT_PROXY_SET: PermissionMeta(resource="bot_settings", kind="write"),
     Permission.BOT_PROXY_REMOVE: PermissionMeta(resource="bot_settings", kind="write"),
+    Permission.SUPPORT_TICKETS_VIEW: PermissionMeta(resource="support_tickets", kind="read"),
+    Permission.SUPPORT_TICKETS_DETAIL_VIEW: PermissionMeta(resource="support_tickets", kind="read"),
+    Permission.SUPPORT_TICKETS_REPLY: PermissionMeta(resource="support_tickets", kind="write"),
+    Permission.SUPPORT_TICKETS_CLOSE: PermissionMeta(resource="support_tickets", kind="write"),
     Permission.SHOP_SETTINGS_VIEW: PermissionMeta(resource="shop_settings", kind="read"),
     Permission.SHOP_SETTINGS_MANAGE: PermissionMeta(resource="shop_settings", kind="write"),
     Permission.GRACE_SETTINGS_VIEW: PermissionMeta(resource="grace", kind="read"),
@@ -612,6 +620,11 @@ GRANTABLE_PERMISSIONS: Final[frozenset[Permission]] = frozenset(PERMISSION_METAD
 # bulk actions on users and subscriptions, which scripts are given on purpose.
 _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
     {
+        # Private correspondence is available to staff sessions only.
+        Permission.SUPPORT_TICKETS_VIEW,
+        Permission.SUPPORT_TICKETS_DETAIL_VIEW,
+        Permission.SUPPORT_TICKETS_REPLY,
+        Permission.SUPPORT_TICKETS_CLOSE,
         # login methods: an issuer of one's own logs in as any linked identity
         Permission.OAUTH_SETTINGS_MANAGE,
         # SMTP credentials and the server sign-in codes are mailed through
@@ -746,7 +759,15 @@ def assert_token_scopes(scopes: list[str]) -> None:
 
 # OWNER's by default; an OWNER grants them to an admin one by one
 _OWNER_DEFAULT_RESOURCES: Final[frozenset[str]] = frozenset(
-    {"appearance", "backups", "blacklist", "gateways", "notification_settings", "user_sessions"}
+    {
+        "appearance",
+        "backups",
+        "blacklist",
+        "gateways",
+        "notification_settings",
+        "support_tickets",
+        "user_sessions",
+    }
 )
 _OWNER_DEFAULT_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
     {

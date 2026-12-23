@@ -65,6 +65,7 @@ from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_device_name import SubscriptionDeviceName
 from app.core.db.models.subscription_purchase_idempotency import SubscriptionPurchaseIdempotency
 from app.core.db.models.subscription_switch_off import SubscriptionSwitchOff
+from app.core.db.models.support_ticket import SupportMessage, SupportTicket
 from app.core.db.models.transaction import Transaction
 from app.core.db.models.user import User
 from app.core.db.models.user_registration import UserRegistration
@@ -141,6 +142,8 @@ __all__ = [
     "SubscriptionDeviceName",
     "SubscriptionPurchaseIdempotency",
     "SubscriptionSwitchOff",
+    "SupportMessage",
+    "SupportTicket",
     "Transaction",
     "User",
     "UserRegistration",

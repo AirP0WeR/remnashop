@@ -115,6 +115,7 @@ class ShopSettingsDto(BaseDto, TimestampMixin):
     referral_reset_enabled: bool = True
     referral_reset_cooldown_hours: int = 0
     support_telegram: Optional[str] = None
+    support_tickets_enabled: bool = False
     support_url: Optional[str] = None
     payment_email: Optional[str] = None
     plan_change_credit_enabled: bool = True
@@ -165,6 +166,7 @@ class CabinetSettingsDto:
     # the required channel, for the paused-trial hint; None without a bot
     channel_url: Optional[str]
     support_telegram: Optional[str]
+    support_tickets_enabled: bool
     support_url: Optional[str]
     payments_enabled: bool
     plan_change_credit_enabled: bool
@@ -185,6 +187,7 @@ class UpdateShopSettingsDto:
     referral_reset_enabled: Optional[bool] = None
     referral_reset_cooldown_hours: Optional[int] = None
     support_telegram: Optional[str] = None
+    support_tickets_enabled: Optional[bool] = None
     support_url: Optional[str] = None
     payment_email: Optional[str] = None
     plan_change_credit_enabled: Optional[bool] = None

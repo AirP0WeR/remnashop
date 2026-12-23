@@ -28,6 +28,7 @@ from app.core.db.filters import in_ids
 from app.core.db.models.oauth_identity import OAuthIdentity
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.subscription_device_name import SubscriptionDeviceName
+from app.core.db.models.support_ticket import SupportTicket
 from app.core.db.models.user import User
 from app.core.db.models.user_registration import UserRegistration
 from app.core.db.partial_update import apply_partial_update
@@ -870,7 +871,8 @@ class UserRepository:
         db_user.last_seen_at = None
         db_user.last_seen_channel = None
         db_user.deleted_at = datetime_now()
-        # provider subject ids are personal data too; nothing else reads them
+        # Conversations and provider subject ids can contain personal data.
+        await self.session.execute(sa_delete(SupportTicket).where(SupportTicket.user_id == user_id))
         await self.session.execute(sa_delete(OAuthIdentity).where(OAuthIdentity.user_id == user_id))
         await self.session.execute(
             sa_delete(UserRegistration).where(UserRegistration.user_id == user_id)

@@ -34,6 +34,7 @@ class ShopSettings(BaseSql, TimestampMixin):
     # "@", maybe with "?direct") and a page opened in the browser. The cabinet offers
     # whichever is set.
     support_telegram: Mapped[Optional[str]] = mapped_column(String(40))
+    support_tickets_enabled: Mapped[bool] = mapped_column(default=False, server_default="false")
     support_url: Mapped[Optional[str]] = mapped_column(String(512))
 
     # off: a plan change is always paid in full, the old term's unused part is dropped

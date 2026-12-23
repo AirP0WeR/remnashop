@@ -34,6 +34,7 @@ from app.modules.referrals import get_referrals_providers
 from app.modules.saved_methods import get_saved_methods_providers
 from app.modules.settings import get_settings_providers
 from app.modules.subscriptions import get_subscriptions_providers
+from app.modules.support import get_support_providers
 from app.modules.transactions import get_transactions_providers
 from app.modules.translations import get_translations_providers
 from app.modules.users import get_users_providers
@@ -67,6 +68,7 @@ def get_module_providers() -> list[Provider]:
         *get_emoji_packs_providers(),
         *get_event_log_providers(),
         *get_gateways_providers(),
+        *get_support_providers(),
         *get_transactions_providers(),
         *get_saved_methods_providers(),
         *get_recurring_payments_providers(),

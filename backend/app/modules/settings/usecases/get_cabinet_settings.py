@@ -42,6 +42,8 @@ class GetCabinetSettingsUseCase(UseCase[None, CabinetSettingsDto, UserDto]):
                 else None
             ),
             support_telegram=shop.support_telegram,
+            support_tickets_enabled=shop.support_tickets_enabled
+            and not (actor.is_privileged or actor.is_review_account),
             support_url=shop.support_url,
             payments_enabled=access.payments_enabled,
             plan_change_credit_enabled=shop.plan_change_credit_enabled,
