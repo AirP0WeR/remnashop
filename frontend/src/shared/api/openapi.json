@@ -5463,7 +5463,7 @@
                 }
               ]
             },
-            "maxItems": 4,
+            "maxItems": 8,
             "title": "Buttons",
             "type": "array"
           },
@@ -5547,7 +5547,7 @@
                 }
               ]
             },
-            "maxItems": 4,
+            "maxItems": 8,
             "title": "Buttons",
             "type": "array"
           },

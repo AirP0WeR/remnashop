@@ -161,13 +161,13 @@ def test_import_skips_buttons(button: dict[str, Any], reason: ImportSkipReason) 
 def test_import_over_limit_buttons() -> None:
     config = to_panel_config(_panel_config(), _catalog())
     config["platforms"]["ios"]["apps"][0]["blocks"][0]["buttons"] = [
-        _btn("external", f"https://e.com/{i}") for i in range(5)
+        _btn("external", f"https://e.com/{i}") for i in range(9)
     ]
     result = from_panel_config(config)
-    assert len(result.catalog.platforms[0].apps[0].steps[0].buttons) == 4
+    assert len(result.catalog.platforms[0].apps[0].steps[0].buttons) == 8
     assert result.skipped == [
         SkippedItemDto(
-            platform="ios", app="Happ", step=1, button=5, reason=ImportSkipReason.OVER_LIMIT
+            platform="ios", app="Happ", step=1, button=9, reason=ImportSkipReason.OVER_LIMIT
         )
     ]
 

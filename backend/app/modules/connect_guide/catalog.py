@@ -35,7 +35,7 @@ LINE_MAX_LENGTH: Final[int] = 120
 PARAGRAPH_MAX_LENGTH: Final[int] = 1000
 ADDRESS_MAX_LENGTH: Final[int] = 2000
 APP_NAME_MAX_LENGTH: Final[int] = 40
-MAX_BUTTONS: Final[int] = 4
+MAX_BUTTONS: Final[int] = 8
 MAX_STEPS: Final[int] = 10
 MAX_APPS: Final[int] = 12
 
