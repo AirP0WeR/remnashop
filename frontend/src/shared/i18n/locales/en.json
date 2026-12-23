@@ -5,11 +5,6 @@
     "done": "Done",
     "copyFailed": "Failed to copy — the browser blocked clipboard access."
   },
-  "mobileNotice": {
-    "title": "Better on a computer",
-    "description": "The control panel is not yet adapted for small screens.",
-    "continueButton": "Continue"
-  },
   "common": {
     "daysSuffix": "days",
     "today": "Today",
