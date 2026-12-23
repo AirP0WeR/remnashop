@@ -5,6 +5,7 @@ from typing import AsyncGenerator
 
 from dishka import AsyncContainer, Scope
 from fastapi import FastAPI
+from loguru import logger
 from prometheus_client import REGISTRY
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -18,6 +19,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
 from app.core.metrics import register_db_pool_metrics
 from app.core.runtime_heartbeat import poll_runtime_heartbeat
+from app.modules.auth import owner_setup_code
 from app.modules.banners import BannerRepository, ensure_default_banner_seeded
 from app.modules.blacklist import BlacklistRepository, ensure_blacklist_sources_seeded
 from app.modules.dialogs import DialogRepository, ensure_dialogs_seeded, register_all_flow_metadata
@@ -66,7 +68,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 # a source they removed must stay removed
                 user_repository = await startup_container.get(UserRepository)
                 settings_repository = await startup_container.get(SettingsRepository)
-                if await is_first_run(user_repository, settings_repository):
+                awaits_owner = await is_first_run(user_repository, settings_repository)
+                if awaits_owner:
                     blacklist_repository = await startup_container.get(BlacklistRepository)
                     await ensure_blacklist_sources_seeded(blacklist_repository)
                     emoji_pack_repository = await startup_container.get(EmojiPackRepository)
@@ -81,6 +84,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
                 dialog_repository = await startup_container.get(DialogRepository)
                 await ensure_dialogs_seeded(dialog_repository, translation_repository)
+
+        if awaits_owner:
+            code = owner_setup_code(app_config.jwt_secret.get_secret_value())
+            logger.warning(f"The shop has no owner account yet. Setup code: {code}")
 
         yield
     finally:

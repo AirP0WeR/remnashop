@@ -4,11 +4,12 @@ from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, Role
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ConflictError
+from app.core.exceptions import ConflictError, PermissionDeniedError
 from app.core.ports import EventPublisher
 from app.core.security import hash_password
 from app.modules.auth.events import BootstrapConflictEvent, OwnerBootstrappedEvent
 from app.modules.auth.session_issuer import IssuedSession, SessionIssuer
+from app.modules.auth.setup_code import is_owner_setup_code
 from app.modules.settings import SettingsRepository
 from app.modules.users import CreateUserDto, UserDto, UserRepository
 
@@ -31,7 +32,12 @@ class BootstrapOwnerUseCase:
         self._session_issuer = session_issuer
 
     async def execute(
-        self, login: str, password: str, client_ip: str, user_agent: Optional[str]
+        self,
+        login: str,
+        password: str,
+        setup_code: str,
+        client_ip: str,
+        user_agent: Optional[str],
     ) -> tuple[UserDto, IssuedSession]:
         async with self._uow:
             settings = await self._settings_repository.get_oauth_settings()
@@ -43,6 +49,10 @@ class BootstrapOwnerUseCase:
                     BootstrapConflictEvent(login=login, ip_address=client_ip)
                 )
             raise ConflictError("Owner already exists", code=ErrorCode.OWNER_ALREADY_EXISTS)
+
+        # the page is public until then: whoever opens it first must not get the shop
+        if not is_owner_setup_code(setup_code, self._config.jwt_secret.get_secret_value()):
+            raise PermissionDeniedError("Wrong setup code", code=ErrorCode.SETUP_CODE_INVALID)
 
         password_pepper = self._config.crypt_key.get_secret_value()
         password_hash = await hash_password(password, password_pepper)

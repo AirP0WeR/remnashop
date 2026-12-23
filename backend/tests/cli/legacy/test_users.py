@@ -80,7 +80,7 @@ def test_owner_falls_back_to_first_owner() -> None:
 def test_no_owner_at_all() -> None:
     out, report = _run([_row(1, role="ADMIN")], bot_owner_id=999)
     assert all(item["role"] != Role.OWNER for item in out.values())
-    assert any("bootstrap" in note for note in report.notes)
+    assert any("from the dashboard" in note for note in report.notes)
 
 
 def test_email_lowercased_unverified_kept() -> None:

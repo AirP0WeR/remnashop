@@ -76,7 +76,7 @@ async def get_auth_status(use_case: FromDishka[GetAuthStatusUseCase]) -> StatusR
         Depends(forbid_cabinet_proxy),
         Depends(rate_limit(key="bootstrap", limit=5, window_seconds=TIME_1M)),
     ],
-    responses=error_responses(409),
+    responses=error_responses(403, 409),
 )
 @inject
 async def bootstrap(
@@ -89,6 +89,7 @@ async def bootstrap(
     owner, issued = await use_case.execute(
         login=payload.login,
         password=payload.password,
+        setup_code=payload.setup_code,
         client_ip=resolve_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )

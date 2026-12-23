@@ -108,11 +108,15 @@ def render_report(result: MigrationResult, backup: Path) -> str:
     ]
     if result.owner_migrated:
         lines.append(
-            "Open the dashboard and register the owner account (login + password); "
+            "Open the dashboard and register the owner account (login, password and the "
+            "setup code from the api's log); "
             "the migrated owner's data is kept."
         )
     else:
-        lines.append("No owner was migrated: create one from the dashboard (bootstrap).")
+        lines.append(
+            "No owner was migrated: create one from the dashboard with the setup "
+            "code from the api's log."
+        )
     lines += ["", _CHECKLIST]
     return "\n".join(lines)
 
