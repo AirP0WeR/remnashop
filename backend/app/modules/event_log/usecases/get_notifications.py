@@ -1,6 +1,5 @@
-from typing import Final
-
 from app.core.db.uow import UnitOfWork
+from app.core.events import SNAPSHOT_KEYS, without_contacts
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.modules.event_log.dto import (
@@ -9,22 +8,15 @@ from app.modules.event_log.dto import (
     EventLogEntryDto,
     NotificationsDto,
 )
-from app.modules.event_log.ip_masking import mask_staff_ips
 from app.modules.event_log.repository import EventLogRepository
+from app.modules.event_log.staff_masking import mask_staff_data
 from app.modules.notifications import bell_event_types
 from app.modules.users import UserDto
-
-_KEPT_USER_FIELDS: Final[tuple[str, ...]] = ("id", "login", "name", "role")
-_USER_KEYS: Final[tuple[str, ...]] = ("user", "target", "actor")
 
 
 def _trimmed(entry: EventLogEntryDto) -> EventLogEntryDto:
     payload = {
-        key: (
-            {k: v for k, v in value.items() if k in _KEPT_USER_FIELDS}
-            if key in _USER_KEYS and isinstance(value, dict)
-            else value
-        )
+        key: without_contacts(value) if key in SNAPSHOT_KEYS and isinstance(value, dict) else value
         for key, value in entry.payload.items()
     }
     return entry.model_copy(update={"payload": payload, "actor_email": None})
@@ -52,7 +44,7 @@ class GetNotificationsUseCase(UseCase[None, NotificationsDto, UserDto]):
                 since=actor.notifications_seen_at,
                 limit=UNREAD_COUNT_LIMIT,
             )
-            items = await mask_staff_ips(self._event_log_repository, actor, items)
+            items = await mask_staff_data(self._event_log_repository, actor, items)
         if not PermissionPolicy.has_permission(actor, Permission.EVENT_LOG_VIEW):
             items = [_trimmed(item) for item in items]
         return NotificationsDto(items=items, unread_count=unread_count)

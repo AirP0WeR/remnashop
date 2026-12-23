@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Any, Final, Optional, Union
+from typing import Final, Optional, Union
 
 from loguru import logger
 
@@ -7,7 +7,7 @@ from app.core.actor import Actor
 from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, Role, SessionAudience
-from app.core.events import visible_event_ip
+from app.core.events import visible_event_ip, visible_payload
 from app.core.exceptions import RetryableTaskError
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
@@ -32,13 +32,6 @@ from app.modules.recurring_payments import (
 from app.modules.users import UserDto, UserRepository, visible_user
 
 _RECIPIENT_ROLES: Final[tuple[Role, ...]] = (Role.ADMIN, Role.OWNER)
-_RECIPIENT_ROLE_NAMES: Final[frozenset[str]] = frozenset(role.name for role in _RECIPIENT_ROLES)
-# the person a card is about, and what names a colleague without their contacts
-_SUBJECT_KEYS: Final[tuple[str, ...]] = ("user", "target")
-_KEPT_STAFF_FIELDS: Final[tuple[str, ...]] = ("id", "login", "name", "role")
-_PRIVATE_ARGS: Final[frozenset[str]] = frozenset(
-    {"hwid", "platform", "device_model", "os_version", "destination"}
-)
 # push services cap the payload near 4 KB and Telegram a message at 4096 chars;
 # a raw backup error can exceed both
 MAX_BODY_LENGTH: Final[int] = 1000
@@ -85,28 +78,10 @@ def _with_gateway_name(
     return {**args, "gateway_type": renderer.text(locale, f"gateway-name.{gateway}") or gateway}
 
 
-def _visible_card(
-    reader: UserDto,
-    payload: dict[str, Any],
-    args: dict[str, Union[str, int]],
-    data: CardData,
-) -> tuple[dict[str, Any], dict[str, Union[str, int]], CardData]:
-    # a colleague's contacts, devices and subscriptions need ADMINS_MANAGE, as in the dashboard
-    if PermissionPolicy.has_permission(reader, Permission.ADMINS_MANAGE):
-        return payload, args, data
-    for key in _SUBJECT_KEYS:
-        snapshot = payload.get(key)
-        if (
-            isinstance(snapshot, dict)
-            and snapshot.get("role") in _RECIPIENT_ROLE_NAMES
-            and snapshot.get("id") != reader.id
-        ):
-            named = {k: v for k, v in snapshot.items() if k in _KEPT_STAFF_FIELDS}
-            payload = {**payload, key: named}
-            args = {k: v for k, v in args.items() if k not in _PRIVATE_ARGS}
+def _visible_card_data(reader: UserDto, data: CardData) -> CardData:
     if data.owner is not None and visible_user(reader, data.owner) is None:
-        data = replace(data, user=None, order=None, subscription=None, used_traffic=None)
-    return payload, args, data
+        return replace(data, user=None, order=None, subscription=None, used_traffic=None)
+    return data
 
 
 def _coalescing_notes(
@@ -175,10 +150,18 @@ class DeliverNotificationUseCase(UseCase[DeliverNotificationDto, None]):
             # nothing sent yet, so running the whole task again is safe
             raise RetryableTaskError(f"Notification for {data.event_type} not sent") from error
         card_data = await self._card_data(data, targets) if token else CardData()
+        staff_roles = {user.id: user.role for user in users}
         for user, channels in targets:
-            ip = visible_event_ip(user, data.event_type, data.payload, data.ip_address)
+            payload = visible_payload(user, data.payload, staff_roles)
+            ip = visible_event_ip(
+                user,
+                data.event_type,
+                data.payload,
+                data.ip_address,
+                staff_roles.get(data.actor_id) if data.actor_id is not None else None,
+            )
             args = _with_gateway_name(
-                renderer, user.language, notification_args(data.payload, ip, user.language)
+                renderer, user.language, notification_args(payload, ip, user.language)
             )
             title, body = renderer.render(user.language, data.event_type, args)
             if len(body) > MAX_BODY_LENGTH:
@@ -196,7 +179,6 @@ class DeliverNotificationUseCase(UseCase[DeliverNotificationDto, None]):
                 except Exception:
                     logger.exception(f"Push notification for {user.log} failed")
             if NotificationChannel.TELEGRAM in channels and token and user.telegram_id:
-                payload, args, visible_data = _visible_card(user, data.payload, args, card_data)
                 try:
                     await self._telegram_queue.send(
                         token,
@@ -208,7 +190,7 @@ class DeliverNotificationUseCase(UseCase[DeliverNotificationDto, None]):
                             event_type=data.event_type,
                             payload=payload,
                             args={k: _cut(v) for k, v in args.items()},
-                            data=visible_data,
+                            data=_visible_card_data(user, card_data),
                             build=self._config.build,
                             title=title,
                             body=body,

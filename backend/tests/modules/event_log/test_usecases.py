@@ -1,14 +1,20 @@
 import datetime
+from typing import Optional
 
 import pytest
 
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, Role
-from app.core.events import MASKED_IP, EventCategory
+from app.core.events import MASKED, EventCategory
 from app.core.exceptions import PermissionDeniedError
 from app.modules.event_log.dto import EventLogEntryDto, ListEventLogDto
 from app.modules.event_log.repository import EventLogRepository
-from app.modules.event_log.usecases import ListEventLogUseCase
+from app.modules.event_log.usecases import (
+    GetEventLogEntryUseCase,
+    GetNotificationsUseCase,
+    ListEventLogUseCase,
+)
+from app.modules.notifications.dto import NotificationChannel, NotificationGroup
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 
@@ -121,6 +127,116 @@ async def test_list_event_log_masks_staff_ips_from_admins(
     owner_view, _ = await use_case(OWNER, ListEventLogDto())
 
     by_actor = {item.actor_id: item.ip_address for item in admin_view}
-    assert by_actor[promoted.id] == MASKED_IP
-    assert by_actor[customer.id] != MASKED_IP
-    assert MASKED_IP not in {item.ip_address for item in owner_view}
+    assert by_actor[promoted.id] == MASKED
+    assert by_actor[customer.id] != MASKED
+    assert MASKED not in {item.ip_address for item in owner_view}
+
+
+async def _log_device(
+    event_log_repository: EventLogRepository, user: UserDto
+) -> Optional[EventLogEntryDto]:
+    return await event_log_repository.create(
+        EventLogEntryDto(
+            category=EventCategory.SUBSCRIPTION,
+            event_type="SubscriptionDeviceAddedEvent",
+            occurred_at=datetime.datetime.now(datetime.timezone.utc),
+            actor_id=user.id,
+            actor_login=user.login,
+            actor_name=user.name,
+            actor_email=user.email,
+            payload={
+                "user": {"id": user.id, "name": user.name, "role": "USER", "email": user.email},
+                "hwid": f"hwid-{user.name}",
+            },
+        )
+    )
+
+
+async def test_a_colleagues_device_and_contacts_are_hidden_in_the_log_and_the_bell(
+    event_log_repository: EventLogRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    # was a customer when acting, staff now
+    colleague = await user_repository.create(
+        CreateUserDto(name="boss", login="boss", role=Role.ADMIN, email="boss@x.io")
+    )
+    customer = await user_repository.create(CreateUserDto(name="ivan", email="ivan@x.io"))
+    logged = await _log_device(event_log_repository, colleague)
+    await _log_device(event_log_repository, customer)
+    assert logged is not None
+    reader = GRANTED_ADMIN.model_copy(
+        update={
+            "permission_grants": ["EVENT_LOG_VIEW", "EVENT_LOG_DETAIL_VIEW", "NOTIFICATIONS_VIEW"],
+            "notification_channels": {
+                NotificationGroup.SUBSCRIPTIONS.value: [NotificationChannel.PUSH.value]
+            },
+        }
+    )
+
+    listed, _ = await ListEventLogUseCase(event_log_repository, uow)(reader, ListEventLogDto())
+    bell = await GetNotificationsUseCase(event_log_repository, uow)(reader)
+    entry = await GetEventLogEntryUseCase(event_log_repository, uow)(reader, logged.id)
+    for_owner = await GetEventLogEntryUseCase(event_log_repository, uow)(OWNER, logged.id)
+
+    for items in (listed, bell.items):
+        by_actor = {item.actor_id: item.payload for item in items}
+        assert by_actor[colleague.id] == entry.payload
+        assert by_actor[customer.id]["hwid"] == "hwid-ivan"
+        assert by_actor[customer.id]["user"]["email"] == "ivan@x.io"
+    assert entry.payload == {
+        "user": {"id": colleague.id, "name": "boss", "role": "USER"},
+        "hwid": MASKED,
+    }
+    assert for_owner.payload["hwid"] == "hwid-boss"
+
+
+async def test_search_does_not_match_a_colleagues_contacts(
+    event_log_repository: EventLogRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    colleague = await user_repository.create(
+        CreateUserDto(
+            name="Boss",
+            login="chief",
+            role=Role.ADMIN,
+            email="secret@x.io",
+            username="hidden_tg",
+            telegram_id=777000222,
+        )
+    )
+    customer = await user_repository.create(
+        CreateUserDto(name="Ivan", email="ivan@x.io", telegram_id=777000333)
+    )
+    for user in (colleague, customer):
+        await _log_device(event_log_repository, user)
+    # acted on: found through the target
+    await event_log_repository.create(
+        EventLogEntryDto(
+            category=EventCategory.USER,
+            event_type="UserBlockChangedEvent",
+            occurred_at=datetime.datetime.now(datetime.timezone.utc),
+            target_id=colleague.id,
+            payload={},
+        )
+    )
+    use_case = ListEventLogUseCase(event_log_repository, uow)
+
+    async def found(reader: UserDto, search: str) -> int:
+        items, total = await use_case(reader, ListEventLogDto(search=search))
+        assert len(items) == total
+        return total
+
+    for contact in ("secret@x", "@hidden_tg", "777000222"):
+        assert await found(GRANTED_ADMIN, contact) == 0
+        assert await found(OWNER, contact) == 2
+        assert await found(_log_reader(colleague), contact) == 2
+    for name in ("chief", "Boss", str(colleague.id)):
+        assert await found(GRANTED_ADMIN, name) == 2
+    for contact in ("ivan@x", "777000333"):
+        assert await found(GRANTED_ADMIN, contact) == 1
+
+
+def _log_reader(user: UserDto) -> UserDto:
+    return user.model_copy(update={"permission_grants": ["EVENT_LOG_VIEW"]})
