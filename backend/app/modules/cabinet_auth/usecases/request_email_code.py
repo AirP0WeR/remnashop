@@ -10,11 +10,12 @@ from app.modules.cabinet_auth.captcha import verify_captcha
 from app.modules.cabinet_auth.dto import InviteCodesDto
 from app.modules.cabinet_auth.email_codes import (
     EmailCodeStore,
-    email_key,
     fail_budget_exhausted,
+    mailbox_scope,
     require_email_sign_in,
     send_limit_hit,
 )
+from app.modules.cabinet_auth.email_device import is_known_email_device
 from app.modules.cabinet_auth.email_domains import is_allowed_domain
 from app.modules.email import SendEmailDispatch, load_email_brand, render_code_email
 from app.modules.notifications import NotificationRendererFactory
@@ -52,6 +53,7 @@ class RequestEmailCodeUseCase:
         codes: InviteCodesDto,
         captcha_token: Optional[str] = None,
         client_ip: Optional[str] = None,
+        device_token: Optional[str] = None,
     ) -> None:
         async with self._uow:
             cabinet = await require_email_sign_in(self._settings_repository)
@@ -66,14 +68,19 @@ class RequestEmailCodeUseCase:
             return
 
         # over a limit the answer stays 204, so the limits don't reveal anything
-        digest = email_key(email)
-        if await fail_budget_exhausted(self._redis, digest):
+        known_device = is_known_email_device(
+            device_token, email, self._config.jwt_secret.get_secret_value()
+        )
+        scope = mailbox_scope(email, known_device)
+        if await fail_budget_exhausted(self._redis, scope):
             return
-        if await send_limit_hit(self._redis, digest):
+        if await send_limit_hit(self._redis, scope):
             return
 
         recipient = existing.email if existing is not None and existing.email else email
-        code = await self._store.issue(email, codes, locale, recipient=recipient)
+        code = await self._store.issue(
+            email, codes, locale, recipient=recipient, known_device=known_device
+        )
         renderer = await self._renderer_factory.build()
         args: dict[str, Union[str, int]] = {"code": code}
         subject, text, html = render_code_email(

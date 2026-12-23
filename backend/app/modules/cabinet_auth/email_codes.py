@@ -53,6 +53,13 @@ def email_key(email: str) -> str:
     return hashlib.sha256(canonical_email(email).encode()).hexdigest()
 
 
+def mailbox_scope(email: str, known_device: bool = False) -> str:
+    """Whose codes and limits these are: anyone's, or the mailbox's known browsers'.
+    One for all of those: hoarded cookies must not multiply the guesses."""
+    digest = email_key(email)
+    return f"{digest}:known" if known_device else digest
+
+
 def _hash_code(email_hash: str, code: str) -> str:
     return hashlib.sha256(f"{email_hash}:{code}".encode()).hexdigest()
 
@@ -86,7 +93,13 @@ class EmailCodeStore:
         self._redis = redis
 
     async def issue(
-        self, email: str, codes: InviteCodesDto, locale: Locale, *, recipient: str
+        self,
+        email: str,
+        codes: InviteCodesDto,
+        locale: Locale,
+        *,
+        recipient: str,
+        known_device: bool = False,
     ) -> str:
         email_hash = email_key(email)
         code = f"{secrets.randbelow(1_000_000):06d}"
@@ -99,16 +112,18 @@ class EmailCodeStore:
             locale=locale,
             first_touch=codes.first_touch,
         )
-        key = f"{self.key_prefix}{email_hash}"
+        key = f"{self.key_prefix}{mailbox_scope(email, known_device)}"
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.set(key, _RECORD_ADAPTER.dump_json(record), ex=TTL_10M)
             pipe.delete(f"{key}:attempts")
             await pipe.execute()
         return code
 
-    async def verify(self, email: str, code: str) -> Optional[EmailCodeGrantDto]:
+    async def verify(
+        self, email: str, code: str, known_device: bool = False
+    ) -> Optional[EmailCodeGrantDto]:
         email_hash = email_key(email)
-        key = f"{self.key_prefix}{email_hash}"
+        key = f"{self.key_prefix}{mailbox_scope(email, known_device)}"
         raw = await self._redis.get(key)
         if raw is None:
             raise EmailCodeExpired
@@ -170,14 +185,15 @@ async def verify_email_code(
     client_ip: str,
     *,
     budget: Optional[str] = None,
+    known_device: bool = False,
 ) -> EmailCodeGrantDto:
-    """budget: the failure budget's key, the mailbox's sign-in one unless given."""
+    """budget: the failure budget's key, the sign-in one (mailbox_scope) unless given."""
     digest = email_key(email)
-    budget = budget or digest
+    budget = budget or mailbox_scope(email, known_device)
     if not await reserve_attempt(redis, budget):
         raise AuthenticationError("The code has expired", code=ErrorCode.EMAIL_CODE_EXPIRED)
     try:
-        grant = await store.verify(email, code)
+        grant = await store.verify(email, code, known_device)
     except EmailCodeExpired:
         await release_attempt(redis, budget)
         raise AuthenticationError(
