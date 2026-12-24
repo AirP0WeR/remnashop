@@ -108,6 +108,7 @@ async def send_broadcast_message(
                 text=text,
                 parse_mode=_HTML,
                 reply_markup=reply_markup,
+                link_preview_options={"is_disabled": True},
             )
             return SendResult(outcome=SendOutcome.SENT, message_id=message["message_id"])
         method, field = _MEDIA_METHODS[media.media_type]

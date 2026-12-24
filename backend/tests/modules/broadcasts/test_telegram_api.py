@@ -55,6 +55,7 @@ async def test_send_text_outcomes(status: int, body: dict, outcome: SendOutcome)
     [sent] = telegram.requests
     assert sent.method == "sendMessage"
     assert (sent.params["chat_id"], sent.params["parse_mode"]) == (42, "HTML")
+    assert sent.params["link_preview_options"] == {"is_disabled": True}
     if status == 429:
         assert result.retry_after == 3
 
