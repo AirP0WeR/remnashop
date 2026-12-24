@@ -273,6 +273,7 @@ class AppearanceResponse(ResponseModel):
     has_logo: bool
     has_favicon: bool
     has_app_icon: bool
+    app_icon_maskable: bool
 
 
 class UpdateAppearanceRequest(BaseModel):
@@ -286,6 +287,7 @@ class UpdateAppearanceRequest(BaseModel):
     background_mode: Optional[BackgroundMode] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
+    app_icon_maskable: Optional[bool] = None
 
 
 class AppearanceThemeResponse(ResponseModel):

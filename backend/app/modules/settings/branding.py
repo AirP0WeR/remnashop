@@ -66,14 +66,17 @@ def appearance_manifest(
         manifest["background_color"] = _DEFAULT_COLOR
         manifest["icons"] = _DEFAULT_ICONS
     else:
-        # one icon: iOS picks a sized icon over an uploaded "any" one listed with it
-        manifest["icons"] = [
-            {
-                "src": _image_path(target, AppearanceImageKind.APP_ICON, settings),
-                "sizes": "any",
-                "type": settings.app_icon_content_type,
-            }
-        ]
+        # one file: iOS picks a sized icon over an uploaded "any" one listed with it
+        icon = {
+            "src": _image_path(target, AppearanceImageKind.APP_ICON, settings),
+            "sizes": "any",
+            "type": settings.app_icon_content_type,
+        }
+        manifest["icons"] = (
+            [{**icon, "purpose": "any"}, {**icon, "purpose": "maskable"}]
+            if settings.app_icon_maskable
+            else [icon]
+        )
     return manifest
 
 

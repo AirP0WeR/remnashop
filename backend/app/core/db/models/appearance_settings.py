@@ -40,3 +40,7 @@ class AppearanceSettings(BaseSql, TimestampMixin):
     favicon_extension: Mapped[Optional[str]] = mapped_column(String(8))
     app_icon_content_type: Mapped[Optional[str]] = mapped_column(String(32))
     app_icon_extension: Mapped[Optional[str]] = mapped_column(String(8))
+    # set by the admin: an edge-to-edge icon would lose its corners to Android's mask
+    app_icon_maskable: Mapped[bool] = mapped_column(
+        Boolean(), default=False, server_default="false"
+    )

@@ -590,6 +590,7 @@ async def update_appearance_settings(
             background_mode=payload.background_mode,
             snow_enabled=payload.snow_enabled,
             snow_drifts_enabled=payload.snow_drifts_enabled,
+            app_icon_maskable=payload.app_icon_maskable,
         ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)

@@ -1843,6 +1843,10 @@
       },
       "AppearanceResponse": {
         "properties": {
+          "app_icon_maskable": {
+            "title": "App Icon Maskable",
+            "type": "boolean"
+          },
           "background_mode": {
             "$ref": "#/components/schemas/BackgroundMode"
           },
@@ -1959,7 +1963,8 @@
           "custom_css",
           "has_logo",
           "has_favicon",
-          "has_app_icon"
+          "has_app_icon",
+          "app_icon_maskable"
         ],
         "title": "AppearanceResponse",
         "type": "object"
@@ -22278,6 +22283,17 @@
       },
       "UpdateAppearanceRequest": {
         "properties": {
+          "app_icon_maskable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Icon Maskable"
+          },
           "background_mode": {
             "anyOf": [
               {

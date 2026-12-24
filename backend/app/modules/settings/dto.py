@@ -344,6 +344,7 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     has_logo: bool = False
     has_favicon: bool = False
     has_app_icon: bool = False
+    app_icon_maskable: bool = False
     logo_content_type: Optional[str] = None
     favicon_content_type: Optional[str] = None
     app_icon_content_type: Optional[str] = None
@@ -364,6 +365,7 @@ class UpdateAppearanceSettingsDto:
     background_mode: Optional[BackgroundMode] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
+    app_icon_maskable: Optional[bool] = None
 
 
 @dataclass(frozen=True, kw_only=True)

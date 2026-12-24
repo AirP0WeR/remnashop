@@ -1708,6 +1708,8 @@
       "logoHint": "SVG, PNG, JPG or WebP · square 128–1024 px · up to 1 MB",
       "faviconHint": "SVG, PNG, JPG or WebP · square 32–512 px · up to 256 KB",
       "appIconHint": "SVG, PNG, JPG or WebP · square 512–1024 px · up to 1 MB",
+      "appIconMaskableLabel": "Fill the icon shape on Android",
+      "appIconMaskableHint": "For an icon with an opaque background to the edges and the artwork inside the central circle (80%): Android may crop the rest. Off: the icon sits on a white backdrop.",
       "imageTooLarge": "File is too large (max {{maxKb}} KB).",
       "imageUnreadable": "Failed to read the image.",
       "imageNotSquare": "The image must be square.",

@@ -353,6 +353,7 @@ class SettingsRepository:
             has_logo=row.logo_extension is not None,
             has_favicon=row.favicon_extension is not None,
             has_app_icon=row.app_icon_extension is not None,
+            app_icon_maskable=row.app_icon_maskable,
             logo_content_type=row.logo_content_type,
             favicon_content_type=row.favicon_content_type,
             app_icon_content_type=row.app_icon_content_type,
@@ -406,6 +407,7 @@ class SettingsRepository:
         row.background_mode = BackgroundMode.ANIMATED
         row.snow_enabled = False
         row.snow_drifts_enabled = False
+        row.app_icon_maskable = False
 
         await self.session.flush()
         await self.session.refresh(row)
