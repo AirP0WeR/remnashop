@@ -1,6 +1,8 @@
 import time
 from typing import Final, Optional
 
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ValidationError
 from app.core.telegram_api import BOT_API_ERRORS, bot_api_error_text, bot_client
 from app.modules.settings.dto import BotSettingsDto, BotStatusDto
 
@@ -69,6 +71,15 @@ async def is_bot_channel_admin(token: str, proxy: Optional[str], channel_id: int
     except BOT_API_ERRORS:
         return False
     return member.get("status") in _CHANNEL_ADMIN_STATUSES
+
+
+async def ensure_channel_accessible(bot: BotSettingsDto, channel_id: int) -> None:
+    if bot.token is None or not await is_bot_channel_admin(
+        bot.token.get_secret_value(), bot.proxy, channel_id
+    ):
+        raise ValidationError(
+            "The bot is not an admin of this channel", code=ErrorCode.CHANNEL_NOT_ACCESSIBLE
+        )
 
 
 async def is_channel_member(
