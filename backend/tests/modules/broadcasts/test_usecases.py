@@ -37,6 +37,7 @@ from app.modules.broadcasts.dto import (
     BroadcastEmailContentDto,
     PreviewAudienceDto,
     SendBroadcastDto,
+    SendTestBroadcastDto,
     SetBroadcastMediaDto,
     UpdateBroadcastDto,
 )
@@ -965,6 +966,10 @@ def _test_use_case(
     )
 
 
+def _test_send(broadcast: BroadcastDto, locale: Locale = Locale.EN) -> SendTestBroadcastDto:
+    return SendTestBroadcastDto(broadcast_id=broadcast.id, locale=locale)
+
+
 async def test_test_send_requires_telegram(
     broadcast_repository: BroadcastRepository,
     settings_repository: SettingsRepository,
@@ -985,7 +990,7 @@ async def test_test_send_requires_telegram(
     )
     draft = await _make(broadcast_repository)
     with pytest.raises(ValidationError) as caught:
-        await use_case(admin, draft.id)
+        await use_case(admin, _test_send(draft))
     assert caught.value.code == ErrorCode.BROADCAST_TEST_NO_TELEGRAM
     assert telegram.requests == []
 
@@ -1012,11 +1017,53 @@ async def test_test_send_renders_for_actor(
         uow,
     )
     draft = await _make(broadcast_repository)
-    await use_case(actor, draft.id)
+    await use_case(actor, _test_send(draft))
     assert len(telegram.requests) == 1
     [sent] = telegram.requests
     assert sent.params["chat_id"] == 9450
     assert "Alice" in sent.params["text"]
+
+
+async def test_test_send_uses_the_requested_locale(
+    user_repository: UserRepository,
+    broadcast_repository: BroadcastRepository,
+    settings_repository: SettingsRepository,
+    promocode_repository: PromocodeRepository,
+    media_config: AppConfig,
+    uow: UnitOfWork,
+    with_token: None,
+) -> None:
+    actor = await user_repository.create(
+        CreateUserDto(
+            name="Ann",
+            role=Role.ADMIN,
+            login="bc-tester5",
+            telegram_id=9453,
+            language=Locale.RU,
+        )
+    )
+    telegram = MockTelegram(ok_response)
+    use_case = _test_use_case(
+        telegram,
+        broadcast_repository,
+        settings_repository,
+        promocode_repository,
+        media_config,
+        uow,
+    )
+    draft = await _make(
+        broadcast_repository,
+        default_locale=Locale.RU,
+        contents={
+            Locale.RU: BroadcastContentDto(text="Привет"),
+            Locale.EN: BroadcastContentDto(text="Hello"),
+        },
+    )
+    await use_case(actor, _test_send(draft, Locale.EN))
+    await use_case(actor, _test_send(draft, Locale.RU))
+    # no text in this language: the default one, as customers get it
+    await use_case(actor, _test_send(draft, Locale.DE))
+    assert [sent.params["text"] for sent in telegram.requests] == ["Hello", "Привет", "Привет"]
 
 
 async def test_test_send_failure_is_reported(
@@ -1044,7 +1091,7 @@ async def test_test_send_failure_is_reported(
     )
     draft = await _make(broadcast_repository)
     with pytest.raises(ValidationError) as caught:
-        await use_case(actor, draft.id)
+        await use_case(actor, _test_send(draft))
     assert caught.value.code == ErrorCode.BROADCAST_TEST_FAILED
 
 
@@ -1101,7 +1148,7 @@ async def test_test_send_missing_media_is_reported(
         media_content_type="image/jpeg",
     )
     with pytest.raises(ValidationError) as caught:
-        await use_case(actor, draft.id)
+        await use_case(actor, _test_send(draft))
     assert caught.value.code == ErrorCode.BROADCAST_TEST_FAILED
     assert telegram.requests == []
 
@@ -1409,7 +1456,7 @@ async def test_test_send_rejects_email_only_broadcast(
     )
     email_only = await _make(broadcast_repository, delivery=BroadcastDelivery.EMAIL, contents={})
     with pytest.raises(ValidationError) as caught:
-        await use_case(actor, email_only.id)
+        await use_case(actor, _test_send(email_only))
     assert caught.value.code == ErrorCode.BROADCAST_DELIVERY_INVALID
     assert telegram.requests == []
 
@@ -1435,7 +1482,7 @@ async def test_test_send_on_email_only_names_the_delivery_not_telegram(
     )
     email_only = await _make(broadcast_repository, delivery=BroadcastDelivery.EMAIL, contents={})
     with pytest.raises(ValidationError) as caught:
-        await use_case(admin, email_only.id)
+        await use_case(admin, _test_send(email_only))
     assert caught.value.code == ErrorCode.BROADCAST_DELIVERY_INVALID
 
 

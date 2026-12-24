@@ -34,6 +34,7 @@ from app.modules.broadcasts.api.schemas import (
     PreviewBroadcastEmailRequest,
     SendBroadcastRequest,
     SendTestBroadcastEmailRequest,
+    SendTestBroadcastRequest,
 )
 from app.modules.broadcasts.dto import (
     AddEmailImageDto,
@@ -44,6 +45,7 @@ from app.modules.broadcasts.dto import (
     PreviewBroadcastEmailDto,
     SaveBroadcastDto,
     SendBroadcastDto,
+    SendTestBroadcastDto,
     SendTestBroadcastEmailDto,
     SetBroadcastMediaDto,
     UpdateBroadcastDto,
@@ -396,10 +398,11 @@ async def get_broadcast_email_image(
 @inject
 async def send_test_broadcast(
     broadcast_id: int,
+    body: SendTestBroadcastRequest,
     use_case: FromDishka[SendTestBroadcastUseCase],
     actor: UserDto = Depends(require_admin_user),
 ) -> None:
-    await use_case(actor, broadcast_id)
+    await use_case(actor, SendTestBroadcastDto(broadcast_id=broadcast_id, locale=body.locale))
 
 
 @router.post(

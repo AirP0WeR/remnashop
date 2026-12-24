@@ -18758,6 +18758,18 @@
         "title": "SendTestBroadcastEmailRequest",
         "type": "object"
       },
+      "SendTestBroadcastRequest": {
+        "properties": {
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
+          }
+        },
+        "required": [
+          "locale"
+        ],
+        "title": "SendTestBroadcastRequest",
+        "type": "object"
+      },
       "SendTestEmailRequest": {
         "properties": {
           "bulk": {
