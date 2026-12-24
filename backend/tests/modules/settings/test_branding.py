@@ -23,6 +23,7 @@ def _dto(
     logo: Optional[str] = None,
     favicon: Optional[str] = None,
     app_icon: Optional[str] = None,
+    app_icon_maskable: bool = False,
     brand_name: Optional[str] = None,
     primary_color: Optional[str] = None,
 ) -> AppearanceSettingsDto:
@@ -35,6 +36,7 @@ def _dto(
         logo_content_type=logo,
         favicon_content_type=favicon,
         app_icon_content_type=app_icon,
+        app_icon_maskable=app_icon_maskable,
         updated_at=_AT,
     )
 
@@ -92,6 +94,21 @@ def test_manifest_uses_the_app_icon() -> None:
         {"src": f"/api/appearance/cabinet/app-icon?v={_V}", "sizes": "any", "type": "image/png"}
     ]
     assert "background_color" not in manifest
+
+
+def test_manifest_lists_a_maskable_app_icon_twice() -> None:
+    settings = _dto(app_icon="image/png", app_icon_maskable=True)
+
+    icons = appearance_manifest(AppearanceTarget.CABINET, settings)["icons"]
+
+    assert [icon["purpose"] for icon in icons] == ["any", "maskable"]
+    assert {icon["src"] for icon in icons} == {f"/api/appearance/cabinet/app-icon?v={_V}"}
+
+
+def test_maskable_flag_without_an_upload_keeps_the_default_icons() -> None:
+    manifest = appearance_manifest(AppearanceTarget.CABINET, _dto(app_icon_maskable=True))
+
+    assert manifest["icons"] == _DEFAULT_ICONS
 
 
 def test_dashboard_manifest_paths() -> None:

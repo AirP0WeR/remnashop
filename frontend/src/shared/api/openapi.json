@@ -1843,6 +1843,10 @@
       },
       "AppearanceResponse": {
         "properties": {
+          "app_icon_maskable": {
+            "title": "App Icon Maskable",
+            "type": "boolean"
+          },
           "background_mode": {
             "$ref": "#/components/schemas/BackgroundMode"
           },
@@ -1959,7 +1963,8 @@
           "custom_css",
           "has_logo",
           "has_favicon",
-          "has_app_icon"
+          "has_app_icon",
+          "app_icon_maskable"
         ],
         "title": "AppearanceResponse",
         "type": "object"
@@ -8416,6 +8421,7 @@
           "TARGET_SUBSCRIPTION_NOT_ACTIVE",
           "TARGET_SUBSCRIPTION_NOT_OWNED",
           "TARGET_SUBSCRIPTION_REQUIRED",
+          "TELEGRAM_CHANNEL_IN_USE",
           "TELEGRAM_ID_BLACKLISTED",
           "TELEGRAM_ID_TAKEN",
           "SUPPORT_TICKET_CLOSED",
@@ -18793,6 +18799,18 @@
         "title": "SendTestBroadcastEmailRequest",
         "type": "object"
       },
+      "SendTestBroadcastRequest": {
+        "properties": {
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
+          }
+        },
+        "required": [
+          "locale"
+        ],
+        "title": "SendTestBroadcastRequest",
+        "type": "object"
+      },
       "SendTestEmailRequest": {
         "properties": {
           "bulk": {
@@ -22441,6 +22459,17 @@
       },
       "UpdateAppearanceRequest": {
         "properties": {
+          "app_icon_maskable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Icon Maskable"
+          },
           "background_mode": {
             "anyOf": [
               {
@@ -24793,6 +24822,39 @@
           }
         },
         "title": "UpdateSubscriptionRequest",
+        "type": "object"
+      },
+      "UpdateTelegramChannelRequest": {
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": -9.223372036854776e+18,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "channel_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Url"
+          }
+        },
+        "title": "UpdateTelegramChannelRequest",
         "type": "object"
       },
       "UpdateTranslationRequest": {

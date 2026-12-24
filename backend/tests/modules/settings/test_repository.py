@@ -391,11 +391,13 @@ async def test_update_appearance_settings_persists_partial_updates(
             background_mode=BackgroundMode.STATIC,
             snow_enabled=True,
             snow_drifts_enabled=True,
+            app_icon_maskable=True,
         )
     )
 
     assert settings.brand_name == "Acme VPN"
     assert settings.primary_color == "#ff0000"
+    assert settings.app_icon_maskable is True
     assert settings.shader_base == "#111111"
     assert settings.shader_tones == ["#222222", None, "#444444"]
     assert settings.shader_enabled is False
@@ -452,6 +454,7 @@ async def test_reset_appearance_settings_clears_all_fields(
             background_mode=BackgroundMode.STATIC,
             snow_enabled=True,
             snow_drifts_enabled=True,
+            app_icon_maskable=True,
         )
     )
     settings = await settings_repository.reset_appearance_settings(AppearanceTarget.DASHBOARD)
@@ -463,6 +466,7 @@ async def test_reset_appearance_settings_clears_all_fields(
     assert settings.shader_enabled is True
     assert settings.snow_enabled is False
     assert settings.snow_drifts_enabled is False
+    assert settings.app_icon_maskable is False
 
 
 async def test_set_appearance_image_marks_has_logo(

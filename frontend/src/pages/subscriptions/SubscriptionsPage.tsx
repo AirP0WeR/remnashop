@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   DEFAULT_PAGE_SIZE,
+  calendarDaysUntil,
   daysUntil,
   expiryToneClassName,
   EXPIRING_SOON_DAYS,
@@ -340,7 +341,7 @@ export function SubscriptionsPage() {
                                       {formatDate(subscription.expire_at, i18n.language)}
                                     </span>
                                     <span className={`block text-xs ${expiryToneClassName(days)}`}>
-                                      {relativeTime.format(days, "day")}
+                                      {relativeTime.format(calendarDaysUntil(subscription.expire_at), "day")}
                                     </span>
                                   </>
                                 )}

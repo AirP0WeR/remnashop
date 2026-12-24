@@ -51,12 +51,16 @@ export function InfoRow({ icon: Icon, label, children, copyValue, action, mono =
         <button type="button" onClick={handleCopy} className="absolute inset-0 rounded-full">
           <Ripple />
         </button>
-        <div className="pointer-events-none relative flex min-w-0 flex-1 items-center justify-between gap-3">
+        <div
+          className={`pointer-events-none relative flex min-w-0 flex-1 items-center justify-between gap-3 transition-opacity ${
+            isCopied ? "opacity-0" : ""
+          }`}
+        >
           {left}
           {right}
         </div>
         {isCopied && (
-          <span className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-full bg-black/35 text-xs font-medium text-primary">
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1.5 rounded-full bg-black/35 select-none text-xs font-medium text-primary">
             <Check className="size-3.5" />
             {t("app.copied")}
           </span>

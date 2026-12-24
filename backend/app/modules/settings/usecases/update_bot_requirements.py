@@ -11,7 +11,7 @@ from app.core.usecase import UseCase
 from app.modules.settings.dto import BotRequirementsDto, UpdateBotRequirementsDto
 from app.modules.settings.events import BotRequirementsChangedEvent
 from app.modules.settings.repository import SettingsRepository
-from app.modules.settings.telegram_status import is_bot_channel_admin
+from app.modules.settings.telegram_status import ensure_channel_accessible
 
 
 class UpdateBotRequirementsUseCase(UseCase[UpdateBotRequirementsDto, BotRequirementsDto]):
@@ -29,29 +29,29 @@ class UpdateBotRequirementsUseCase(UseCase[UpdateBotRequirementsDto, BotRequirem
 
     async def _execute(self, actor: Actor, data: UpdateBotRequirementsDto) -> BotRequirementsDto:
         if data.channel_required:
-            if data.channel_id is None or not data.channel_url:
+            async with self._uow:
+                bot = await self._settings_repository.get_bot_settings()
+                saved = await self._settings_repository.get_bot_requirements()
+            kept = {"channel_id", "channel_url"} - data.channel_fields_set
+            channel_id = saved.channel_id if "channel_id" in kept else data.channel_id
+            channel_url = saved.channel_url if "channel_url" in kept else data.channel_url
+            if channel_id is None or not channel_url:
                 raise ValidationError(
                     "Channel id and URL are required", code=ErrorCode.BOT_REQUIREMENTS_INCOMPLETE
                 )
-            await self._assert_channel_accessible(data.channel_id)
+            # outside the transaction: the network call must not hold a connection
+            await ensure_channel_accessible(bot, channel_id)
 
         async with self._uow:
             before = await self._settings_repository.get_bot_requirements()
             settings = await self._settings_repository.update_bot_requirements(data)
             await self._event_publisher.publish(
                 BotRequirementsChangedEvent(
-                    actor=actor, changed_fields=changed_fields(before, settings, vars(data))
+                    actor=actor,
+                    changed_fields=changed_fields(
+                        before, settings, BotRequirementsDto.model_fields.keys() & vars(data)
+                    ),
                 )
             )
         logger.info(f"{actor.log} Updated bot requirements")
         return settings
-
-    async def _assert_channel_accessible(self, channel_id: int) -> None:
-        async with self._uow:
-            bot = await self._settings_repository.get_bot_settings()
-        if bot.token is None or not await is_bot_channel_admin(
-            bot.token.get_secret_value(), bot.proxy, channel_id
-        ):
-            raise ValidationError(
-                "The bot is not an admin of this channel", code=ErrorCode.CHANNEL_NOT_ACCESSIBLE
-            )

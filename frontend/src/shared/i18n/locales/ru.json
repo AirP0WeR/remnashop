@@ -1824,6 +1824,8 @@
       "logoHint": "SVG, PNG, JPG или WebP · квадрат 128–1024 px · до 1 МБ",
       "faviconHint": "SVG, PNG, JPG или WebP · квадрат 32–512 px · до 256 КБ",
       "appIconHint": "SVG, PNG, JPG или WebP · квадрат 512–1024 px · до 1 МБ",
+      "appIconMaskableLabel": "Заполнять форму иконки на Android",
+      "appIconMaskableHint": "Для иконки с непрозрачным фоном до краёв и рисунком внутри центрального круга (80%): остальное Android может обрезать. Если выключено, иконка стоит на белой подложке.",
       "imageTooLarge": "Файл слишком большой (максимум {{maxKb}} КБ).",
       "imageUnreadable": "Не удалось прочитать изображение.",
       "imageNotSquare": "Изображение должно быть квадратным.",
@@ -2230,12 +2232,19 @@
       "waitlist_many": "Ждут оплаты: {{count}}",
       "waitlist_other": "Ждут оплаты: {{count}}"
     },
+    "telegramChannel": {
+      "title": "Telegram-канал",
+      "description": "Для обязательной подписки и постов из рассылок, бот должен быть его администратором",
+      "id": "ID канала",
+      "url": "Ссылка на канал",
+      "idInvalid": "Только цифры, впереди можно минус.",
+      "urlInvalid": "Нужна ссылка на t.me, telegram.me или telegram.dog.",
+      "urlPlaceholder": "Например, https://t.me/channel"
+    },
     "botRequirements": {
       "title": "Требования",
       "description": "Условия, без которых клиент не сможет пользоваться ботом",
       "channelLabel": "Подписка на канал",
-      "channelId": "ID канала",
-      "channelUrl": "Ссылка на канал",
       "trialOnLeave": "Пробный период при отписке",
       "trialOnLeaveKeep": "Оставить",
       "trialOnLeavePause": "Пауза",
@@ -2248,10 +2257,8 @@
       "trialCaptcha": "Капча перед пробным периодом",
       "trialCaptchaHint": "Перед выдачей пробного периода бот попросит пройти проверку на робота",
       "trialCaptchaMode": "Когда спрашивать",
-      "channelUrlInvalid": "Нужна ссылка на t.me, telegram.me или telegram.dog.",
-      "channelIdInvalid": "Только цифры, впереди можно минус.",
       "channelHint": "Бот попросит подписаться на канал и откроет меню только после подписки",
-      "channelUrlPlaceholder": "Например, https://t.me/channel"
+      "channelMissingHint": "Сначала укажите ID и ссылку в карточке «Telegram-канал»"
     },
     "email": {
       "title": "Почтовый сервер",
@@ -5381,7 +5388,7 @@
     "BROADCAST_DEFAULT_LOCALE_MISSING": "Заполните текст на языке по умолчанию.",
     "BROADCAST_TEXT_EMPTY": "Заполните текст для каждого языка или удалите пустой.",
     "BROADCAST_CHANNEL_PERSONAL_VARIABLES": "В посте для канала не может быть персональных переменных.",
-    "BROADCAST_CHANNEL_NOT_CONFIGURED": "Сначала укажите канал в требованиях бота.",
+    "BROADCAST_CHANNEL_NOT_CONFIGURED": "Сначала укажите Telegram-канал в настройках бота.",
     "BROADCAST_AUDIENCE_INVALID": "Проверьте фильтры аудитории.",
     "BROADCAST_MEDIA_INVALID": "Тип или размер файла не поддерживается.",
     "BROADCAST_SCHEDULE_IN_PAST": "Время отправки уже прошло.",
@@ -5413,7 +5420,7 @@
     "BONUS_DAYS_TRIAL_SUBSCRIPTION": "Бонусные дни нельзя добавить к пробной подписке.",
     "BONUS_DAYS_TRAFFIC_SPENT": "Трафик подписки исчерпан и не сбрасывается, бонусные дни ей не помогут.",
     "BOT_COMMANDS_MISMATCH": "Список команд устарел — обновите страницу.",
-    "BOT_REQUIREMENTS_INCOMPLETE": "Укажите ссылку (и ID канала) для каждого включённого требования.",
+    "BOT_REQUIREMENTS_INCOMPLETE": "Укажите ID и ссылку в карточке «Telegram-канал».",
     "CABINET_EMAIL_DISABLED": "Вход по почте отключён.",
     "CABINET_TELEGRAM_DISABLED": "Вход через Telegram отключён.",
     "CANNOT_DELETE_SELF": "Нельзя удалить собственный аккаунт.",
@@ -5665,6 +5672,7 @@
     "TARGET_SUBSCRIPTION_NOT_ACTIVE": "Выберите активную подписку.",
     "TARGET_SUBSCRIPTION_NOT_OWNED": "Эта подписка принадлежит другому пользователю.",
     "TARGET_SUBSCRIPTION_REQUIRED": "Выберите подписку.",
+    "TELEGRAM_CHANNEL_IN_USE": "Канал нужен для обязательной подписки: укажите ID и ссылку или сначала выключите её.",
     "STAFF_TELEGRAM_BIND_REFUSED": "Администратор привязывает Telegram в своём профиле, войдя через него.",
     "TELEGRAM_ID_BLACKLISTED": "Этот Telegram ID в чёрном списке.",
     "TELEGRAM_ID_TAKEN": "Этот Telegram-аккаунт уже зарегистрирован.",
@@ -5891,7 +5899,7 @@
       },
       "buttons": {
         "title": "Кнопки",
-        "hint": "Текст кнопок меняется вместе с языком сообщения",
+        "hint": "Не больше {{max}} кнопок; их текст меняется вместе с языком сообщения",
         "add": "Кнопка",
         "kind": {
           "URL": "Ссылка",
@@ -5907,10 +5915,6 @@
           "ENTER_PROMOCODE": "Ввод промокода",
           "LEGAL_DOCUMENTS": "Документы"
         },
-        "limit_one": "Не больше {{count}} кнопки",
-        "limit_few": "Не больше {{count}} кнопок",
-        "limit_many": "Не больше {{count}} кнопок",
-        "limit_other": "Не больше {{count}} кнопки",
         "label": "Текст кнопки",
         "section": "Раздел бота",
         "referralLinksOff": "Включены одноразовые реферальные ссылки: в рассылке ссылка не подставится, а кнопка «Поделиться» не появится. Добавьте кнопку «Рефералы» — в боте клиент получит свежую ссылку.",
@@ -5971,7 +5975,8 @@
       "channel": {
         "title": "Опубликовать в канале",
         "titleNamed": "Опубликовать в канале {{name}}",
-        "hint": "Пост на основном языке без поддержки персональных переменных"
+        "hint": "Пост на основном языке без поддержки персональных переменных",
+        "missing": "Сначала укажите канал в настройках бота"
       },
       "preview": {
         "title": "Предпросмотр в Telegram",

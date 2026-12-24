@@ -1734,6 +1734,8 @@
       "logoHint": "SVG, PNG, JPG or WebP · square 128–1024 px · up to 1 MB",
       "faviconHint": "SVG, PNG, JPG or WebP · square 32–512 px · up to 256 KB",
       "appIconHint": "SVG, PNG, JPG or WebP · square 512–1024 px · up to 1 MB",
+      "appIconMaskableLabel": "Fill the icon shape on Android",
+      "appIconMaskableHint": "For an icon with an opaque background to the edges and the artwork inside the central circle (80%): Android may crop the rest. Off: the icon sits on a white backdrop.",
       "imageTooLarge": "File is too large (max {{maxKb}} KB).",
       "imageUnreadable": "Failed to read the image.",
       "imageNotSquare": "The image must be square.",
@@ -2138,12 +2140,19 @@
       "waitlist_one": "{{count}} waiting to pay",
       "waitlist_other": "{{count}} waiting to pay"
     },
+    "telegramChannel": {
+      "title": "Telegram channel",
+      "description": "For the required subscription and broadcast posts, the bot must be its admin",
+      "id": "Channel ID",
+      "url": "Channel link",
+      "idInvalid": "Digits only, a minus in front allowed.",
+      "urlInvalid": "A t.me, telegram.me or telegram.dog link.",
+      "urlPlaceholder": "E.g. https://t.me/channel"
+    },
     "botRequirements": {
       "title": "Requirements",
       "description": "What a customer must do before using the bot",
       "channelLabel": "Subscribe to the channel",
-      "channelId": "Channel ID",
-      "channelUrl": "Channel link",
       "trialOnLeave": "Trial on unsubscribe",
       "trialOnLeaveKeep": "Keep",
       "trialOnLeavePause": "Pause",
@@ -2156,10 +2165,8 @@
       "trialCaptcha": "Captcha before the trial",
       "trialCaptchaHint": "Before granting a free trial, the bot asks to pass a robot check",
       "trialCaptchaMode": "When to ask",
-      "channelUrlInvalid": "A t.me, telegram.me or telegram.dog link.",
-      "channelIdInvalid": "Digits only, a minus in front allowed.",
       "channelHint": "The bot asks to subscribe to the channel and opens the menu only after subscribing",
-      "channelUrlPlaceholder": "E.g. https://t.me/channel"
+      "channelMissingHint": "Set the ID and link in the “Telegram channel” card first"
     },
     "email": {
       "title": "Mail server",
@@ -5245,7 +5252,7 @@
     "BROADCAST_DEFAULT_LOCALE_MISSING": "Fill in the text for the default language.",
     "BROADCAST_TEXT_EMPTY": "Fill in the text for every language or remove the empty one.",
     "BROADCAST_CHANNEL_PERSONAL_VARIABLES": "A channel post can’t contain personal variables.",
-    "BROADCAST_CHANNEL_NOT_CONFIGURED": "Set the channel in the bot requirements first.",
+    "BROADCAST_CHANNEL_NOT_CONFIGURED": "Set the Telegram channel in the bot settings first.",
     "BROADCAST_AUDIENCE_INVALID": "Check the audience filters.",
     "BROADCAST_MEDIA_INVALID": "The file type or size isn’t supported.",
     "BROADCAST_SCHEDULE_IN_PAST": "The send time is in the past.",
@@ -5277,7 +5284,7 @@
     "BONUS_DAYS_TRIAL_SUBSCRIPTION": "Bonus days can’t be added to a trial subscription.",
     "BONUS_DAYS_TRAFFIC_SPENT": "The subscription’s traffic is used up and never resets, so bonus days won’t help.",
     "BOT_COMMANDS_MISMATCH": "The command list is out of date — reload the page.",
-    "BOT_REQUIREMENTS_INCOMPLETE": "Fill in the link (and the channel ID) for every enabled requirement.",
+    "BOT_REQUIREMENTS_INCOMPLETE": "Set the ID and link in the “Telegram channel” card.",
     "CABINET_EMAIL_DISABLED": "Email sign-in is turned off.",
     "CABINET_TELEGRAM_DISABLED": "Telegram sign-in is turned off.",
     "CANNOT_DELETE_SELF": "You can’t delete your own account.",
@@ -5529,6 +5536,7 @@
     "TARGET_SUBSCRIPTION_NOT_ACTIVE": "Choose an active subscription.",
     "TARGET_SUBSCRIPTION_NOT_OWNED": "This subscription belongs to another user.",
     "TARGET_SUBSCRIPTION_REQUIRED": "Choose a subscription.",
+    "TELEGRAM_CHANNEL_IN_USE": "The required subscription uses this channel: set the ID and link, or turn it off first.",
     "STAFF_TELEGRAM_BIND_REFUSED": "An admin links Telegram from their profile by signing in with it.",
     "TELEGRAM_ID_BLACKLISTED": "This Telegram ID is blacklisted.",
     "TELEGRAM_ID_TAKEN": "This Telegram account is already registered.",
@@ -5743,7 +5751,7 @@
       },
       "buttons": {
         "title": "Buttons",
-        "hint": "Button text follows the message language",
+        "hint": "Up to {{max}} buttons; button text follows the message language",
         "add": "Button",
         "kind": {
           "URL": "Link",
@@ -5759,8 +5767,6 @@
           "ENTER_PROMOCODE": "Promocode entry",
           "LEGAL_DOCUMENTS": "Documents"
         },
-        "limit_one": "Up to {{count}} button",
-        "limit_other": "Up to {{count}} buttons",
         "label": "Button text",
         "section": "Bot section",
         "referralLinksOff": "One-time referral links are on: the broadcast won’t include a referral link or the “Share” button. Add a “Referrals” button instead, where the bot gives the customer a fresh link.",
@@ -5819,7 +5825,8 @@
       "channel": {
         "title": "Post to the channel",
         "titleNamed": "Post to the channel {{name}}",
-        "hint": "A post in the default language, without personal variables"
+        "hint": "A post in the default language, without personal variables",
+        "missing": "Set the channel in the bot settings first"
       },
       "preview": {
         "title": "Telegram preview",

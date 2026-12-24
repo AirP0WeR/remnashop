@@ -242,7 +242,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
     setIsTesting(true);
     await run(async () => {
       const saved = await persist();
-      await sendTestBroadcast(saved.id);
+      await sendTestBroadcast(saved.id, activeLocale);
       toast.success(t("broadcasts.editor.testSent"));
     });
     setIsTesting(false);
@@ -285,7 +285,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
 
   return (
     <div data-fills-main className={PAGE_CLASS}>
-      <div className={PAGE_TOOLBAR_CLASS}>
+      <div className={`${PAGE_TOOLBAR_CLASS} md:max-lg:flex-wrap`}>
         <IconButton size="9" tone="glass" onClick={() => navigate(LIST_PATH)}>
           <ChevronLeft className="size-4 text-foreground" />
         </IconButton>
@@ -296,8 +296,8 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
           disabled={!canEdit}
           placeholder={broadcastTitle({ ...form, title: null }, t("broadcasts.untitled"))}
           onChange={(event) => setForm({ ...form, title: event.target.value || null })}
-          className="min-w-40 flex-1 max-md:basis-[calc(100%-2.75rem)]"
-          // phone: the rest of the back button's row, the actions under it
+          className="min-w-40 flex-1 max-lg:basis-[calc(100%-2.75rem)]"
+          // phone and tablet: the rest of the back button's row, the actions under it
           // the status inside the field's end: a ~20px badge 8px in, on the 36px well's curve
           end={
             <span className="flex shrink-0 pr-1">
@@ -319,7 +319,10 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
         />
       </div>
 
-      <div className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5`}>
+      {/* tablet: the floating bar's second row is 44px more to clear */}
+      <div
+        className={`${PAGE_SCROLL_UNDER_BAR_CLASS} flex flex-col gap-3 md:gap-5 md:max-lg:pt-28 md:max-lg:scroll-pt-28 md:max-lg:[--fade-rest-start:92px]`}
+      >
       {/* full width: the rows read better long, and both columns follow from them */}
       <Section
         icon={Settings2}

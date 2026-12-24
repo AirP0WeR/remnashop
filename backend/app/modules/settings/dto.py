@@ -347,6 +347,7 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     has_logo: bool = False
     has_favicon: bool = False
     has_app_icon: bool = False
+    app_icon_maskable: bool = False
     logo_content_type: Optional[str] = None
     favicon_content_type: Optional[str] = None
     app_icon_content_type: Optional[str] = None
@@ -367,6 +368,7 @@ class UpdateAppearanceSettingsDto:
     background_mode: Optional[BackgroundMode] = None
     snow_enabled: Optional[bool] = None
     snow_drifts_enabled: Optional[bool] = None
+    app_icon_maskable: Optional[bool] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -604,16 +606,24 @@ class BotRequirementsDto(BaseDto, TimestampMixin):
 
 @dataclass(frozen=True, kw_only=True)
 class UpdateBotRequirementsDto:
-    # full replace: None clears a field
+    # full replace: None clears a field; a channel field missing from channel_fields_set is kept
     channel_required: bool
-    channel_id: Optional[int]
-    channel_url: Optional[str]
+    channel_id: Optional[int] = None
+    channel_url: Optional[str] = None
     trial_channel_guard: bool
     # None keeps the stored value: older dashboards don't send these
     trial_captcha_enabled: Optional[bool] = None
     trial_captcha_mode: Optional[CaptchaMode] = None
     revoke_trial_on_channel_leave: bool = False
     revoke_trial_on_bot_block: bool = False
+    channel_fields_set: frozenset[str] = frozenset({"channel_id", "channel_url"})
+
+
+@dataclass(frozen=True, kw_only=True)
+class UpdateTelegramChannelDto:
+    # full replace: None clears a field
+    channel_id: Optional[int]
+    channel_url: Optional[str]
 
 
 @dataclass(frozen=True, kw_only=True)

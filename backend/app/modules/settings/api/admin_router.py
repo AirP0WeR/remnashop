@@ -37,6 +37,7 @@ from app.modules.settings.api.schemas import (
     UpdateOAuthSettingsRequest,
     UpdateReviewAccessRequest,
     UpdateShopSettingsRequest,
+    UpdateTelegramChannelRequest,
 )
 from app.modules.settings.appearance_images import MAX_APPEARANCE_IMAGE_SIZE_BYTES
 from app.modules.settings.dto import (
@@ -57,6 +58,7 @@ from app.modules.settings.dto import (
     UpdateOAuthSettingsDto,
     UpdateReviewAccessDto,
     UpdateShopSettingsDto,
+    UpdateTelegramChannelDto,
     UploadAppearanceImageDto,
 )
 from app.modules.settings.usecases import (
@@ -95,6 +97,7 @@ from app.modules.settings.usecases import (
     UpdateOAuthSettingsUseCase,
     UpdateReviewAccessUseCase,
     UpdateShopSettingsUseCase,
+    UpdateTelegramChannelUseCase,
     UploadAppearanceImageUseCase,
 )
 from app.modules.users import UserDto
@@ -202,6 +205,30 @@ async def update_bot_requirements(
             trial_captcha_mode=payload.trial_captcha_mode,
             revoke_trial_on_channel_leave=payload.revoke_trial_on_channel_leave,
             revoke_trial_on_bot_block=payload.revoke_trial_on_bot_block,
+            channel_fields_set=frozenset(
+                payload.model_fields_set & UpdateTelegramChannelRequest.model_fields.keys()
+            ),
+        ),
+    )
+    return BotRequirementsResponse.model_validate(settings, from_attributes=True)
+
+
+@router.put(
+    "/bot/channel",
+    response_model=BotRequirementsResponse,
+    responses=error_responses(400),
+)
+@inject
+async def update_telegram_channel(
+    payload: UpdateTelegramChannelRequest,
+    use_case: FromDishka[UpdateTelegramChannelUseCase],
+    actor: Actor = Depends(require_admin),
+) -> BotRequirementsResponse:
+    settings = await use_case(
+        actor,
+        UpdateTelegramChannelDto(
+            channel_id=payload.channel_id,
+            channel_url=str(payload.channel_url) if payload.channel_url else None,
         ),
     )
     return BotRequirementsResponse.model_validate(settings, from_attributes=True)
@@ -563,6 +590,7 @@ async def update_appearance_settings(
             background_mode=payload.background_mode,
             snow_enabled=payload.snow_enabled,
             snow_drifts_enabled=payload.snow_drifts_enabled,
+            app_icon_maskable=payload.app_icon_maskable,
         ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)

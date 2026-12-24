@@ -42,6 +42,7 @@ from app.modules.settings.dto import (
     UpdateGraceSettingsDto,
     UpdateOAuthSettingsDto,
     UpdateShopSettingsDto,
+    UpdateTelegramChannelDto,
 )
 
 # pg_advisory_xact_lock key serializing replace_bot_commands: DELETE without
@@ -171,8 +172,8 @@ class SettingsRepository:
     async def update_bot_requirements(self, data: UpdateBotRequirementsDto) -> BotRequirementsDto:
         row = await self._get_or_create_singleton(BotRequirements)
         row.channel_required = data.channel_required
-        row.channel_id = data.channel_id
-        row.channel_url = data.channel_url
+        for name in data.channel_fields_set:
+            setattr(row, name, getattr(data, name))
         row.trial_channel_guard = data.trial_channel_guard
         if data.trial_captcha_enabled is not None:
             row.trial_captcha_enabled = data.trial_captcha_enabled
@@ -180,6 +181,15 @@ class SettingsRepository:
             row.trial_captcha_mode = data.trial_captcha_mode
         row.revoke_trial_on_channel_leave = data.revoke_trial_on_channel_leave
         row.revoke_trial_on_bot_block = data.revoke_trial_on_bot_block
+
+        await self.session.flush()
+        await self.session.refresh(row)
+        return BotRequirementsDto.model_validate(row, from_attributes=True)
+
+    async def update_telegram_channel(self, data: UpdateTelegramChannelDto) -> BotRequirementsDto:
+        row = await self._get_or_create_singleton(BotRequirements)
+        row.channel_id = data.channel_id
+        row.channel_url = data.channel_url
 
         await self.session.flush()
         await self.session.refresh(row)
@@ -343,6 +353,7 @@ class SettingsRepository:
             has_logo=row.logo_extension is not None,
             has_favicon=row.favicon_extension is not None,
             has_app_icon=row.app_icon_extension is not None,
+            app_icon_maskable=row.app_icon_maskable,
             logo_content_type=row.logo_content_type,
             favicon_content_type=row.favicon_content_type,
             app_icon_content_type=row.app_icon_content_type,
@@ -396,6 +407,7 @@ class SettingsRepository:
         row.background_mode = BackgroundMode.ANIMATED
         row.snow_enabled = False
         row.snow_drifts_enabled = False
+        row.app_icon_maskable = False
 
         await self.session.flush()
         await self.session.refresh(row)
