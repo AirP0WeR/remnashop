@@ -5710,7 +5710,7 @@
       },
       "buttons": {
         "title": "Buttons",
-        "hint": "Button text follows the message language",
+        "hint": "Up to {{max}} buttons; button text follows the message language",
         "add": "Button",
         "kind": {
           "URL": "Link",
@@ -5726,8 +5726,6 @@
           "ENTER_PROMOCODE": "Promocode entry",
           "LEGAL_DOCUMENTS": "Documents"
         },
-        "limit_one": "Up to {{count}} button",
-        "limit_other": "Up to {{count}} buttons",
         "label": "Button text",
         "section": "Bot section",
         "referralLinksOff": "One-time referral links are on: the broadcast won’t include a referral link or the “Share” button. Add a “Referrals” button instead, where the bot gives the customer a fresh link.",

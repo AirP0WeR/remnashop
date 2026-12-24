@@ -200,7 +200,7 @@ export function ButtonsEditor({
     <Section
       icon={MousePointerClick}
       title={t("broadcasts.editor.buttons.title")}
-      description={t("broadcasts.editor.buttons.hint")}
+      description={t("broadcasts.editor.buttons.hint", { max: MAX_BUTTONS })}
       aside={
         !disabled && (
             <ActionMenu
@@ -211,7 +211,6 @@ export function ButtonsEditor({
                   : t(`broadcasts.editor.buttons.kind.${kind}`),
                 icon: isSection(kind) ? PanelsTopLeft : KIND_ICON[kind],
                 disabled: form.buttons.length >= MAX_BUTTONS,
-                hint: t("broadcasts.editor.buttons.limit", { count: MAX_BUTTONS }),
                 onClick: () => onChange(addButton(form, kind)),
               }))}
             />
