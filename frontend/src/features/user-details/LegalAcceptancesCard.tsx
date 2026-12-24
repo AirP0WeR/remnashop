@@ -76,7 +76,11 @@ function AcceptanceRow({
     <div className="relative flex items-center gap-2.5 rounded-full px-2.5 py-1.5 transition-colors hover:bg-tint/[0.04]">
       {/* a sibling under the content, not a parent: the order link stays its own button */}
       <Pressable type="button" onClick={copy} className="absolute inset-0 rounded-full" />
-      <div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2.5">
+      <div
+        className={`pointer-events-none relative flex min-w-0 flex-1 items-center gap-2.5 transition-opacity ${
+          isCopied ? "opacity-0" : ""
+        }`}
+      >
         <Icon className="size-[15px] shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">{title}</div>
@@ -85,7 +89,7 @@ function AcceptanceRow({
         <span className="shrink-0 font-mono text-xs text-muted-foreground">{date}</span>
       </div>
       {isCopied && (
-        <span className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-full bg-black/35 text-xs font-medium text-primary">
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1.5 rounded-full bg-black/35 select-none text-xs font-medium text-primary">
           <Check className="size-3.5" />
           {t("app.copied")}
         </span>
