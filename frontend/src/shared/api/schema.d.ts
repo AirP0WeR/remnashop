@@ -584,6 +584,8 @@ export interface components {
         AppearanceImageKind: "logo" | "favicon" | "app_icon";
         /** AppearanceResponse */
         AppearanceResponse: {
+            /** App Icon Maskable */
+            app_icon_maskable: boolean;
             background_mode: components["schemas"]["BackgroundMode"];
             /** Brand Name */
             brand_name: string | null;
@@ -6751,6 +6753,8 @@ export interface components {
         };
         /** UpdateAppearanceRequest */
         UpdateAppearanceRequest: {
+            /** App Icon Maskable */
+            app_icon_maskable?: boolean | null;
             background_mode?: components["schemas"]["BackgroundMode"] | null;
             /** Brand Name */
             brand_name?: string | null;

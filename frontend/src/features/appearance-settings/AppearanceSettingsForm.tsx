@@ -110,10 +110,22 @@ interface ImageSlotProps {
   hint: string;
   canUpload: boolean;
   canDelete: boolean;
+  // outlines the part Android's icon mask never crops
+  showSafeZone?: boolean;
   onChanged: (hasImage: boolean) => void;
 }
 
-function ImageSlot({ target, kind, hasImage, label, hint, canUpload, canDelete, onChanged }: ImageSlotProps) {
+function ImageSlot({
+  target,
+  kind,
+  hasImage,
+  label,
+  hint,
+  canUpload,
+  canDelete,
+  showSafeZone = false,
+  onChanged,
+}: ImageSlotProps) {
   const { t } = useTranslation();
   const [isBusy, setIsBusy] = useState(false);
 
@@ -178,7 +190,14 @@ function ImageSlot({ target, kind, hasImage, label, hint, canUpload, canDelete, 
           }`}
         >
           {hasImage ? (
-            <img src={appearanceImageUrl(target, kind)} alt="" className="h-full w-full object-contain p-11" />
+            <div className={`h-full w-full ${showSafeZone ? "p-6" : "p-11"}`}>
+              <div className="relative h-full w-full">
+                <img src={appearanceImageUrl(target, kind)} alt="" className="h-full w-full object-contain" />
+                {showSafeZone && (
+                  <span className="absolute inset-[10%] rounded-full border-2 border-dashed border-white mix-blend-difference" />
+                )}
+              </div>
+            </div>
           ) : (
             <BrandLogo className="size-1/2 text-primary" />
           )}
@@ -296,6 +315,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("ANIMATED");
   const [snowEnabled, setSnowEnabled] = useState(false);
   const [snowDriftsEnabled, setSnowDriftsEnabled] = useState(false);
+  const [appIconMaskable, setAppIconMaskable] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -304,6 +324,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   // change would wipe the other section's unsaved edits
   const seedBranding = (data: AppearanceSettings) => {
     setBrandName(data.brand_name);
+    setAppIconMaskable(data.app_icon_maskable);
   };
 
   const seedColors = (data: AppearanceSettings) => {
@@ -431,6 +452,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
         background_mode: backgroundMode,
         snow_enabled: snowEnabled,
         snow_drifts_enabled: snowDriftsEnabled,
+        app_icon_maskable: appIconMaskable,
       });
       seedBranding(saved);
       setData(saved);
@@ -495,7 +517,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
       shaderColorsTouched ||
       backgroundMode !== state.data.background_mode ||
       snowEnabled !== state.data.snow_enabled ||
-      snowDriftsEnabled !== state.data.snow_drifts_enabled);
+      snowDriftsEnabled !== state.data.snow_drifts_enabled ||
+      appIconMaskable !== state.data.app_icon_maskable);
 
   const resetButton = canReset && (
     <Button variant="glassDanger" isLoading={isResetting} onClick={() => setIsResetConfirmOpen(true)}>
@@ -597,10 +620,20 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                           hint={t("settings.appearance.appIconHint")}
                           canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
                           canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
+                          showSafeZone={appIconMaskable}
                           onChanged={(hasImage) => handleImageChanged("app_icon", hasImage)}
                         />
                         </div>
                       )}
+                    </div>
+                  )}
+                  {canManage && state.data.has_app_icon && (
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">{t("settings.appearance.appIconMaskableLabel")}</p>
+                        <p className="text-xs text-muted-foreground">{t("settings.appearance.appIconMaskableHint")}</p>
+                      </div>
+                      <Switch checked={appIconMaskable} onChange={setAppIconMaskable} />
                     </div>
                   )}
                 </InnerCard>

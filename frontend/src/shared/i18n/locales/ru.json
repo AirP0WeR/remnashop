@@ -1798,6 +1798,8 @@
       "logoHint": "SVG, PNG, JPG или WebP · квадрат 128–1024 px · до 1 МБ",
       "faviconHint": "SVG, PNG, JPG или WebP · квадрат 32–512 px · до 256 КБ",
       "appIconHint": "SVG, PNG, JPG или WebP · квадрат 512–1024 px · до 1 МБ",
+      "appIconMaskableLabel": "Заполнять форму иконки на Android",
+      "appIconMaskableHint": "Для иконки с непрозрачным фоном до краёв и рисунком внутри центрального круга (80%): остальное Android может обрезать. Если выключено, иконка стоит на белой подложке.",
       "imageTooLarge": "Файл слишком большой (максимум {{maxKb}} КБ).",
       "imageUnreadable": "Не удалось прочитать изображение.",
       "imageNotSquare": "Изображение должно быть квадратным.",
