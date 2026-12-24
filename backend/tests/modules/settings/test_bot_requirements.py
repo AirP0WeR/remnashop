@@ -12,9 +12,13 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.modules.settings import telegram_status
-from app.modules.settings.dto import UpdateBotRequirementsDto, UpdateBotSettingsDto
+from app.modules.settings.dto import (
+    UpdateBotRequirementsDto,
+    UpdateBotSettingsDto,
+    UpdateTelegramChannelDto,
+)
 from app.modules.settings.repository import SettingsRepository
-from app.modules.settings.usecases import UpdateBotRequirementsUseCase
+from app.modules.settings.usecases import UpdateBotRequirementsUseCase, UpdateTelegramChannelUseCase
 from app.modules.users.dto import UserDto
 from tests.fakes.telegram_bot import FakeBotSession, refusal, use_fake_bot
 
@@ -79,9 +83,7 @@ async def test_channel_the_bot_cannot_see_is_rejected(
     async def _not_admin(token: str, proxy: object, channel_id: int) -> bool:
         return False
 
-    monkeypatch.setattr(
-        "app.modules.settings.usecases.update_bot_requirements.is_bot_channel_admin", _not_admin
-    )
+    monkeypatch.setattr("app.modules.settings.telegram_status.is_bot_channel_admin", _not_admin)
     with pytest.raises(ValidationError) as error:
         await use_case(
             _OWNER,
@@ -109,9 +111,7 @@ async def test_valid_requirements_are_saved(
     async def _admin(token: str, proxy: object, channel_id: int) -> bool:
         return True
 
-    monkeypatch.setattr(
-        "app.modules.settings.usecases.update_bot_requirements.is_bot_channel_admin", _admin
-    )
+    monkeypatch.setattr("app.modules.settings.telegram_status.is_bot_channel_admin", _admin)
     saved = await use_case(
         _OWNER,
         _requirements(
@@ -189,3 +189,100 @@ async def test_trial_revocation_settings_are_opt_in_and_replaced_on_save(
     assert enabled.revoke_trial_on_channel_leave and enabled.revoke_trial_on_bot_block
     replaced = await use_case(_OWNER, _requirements())
     assert not replaced.revoke_trial_on_channel_leave and not replaced.revoke_trial_on_bot_block
+
+
+def _admin_of(monkeypatch: pytest.MonkeyPatch, *channel_ids: int) -> list[int]:
+    checked: list[int] = []
+
+    async def _is_admin(token: str, proxy: object, channel_id: int) -> bool:
+        checked.append(channel_id)
+        return channel_id in channel_ids
+
+    monkeypatch.setattr("app.modules.settings.telegram_status.is_bot_channel_admin", _is_admin)
+    return checked
+
+
+@pytest.fixture
+def channel_use_case(
+    settings_repository: SettingsRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> UpdateTelegramChannelUseCase:
+    return UpdateTelegramChannelUseCase(settings_repository, uow, event_publisher)
+
+
+async def test_channel_is_saved_without_requiring_a_subscription(
+    channel_use_case: UpdateTelegramChannelUseCase,
+    use_case: UpdateBotRequirementsUseCase,
+    session: AsyncSession,
+    _configured_bot: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    checked = _admin_of(monkeypatch, -100)
+    await use_case(_OWNER, _requirements(revoke_trial_on_bot_block=True))
+
+    saved = await channel_use_case(
+        _OWNER, UpdateTelegramChannelDto(channel_id=-100, channel_url="https://t.me/x")
+    )
+    assert (saved.channel_id, saved.channel_url) == (-100, "https://t.me/x")
+    assert not saved.channel_required and saved.revoke_trial_on_bot_block
+    rows = (await session.scalars(select(EventOutboxEntry).order_by(EventOutboxEntry.id))).all()
+    assert rows[-1].payload["changed_fields"] == ["channel_id", "channel_url"]
+
+    # a new link for the same channel doesn't ask Telegram again
+    await channel_use_case(
+        _OWNER, UpdateTelegramChannelDto(channel_id=-100, channel_url="https://t.me/y")
+    )
+    assert checked == [-100]
+
+
+async def test_channel_the_bot_does_not_administer_is_not_saved(
+    channel_use_case: UpdateTelegramChannelUseCase,
+    settings_repository: SettingsRepository,
+    uow: UnitOfWork,
+    _configured_bot: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _admin_of(monkeypatch)
+    with pytest.raises(ValidationError) as error:
+        await channel_use_case(_OWNER, UpdateTelegramChannelDto(channel_id=-100, channel_url=None))
+    assert error.value.code is ErrorCode.CHANNEL_NOT_ACCESSIBLE
+    async with uow:
+        assert (await settings_repository.get_bot_requirements()).channel_id is None
+
+
+async def test_required_channel_cannot_be_cleared(
+    channel_use_case: UpdateTelegramChannelUseCase,
+    use_case: UpdateBotRequirementsUseCase,
+    _configured_bot: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _admin_of(monkeypatch, -100)
+    await use_case(
+        _OWNER, _requirements(channel_required=True, channel_id=-100, channel_url="https://t.me/x")
+    )
+    clear = UpdateTelegramChannelDto(channel_id=None, channel_url=None)
+    with pytest.raises(ValidationError) as error:
+        await channel_use_case(_OWNER, clear)
+    assert error.value.code is ErrorCode.TELEGRAM_CHANNEL_IN_USE
+
+    await use_case(_OWNER, _requirements(channel_fields_set=frozenset()))
+    assert (await channel_use_case(_OWNER, clear)).channel_id is None
+
+
+async def test_requirements_without_channel_fields_use_the_saved_channel(
+    channel_use_case: UpdateTelegramChannelUseCase,
+    use_case: UpdateBotRequirementsUseCase,
+    _configured_bot: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _admin_of(monkeypatch, -100)
+    required = _requirements(channel_required=True, channel_fields_set=frozenset())
+    with pytest.raises(ValidationError) as error:
+        await use_case(_OWNER, required)
+    assert error.value.code is ErrorCode.BOT_REQUIREMENTS_INCOMPLETE
+
+    await channel_use_case(
+        _OWNER, UpdateTelegramChannelDto(channel_id=-100, channel_url="https://t.me/x")
+    )
+    saved = await use_case(_OWNER, required)
+    assert saved.channel_required
+    assert (saved.channel_id, saved.channel_url) == (-100, "https://t.me/x")

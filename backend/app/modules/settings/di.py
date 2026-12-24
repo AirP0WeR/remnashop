@@ -43,6 +43,7 @@ from app.modules.settings.usecases import (
     UpdateOAuthSettingsUseCase,
     UpdateReviewAccessUseCase,
     UpdateShopSettingsUseCase,
+    UpdateTelegramChannelUseCase,
     UploadAppearanceImageUseCase,
 )
 from app.modules.translations import BotCommandsSync
@@ -80,6 +81,7 @@ class SettingsProvider(Provider):
         UpdateBotRequirementsUseCase,
         UpdateGraceSettingsUseCase,
         UpdateShopSettingsUseCase,
+        UpdateTelegramChannelUseCase,
         GetOAuthSettingsUseCase,
         UpdateOAuthSettingsUseCase,
         GetBotCommandsUseCase,

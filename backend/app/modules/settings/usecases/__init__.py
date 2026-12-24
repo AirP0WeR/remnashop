@@ -44,6 +44,7 @@ from app.modules.settings.usecases.update_grace_settings import UpdateGraceSetti
 from app.modules.settings.usecases.update_oauth_settings import UpdateOAuthSettingsUseCase
 from app.modules.settings.usecases.update_review_access import UpdateReviewAccessUseCase
 from app.modules.settings.usecases.update_shop_settings import UpdateShopSettingsUseCase
+from app.modules.settings.usecases.update_telegram_channel import UpdateTelegramChannelUseCase
 from app.modules.settings.usecases.upload_appearance_image import (
     UploadAppearanceImageUseCase,
 )
@@ -89,5 +90,6 @@ __all__ = [
     "UpdateOAuthSettingsUseCase",
     "UpdateReviewAccessUseCase",
     "UpdateShopSettingsUseCase",
+    "UpdateTelegramChannelUseCase",
     "UploadAppearanceImageUseCase",
 ]

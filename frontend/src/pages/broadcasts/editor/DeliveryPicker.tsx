@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import type { BroadcastDelivery } from "@entities/broadcasts/api";
 import { Mail, Megaphone, Send } from "lucide-react";
 
+import { TELEGRAM_CHANNEL_SECTION_ID } from "@features/bot-requirements/TelegramChannelForm";
 import { Row } from "@shared/ui/glass/Row";
 import { Switch } from "@shared/ui/glass/Switch";
 import { PillTabs } from "@shared/ui/PillTabs";
@@ -74,7 +76,18 @@ export function DeliveryPicker({ form, onChange, channelName, channelMissing, di
               ? t("broadcasts.editor.channel.titleNamed", { name: channelName })
               : t("broadcasts.editor.channel.title")
           }
-          description={t("broadcasts.editor.channel.hint")}
+          description={
+            channelMissing ? (
+              <Link
+                to={`/dashboard/settings/bot#${TELEGRAM_CHANNEL_SECTION_ID}`}
+                className="text-primary hover:underline"
+              >
+                {t("broadcasts.editor.channel.missing")}
+              </Link>
+            ) : (
+              t("broadcasts.editor.channel.hint")
+            )
+          }
         >
           <Switch
             checked={form.post_to_channel}

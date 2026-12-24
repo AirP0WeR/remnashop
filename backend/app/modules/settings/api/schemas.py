@@ -442,15 +442,9 @@ class BotRequirementsResponse(ResponseModel):
     revoke_trial_on_bot_block: bool
 
 
-class UpdateBotRequirementsRequest(BaseModel):
-    channel_required: bool = False
+class UpdateTelegramChannelRequest(BaseModel):
     channel_id: Optional[int] = Field(default=None, ge=-INT64_MAX - 1, le=INT64_MAX)
     channel_url: Optional[HttpUrl] = None
-    trial_channel_guard: bool = False
-    trial_captcha_enabled: Optional[bool] = None
-    trial_captcha_mode: Optional[CaptchaMode] = None
-    revoke_trial_on_channel_leave: bool = False
-    revoke_trial_on_bot_block: bool = False
 
     @field_validator("channel_id", mode="before")
     @classmethod
@@ -477,6 +471,16 @@ class UpdateBotRequirementsRequest(BaseModel):
         if value is not None and (value.host or "").lower() not in _TELEGRAM_LINK_HOSTS:
             raise ValueError("channel_url must be a t.me, telegram.me or telegram.dog link")
         return value
+
+
+class UpdateBotRequirementsRequest(UpdateTelegramChannelRequest):
+    # an omitted channel_id or channel_url keeps the saved one
+    channel_required: bool = False
+    trial_channel_guard: bool = False
+    trial_captcha_enabled: Optional[bool] = None
+    trial_captcha_mode: Optional[CaptchaMode] = None
+    revoke_trial_on_channel_leave: bool = False
+    revoke_trial_on_bot_block: bool = False
 
 
 class ShopContactsResponse(ResponseModel):

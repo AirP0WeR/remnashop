@@ -171,6 +171,10 @@ export function updateBotRequirements(payload: ApiSchema<"UpdateBotRequirementsR
   return apiPut<BotRequirements, ApiSchema<"UpdateBotRequirementsRequest">>("/settings/bot/requirements", payload);
 }
 
+export function updateTelegramChannel(payload: ApiSchema<"UpdateTelegramChannelRequest">): Promise<BotRequirements> {
+  return apiPut<BotRequirements, ApiSchema<"UpdateTelegramChannelRequest">>("/settings/bot/channel", payload);
+}
+
 export function getPaymentWaitlistCount(signal?: AbortSignal): Promise<ApiSchema<"PaymentWaitlistCountResponse">> {
   return apiGet<ApiSchema<"PaymentWaitlistCountResponse">>("/transactions/waitlist", signal);
 }
