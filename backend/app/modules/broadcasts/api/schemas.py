@@ -118,6 +118,10 @@ class PreviewBroadcastEmailRequest(BaseModel):
     locale: Locale
 
 
+class SendTestBroadcastRequest(BaseModel):
+    locale: Locale
+
+
 class SendTestBroadcastEmailRequest(BaseModel):
     locale: Locale
     to: str = Field(pattern=r"^[^@\s]+@[^@\s]+$", max_length=255)

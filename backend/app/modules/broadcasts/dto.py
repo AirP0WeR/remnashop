@@ -279,6 +279,12 @@ class PreviewBroadcastEmailDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SendTestBroadcastDto:
+    broadcast_id: int
+    locale: Locale
+
+
+@dataclass(frozen=True, kw_only=True)
 class SendTestBroadcastEmailDto:
     broadcast_id: int
     locale: Locale

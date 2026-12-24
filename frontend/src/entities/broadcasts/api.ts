@@ -197,8 +197,8 @@ export function recallBroadcast(id: number): Promise<Broadcast> {
   return apiPost<Broadcast, Record<string, never>>(`/broadcasts/${id}/actions/recall`, {});
 }
 
-export function sendTestBroadcast(id: number): Promise<void> {
-  return apiPost<void, Record<string, never>>(`/broadcasts/${id}/actions/send-test`, {});
+export function sendTestBroadcast(id: number, locale: string): Promise<void> {
+  return apiPost<void, { locale: string }>(`/broadcasts/${id}/actions/send-test`, { locale });
 }
 
 export type BroadcastEmailPreview = ApiSchema<"BroadcastEmailPreviewResponse">;

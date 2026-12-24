@@ -5719,6 +5719,10 @@ export interface components {
             /** To */
             to: string;
         };
+        /** SendTestBroadcastRequest */
+        SendTestBroadcastRequest: {
+            locale: components["schemas"]["Locale"];
+        };
         /** SendTestEmailRequest */
         SendTestEmailRequest: {
             /**

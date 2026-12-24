@@ -242,7 +242,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
     setIsTesting(true);
     await run(async () => {
       const saved = await persist();
-      await sendTestBroadcast(saved.id);
+      await sendTestBroadcast(saved.id, activeLocale);
       toast.success(t("broadcasts.editor.testSent"));
     });
     setIsTesting(false);
