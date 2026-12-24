@@ -369,7 +369,15 @@ async def test_oversized_body_is_rejected_before_authentication(
     assert streamed.status_code == streamed_status
 
 
-async def test_upload_route_allows_bodies_above_the_default_limit() -> None:
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/banners/menu/ru",
+        "/api/v1/settings/appearance/dashboard/images/logo",
+        "/api/v1/settings/appearance/cabinet/images/app_icon",
+    ],
+)
+async def test_upload_route_allows_bodies_above_the_default_limit(path: str) -> None:
     received: list[int] = []
 
     async def echo(scope, receive, send) -> None:  # type: ignore[no-untyped-def]
@@ -385,7 +393,7 @@ async def test_upload_route_allows_bodies_above_the_default_limit() -> None:
 
     transport = httpx.ASGITransport(app=BodySizeLimitMiddleware(echo))
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        upload = await client.put("/api/v1/banners/menu/ru", content=b"x" * (2 * 1024 * 1024))
+        upload = await client.put(path, content=b"x" * (2 * 1024 * 1024))
         other = await client.post("/api/v1/plans", content=b"x" * (2 * 1024 * 1024))
 
     assert upload.status_code == 200
